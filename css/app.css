@@ -2403,3 +2403,9 @@ body.light .mp-danger-text { color:#961930; }
 .mp-push-choices label{display:flex;align-items:flex-start;gap:8px}
 .mp-push-choices input{margin-top:3px;accent-color:#d95817}
 .mp-push-actions button:disabled{opacity:.55;cursor:default}
+
+/* The mobile header uses the same ManPower icon as the installed app. */
+.hdr-brand{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.hdr-brand-logo{width:30px;height:30px;object-fit:contain;border-radius:7px;flex:none}
+.mp-commercial-payment-row{padding:10px 0;border-bottom:1px solid var(--border2);overflow-wrap:anywhere}
+.mp-commercial-payment-row p{margin:4px 0;color:var(--text);line-height:1.45}

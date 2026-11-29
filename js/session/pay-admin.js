@@ -12,10 +12,10 @@ async function openPaymentSettingsAdmin() {
   if (!isAdmin()) return;
   const data=await Promise.all([
     _loadPaymentSettings(true),fbGet('settings/appLicense'),fbGet('settings/customerCare'),
-    fbGet('settings/landingVideos'),fbGet('mobileUsers'),fbGet('verifiedPaymentReceipts')
+    fbGet('settings/landingVideos'),fbGet('mobileUsers')
   ]).catch(()=>null);
   if (!data) {toast(L('भुगतान सेटिंग नहीं मिली। फिर से कोशिश करें।','Unable to load payment settings. Try again.'));return;}
-  const [cfg,license,care,videos,profiles,receipts]=data;
+  const [cfg,license,care,videos,profiles]=data;
   if (!isAdmin()) return;
   const published=MP_CATALOG.read(cfg?.commercial,{strictLinks:false});
   const draft=MP_CATALOG.adminDraft(cfg);
@@ -30,8 +30,10 @@ async function openPaymentSettingsAdmin() {
   const formField=(id,title,value,type='text',extra='')=>
     `<label class="field" for="${id}">${title}<input id="${id}" class="inp-field" type="${type}" value="${_commercialText(value)}" ${extra}></label>`;
   const cards=catalog.plans.map(plan=>`<fieldset class="mp-commercial-admin-plan">
-    <legend>${_commercialText(label(plan.hi,plan.name))} · ${plan.limit}</legend>
+    <legend>${_commercialText(label(plan.hi,plan.name))}</legend>
     ${formField('catalog-'+plan.id+'-price',label('मासिक मूल्य (₹)','Monthly price (₹)'),plan.monthly,'number','min="1" max="1000000"')}
+    ${plan.id==='individual'?'':formField('catalog-'+plan.id+'-limit',label('अधिकतम टीम सदस्य','Maximum team members'),plan.limit,'number',
+      'min="2" max="'+MP_CATALOG.tiers.find(row=>row.id===plan.id).limit+'"')}
     ${MP_CATALOG.periods.map(period=>`<div class="mp-admin-link-row">
       ${formField('catalog-'+plan.id+'-'+period,period==='monthly'?label('मासिक Razorpay लिंक','Monthly Razorpay link'):
         label('वार्षिक Razorpay लिंक','Annual Razorpay link'),draft.plans.find(row=>row.id===plan.id)?.links?.[period],
@@ -62,6 +64,12 @@ async function openPaymentSettingsAdmin() {
           ],catalog.taxMode)}</select>
         </label>
         ${formField('catalog-analytics',label('वैकल्पिक GA4 आईडी','Optional GA4 measurement ID'),catalog.analyticsId)}
+        <label class="field">${label('सदस्यता सक्रिय करने का तरीका','Payment activation mode')}
+          <select id="catalog-activation" class="inp-field">${options([
+            ['manual',label('टीम द्वारा सत्यापन','Manual verification')],
+            ['automatic',label('Razorpay द्वारा पुष्टि','Automatic Razorpay verification')]
+          ],cfg?.activationMode==='automatic'?'automatic':'manual')}</select>
+        </label>
       </div>
       <label class="check-label"><input id="catalog-enabled" type="checkbox" ${cfg?.enabled!==false?'checked':''}> ${label('सब्सक्रिप्शन लागू करें','Enable subscription access checks')}</label>
       <label class="check-label"><input id="catalog-setup" type="checkbox" ${catalog.setupAssistance?'checked':''}> ${label('मुफ़्त सेटअप सहायता दिखाएँ','Show free setup assistance')}</label>
@@ -83,7 +91,12 @@ async function openPaymentSettingsAdmin() {
       <label class="check-label"><input type="checkbox" id="activate-confirm"> ${label('मैंने राशि, खाता और भुगतान की पुष्टि की है','I verified the amount, account and captured payment')}</label>
       <button type="button" id="activate-submit" class="submit-btn" ${published?'':'disabled'}>${label('सत्यापन दर्ज कर सक्रिय करें','Record verification and activate')}</button>
       <p role="status" id="catalog-status"></p>
-      <p>${label('मैन्युअल रूप से सत्यापित भुगतान','Manually verified payments')} · <strong id="verified-payment-count">${Object.keys(receipts || {}).length}</strong></p>
+    </section>
+    <section class="mp-commercial-admin">
+      <h3>${label('भुगतान इतिहास','Payment history')}</h3>
+      ${formField('catalog-history-uid',label('खाता UID (वैकल्पिक)','Account UID (optional)'),'')}
+      <button type="button" id="catalog-payment-history" class="cancel-btn">${label('भुगतान इतिहास देखें','Load payment history')}</button>
+      <div id="catalog-history-results" aria-live="polite"></div>
     </section>
     <button type="button" class="cancel-btn" onclick="closeModal()">${label('बंद करें','Close')}</button>`);
   const field=id=>document.getElementById(id);
@@ -101,7 +114,7 @@ async function openPaymentSettingsAdmin() {
     const discount=Number(val('catalog-discount'));
     return MP_CATALOG.tiers.map(tier=>{
       const monthly=Number(val('catalog-'+tier.id+'-price'));
-      return {id:tier.id,limit:tier.limit,monthly,annual:MP_CATALOG.annualPrice(monthly,discount),
+      return {id:tier.id,limit:tier.id==='individual'?1:Number(val('catalog-'+tier.id+'-limit')),monthly,annual:MP_CATALOG.annualPrice(monthly,discount),
         links:Object.fromEntries(MP_CATALOG.periods.map(period=>[period,val('catalog-'+tier.id+'-'+period)]))};
     });
   }
@@ -133,9 +146,13 @@ async function openPaymentSettingsAdmin() {
   field('catalog-publish').onclick=event=>run(event.currentTarget,async()=>{
     const discount=Number(val('catalog-discount'));
     const days=Number(val('catalog-trial'));
+    const activationMode=val('catalog-activation');
     const next={schema:1,annualDiscountPct:discount,taxMode:val('catalog-tax'),
       setupAssistance:field('catalog-setup').checked,analyticsId:val('catalog-analytics'),
       plans:planFields()};
+    if (activationMode==='automatic' && !['included','none'].includes(next.taxMode)) {
+      throw Error(label('स्वचालित भुगतान के लिए कर व्यवस्था की पुष्टि करें।','Confirm tax-inclusive pricing or no applicable tax for automatic checkout.'));
+    }
     if (!MP_CATALOG.read(next) || next.analyticsId && !/^G-[A-Z0-9]{5,20}$/.test(next.analyticsId) ||
         !Number.isSafeInteger(days) || days<1 || days>365) {
       throw Error(label('कीमतें, ट्रायल और प्रत्येक अलग Razorpay लिंक जाँचें।','Check prices, trial days and each distinct fixed Razorpay link.'));
@@ -150,7 +167,7 @@ async function openPaymentSettingsAdmin() {
     const currentCare=await fbGet('settings/customerCare') || {};
     const offer=MP_CATALOG.project({commercial:next,enabled},{freeTrialDays:days},currentCare,updateVideos);
     if(uid!==SESSION.authUid || !isAdmin()) return;
-    await window._fbPublishCommercial({commercial:next,enabled,trialDays:days,offer:{...offer,updatedAt:new Date().toISOString()},videos:updateVideos});
+    await window._fbPublishCommercial({commercial:next,enabled,activationMode,trialDays:days,offer:{...offer,updatedAt:new Date().toISOString()},videos:updateVideos});
     window._paymentSettingsAt=0;
     _invalidateCommercialEntitlement();
     toast(label('ऑफ़र प्रकाशित हो गया।','Offer published.'));
@@ -181,19 +198,59 @@ async function openPaymentSettingsAdmin() {
     const digest=Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,'0')).join('');
     const result=await window._fbActivateVerifiedPayment(digest,{accountUid:userId,employeeId,planId,planPeriod,
       paymentAmount:plan[planPeriod],seatLimit:plan.limit,paidUntil:paidUntil.toISOString(),
-      verifiedAt:new Date().toISOString(),verifiedBy:uid});
+      verifiedAt:new Date().toISOString(),verifiedBy:uid,paymentId:reference});
     if (result.existing && result.receipt.accountUid!==userId) {
       throw Error(label('यह भुगतान संदर्भ पहले से किसी अन्य खाते में दर्ज है।','This payment reference was already recorded for a different account.'));
-    }
-    if (!result.existing) {
-      const count=field('verified-payment-count');
-      count.textContent=Number(count.textContent)+1;
     }
     field('activate-reference').value='';field('activate-confirm').checked=false;
     _invalidateCommercialEntitlement();
     status.textContent=result.existing ? label('यह भुगतान पहले दर्ज किया जा चुका है।','This payment is already recorded.') :
       label('सत्यापित भुगतान सक्रिय हो गया।','Verified payment activated.');
   });
+  field('catalog-payment-history').onclick=event=>run(event.currentTarget,async()=>{
+    const accountUid=val('catalog-history-uid');
+    await loadCommercialPaymentHistory(field('catalog-history-results'),accountUid?{accountUid}:{});
+  });
+}
+
+async function loadCommercialPaymentHistory(output,filter) {
+  const uid=SESSION.authUid;
+  const current=()=>output?.isConnected && isAdmin() && SESSION.authUid===uid && window._fbAuth?.currentUser?.uid===uid;
+  if(!uid || !current()) return;
+  output.textContent=L('भुगतान इतिहास लोड हो रहा है…','Loading payment history…');
+  let result;
+  try{result=await window._fbCall('listCommercialPayments',filter);}
+  catch(_){if(current()) output.textContent=L('इतिहास नहीं मिला।','Unable to load payment history.');return;}
+  if(!current()) return;
+  output.replaceChildren();
+  if(!result?.rows?.length){output.textContent=L('कोई भुगतान नहीं मिला।','No payment records found.');return;}
+  const language=_lang==='hi'?'hi':'en';
+  const localDate=date=>date?new Date(date).toLocaleString(language+'-IN',{timeZone:'Asia/Kolkata'}):'—';
+  for(const row of result.rows){
+    const plan=MP_CATALOG.tiers.find(tier=>tier.id===row.planId);
+    const section=document.createElement('article'), title=document.createElement('strong'), detail=document.createElement('p');
+    section.className='mp-commercial-payment-row';
+    title.textContent=[plan?L(plan.hi,plan.name):row.planId,row.planPeriod==='annual'?L('वार्षिक','Annual'):L('मासिक','Monthly'),
+      '₹'+MP_CATALOG.amount(row.paymentAmount,language),row.mode==='automatic'?L('स्वचालित','Automatic'):L('मैन्युअल','Manual')].join(' · ');
+    detail.textContent=[row.status,row.phoneMasked,row.accountUid,row.reference,row.orderId,row.paymentId,
+      L('भुगतान तक','Paid through')+' '+localDate(row.paidUntil),L('सक्रिय','Activated')+' '+localDate(row.verifiedAt),row.reason].filter(Boolean).join(' · ');
+    section.append(title,detail);output.append(section);
+  }
+}
+
+function openCommercialPaymentHistory(activation){
+  if(!isAdmin()) return;
+  openModal(`<section class="mp-plan-dialog"><h2 class="modal-title">${L('भुगतान इतिहास','Payment History')}</h2>
+    <div id="mp-payment-notice-history" aria-live="polite"></div>
+    <button id="mp-recent-payment-history" type="button" class="cancel-btn">${L('हाल के भुगतान देखें','View recent payments')}</button>
+    <button type="button" class="cancel-btn" onclick="closeModal()">${L('बंद करें','Close')}</button></section>`);
+  const output=document.getElementById('mp-payment-notice-history');
+  document.getElementById('mp-recent-payment-history').onclick=async event=>{
+    const button=event.currentTarget;
+    button.disabled=true;
+    try{await loadCommercialPaymentHistory(output,{});}finally{button.disabled=false;}
+  };
+  return loadCommercialPaymentHistory(output,{activation});
 }
 
 async function publishPublicOfferSnapshot() {

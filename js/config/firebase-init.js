@@ -30,7 +30,7 @@
     const regionalNames = new Set(['saveShiftBatch','readRosterData','writeEmployee',
       'getMyCommercialEntitlement','getMyRosterIdentity','getMyOwnedProfiles','getScheduleMonthMeta','managePushDevice']);
     const regions = new Map([['us-central1',functions]]);
-    const callableRegion = name => regionalNames.has(name) &&
+    const callableRegion = name => ['manageRazorpayCheckout','listCommercialPayments'].includes(name)?'asia-southeast1':regionalNames.has(name) &&
       (window.MP_CALLABLE_REGIONS?.[name]==='asia-southeast1' ||
        (window.MP_CALLABLE_REGIONS?.[name]!=='us-central1' && window.MP_CALLABLE_REGIONS?.default==='asia-southeast1')) ? 'asia-southeast1' : 'us-central1';
     function functionsFor(region) {
@@ -201,10 +201,11 @@
     };
 
     // These two fixed writes are also checked by the existing Admin Rules.
-    window._fbPublishCommercial = async ({commercial,enabled,trialDays,offer,videos})=>{
+    window._fbPublishCommercial = async ({commercial,enabled,activationMode,trialDays,offer,videos})=>{
       await authReady;
       return update(ref(db),{
         'settings/payment/commercial':commercial,'settings/payment/enabled':enabled,
+        ...(activationMode && {'settings/payment/activationMode':activationMode}),
         'settings/appLicense/freeTrialDays':trialDays,'settings/landingVideos':videos,publicOffer:offer
       });
     };
@@ -215,7 +216,7 @@
       const path=ref(db,'verifiedPaymentReceipts/'+digest);
       const prior=(await get(path)).val();
       if (prior) return {existing:true,receipt:prior};
-      const {verifiedBy,...entitlement}=receipt;
+      const {verifiedBy,paymentId,...entitlement}=receipt;
       try {
         await update(ref(db),{
           ['paymentStatus/'+receipt.accountUid]:{...entitlement,commercialVersion:1,lastVerification:digest,

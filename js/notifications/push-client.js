@@ -4,9 +4,9 @@
   const prefLabels={
     shift:['शिफ्ट और शेड्यूल','Shift and schedule'],
     leave:['छुट्टी और C-Off','Leave and C-Off'],
-    team:['टीम और घोषणाएँ','Team and announcements'],
+    team:['टीम, घोषणाएँ और सदस्यता','Team, announcements and subscriptions'],
     handover:['शिफ्ट हैंडओवर','Shift handover'],
-    admin:['व्यवस्थापन','Administration']
+    admin:['व्यवस्थापन और भुगतान','Administration and payments']
   };
   const t=(hi,en)=>typeof L==='function'?L(hi,en):en;
   const uid=()=>window._fbAuth?.currentUser?.uid;
@@ -98,8 +98,8 @@
     }
   }
   function processLink(data) {
-    if(data?.type!=='mp-push-open' || !shared.routes.has(data.route) || !shared.tags.test(data.binding || '')) return;
-    pendingRoute={route:data.route,binding:data.binding};
+    if(data?.type!=='mp-push-open' || !shared.canRoute(data.route,data.activation) || !shared.tags.test(data.binding || '')) return;
+    pendingRoute={route:data.route,binding:data.binding,activation:data.activation};
     try{sessionStorage.setItem('mp-pending-push-route',JSON.stringify(pendingRoute));}catch(_){}
     void followLink();
   }
@@ -120,6 +120,10 @@
         if(SESSION.rosterLinked || isAdmin()) window.openHandoverHistory?.(isAdmin()||isMgr()?'team':'mine');
       }else if(target.route==='plans'){
         window.openMemberPayPlans?.();
+      }else if(target.route==='payment-history'){
+        if(isAdmin()) void window.openCommercialPaymentHistory?.(target.activation);
+      }else if(target.route==='subscription-details'){
+        if(isMgr() || isAdmin()) void window.openSubscriptionDetails?.(target.activation);
       }else{
         goTab(target.route);
       }
@@ -233,7 +237,10 @@
   try{
     const url=new URL(location.href);
     if(url.searchParams.has('n')){
-      processLink({type:'mp-push-open',route:url.searchParams.get('n'),binding:url.searchParams.get('b')});
+      const fragment=new URLSearchParams(url.hash.slice(1));
+      processLink({type:'mp-push-open',route:url.searchParams.get('n'),binding:url.searchParams.get('b'),
+        activation:fragment.get('mp-payment') ?? undefined});
+      if(fragment.has('mp-payment')){fragment.delete('mp-payment');url.hash=fragment.toString();}
       url.searchParams.delete('n');url.searchParams.delete('b');
       history.replaceState(history.state,'',url);
     }else{

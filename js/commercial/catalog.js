@@ -58,10 +58,10 @@
     const reviewed=reviewLinks(raw.plans);
     for (const tier of tiers) {
       const incoming=raw.plans.find(row=>row?.id===tier.id);
-      if (!integer(incoming?.monthly,1,1_000_000) || incoming.limit!==tier.limit ||
+      if (!integer(incoming?.monthly,1,1_000_000) || !integer(incoming.limit,tier.id==='individual'?1:2,tier.limit) ||
           incoming.annual!==annualPrice(incoming.monthly,raw.annualDiscountPct)) return null;
-      const plan={...tier,monthly:incoming.monthly,annual:incoming.annual,
-        discountPct:raw.annualDiscountPct, maxMembers:tier.limit,label:tier.name,links:{}};
+      const plan={...tier,monthly:incoming.monthly,annual:incoming.annual,limit:incoming.limit,
+        discountPct:raw.annualDiscountPct, maxMembers:incoming.limit,label:tier.name,links:{}};
       for (const period of periods) {
         if (prices.has(plan[period])) return null;
         prices.add(plan[period]);

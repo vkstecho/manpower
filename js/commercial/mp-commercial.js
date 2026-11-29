@@ -274,6 +274,76 @@
     return SESSION.role === 'manager' || (typeof isAdmin === 'function' && isAdmin());
   }
 
+  let checkoutRequest, checkAfterPayment;
+  async function razorpayCheckout(request,button){
+    const uid=window._fbAuth?.currentUser?.uid;
+    if(!uid || checkoutRequest || button?.disabled) return;
+    const dialog=button?.closest('.mp-plan-dialog');
+    const controls=[...(dialog?.querySelectorAll('button[data-mp-automatic],button[data-mp-check-payment]') || [])];
+    const notice=dialog?.querySelector('[data-mp-payment-notice]');
+    const waiting=L('Razorpay से पुष्टि हो रही है…','Checking with Razorpay…');
+    if(notice) notice.textContent=waiting;
+    for(const control of controls) control.disabled=true;
+    checkoutRequest=request;
+    try{
+      const result=await window._fbCall('manageRazorpayCheckout',request);
+      if(uid!==window._fbAuth?.currentUser?.uid || (dialog && !dialog.isConnected)) return;
+      if(result?.status==='activated'){
+        _invalidateCommercialEntitlement();
+        await _refreshUserPaidUntilFromServer();
+        if(uid!==window._fbAuth?.currentUser?.uid || (dialog && !dialog.isConnected)) return;
+      }
+      showRazorpayCheckout(result);
+    }catch(error){
+      if(notice && uid===window._fbAuth?.currentUser?.uid) notice.textContent=error.message?.includes('seat limit')?
+        L('अभी की सदस्य सीमा वाला या उससे बड़ा प्लान चुनें, या अवधि समाप्त होने तक प्रतीक्षा करें।',
+          'Choose a plan with at least your current seat limit, or wait for the current plan to expire.'):L(
+        'भुगतान की पुष्टि नहीं हुई। भुगतान हो चुका है तो दोबारा न करें, स्थिति जाँचें।',
+        'Checkout status is unavailable. If you already paid, check status before trying again.');
+    }finally{
+      checkoutRequest=null;
+      for(const control of controls) control.disabled=false;
+    }
+  }
+
+  function showRazorpayCheckout(result){
+    const verifiedUrl=result?.status==='pending'?MP_CATALOG.cleanPaymentLink(result.url):'';
+    const states={
+      none:L('हाल का Razorpay चेकआउट नहीं मिला।','No recent Razorpay checkout was found.'),
+      creating:L('लिंक की पुष्टि बाकी है। कुछ देर बाद स्थिति जाँचें।','Link confirmation is pending. Check status again shortly.'),
+      pending:L('Razorpay पर भुगतान पूरा करें। लौटने पर स्थिति जाँचें।','Complete the payment on Razorpay, then return to check status.'),
+      expired:L('इस लिंक की अवधि समाप्त हो गई। नया भुगतान शुरू करने से पहले स्थिति देखें।','This link expired. Confirm the status before starting a new payment.'),
+      cancelled:L('यह Razorpay लिंक रद्द हो गया।','This Razorpay link was cancelled.'),
+      review:L('इस भुगतान की सहायता टीम समीक्षा करेगी। उसी भुगतान को दोबारा न करें।','Support needs to review this checkout. Avoid paying for it again.'),
+      activated:L('भुगतान सत्यापित और सदस्यता सक्रिय है।','Payment verified and subscription is active.')
+    };
+    const tier=MP_CATALOG.tiers.find(plan=>plan.id===result?.planId);
+    const info=tier?`<p><strong>${escHtml(L(tier.hi,tier.name))}</strong> · ${result.planPeriod==='annual'?L('वार्षिक','Annual'):L('मासिक','Monthly')} · ₹${MP_CATALOG.amount(result.amountPaise/100)}</p>`:'';
+    const paid=Date.parse(result?.paidUntil);
+    const until=Number.isFinite(paid)?`<p>${L('वैधता','Paid through')} ${escHtml(new Date(paid).toLocaleDateString(_lang==='hi'?'hi-IN':'en-IN',{timeZone:'Asia/Kolkata'}))}</p>`:'';
+    openModal(`<section class="mp-plan-dialog"><h2 class="modal-title">${L('ManPower भुगतान','ManPower payment')}</h2>
+      ${info}<p aria-live="polite" data-mp-payment-notice>${states[result?.status] || states.none}</p>${until}
+      ${result?.reference?'<p>'+L('संदर्भ','Reference')+' · '+escHtml(result.reference)+'</p>':''}
+      ${verifiedUrl?'<a class="mp-plan-pay" data-mp-open-razorpay href="'+escHtml(verifiedUrl)+'" target="_blank" rel="noopener noreferrer">'+L('Razorpay खोलें','Open Razorpay')+'</a>':''}
+      ${result?.status!=='activated'?'<button type="button" class="cancel-btn" data-mp-check-payment>'+L('भुगतान स्थिति जाँचें','Check payment status')+'</button>':''}
+      <button type="button" class="cancel-btn" onclick="openMemberPayPlans()">${L('योजनाएँ','Subscription plans')}</button></section>`);
+    const check=document.querySelector('.mp-plan-dialog [data-mp-check-payment]');
+    if(check){
+      check.onclick=()=>razorpayCheckout({action:'status',...(result?.reference&&{reference:result.reference})},check);
+      const link=document.querySelector('.mp-plan-dialog [data-mp-open-razorpay]');
+      link?.addEventListener('click',()=>{checkAfterPayment=check;});
+    }
+  }
+
+  function checkReturningPayment(){
+    if(document.hidden || checkoutRequest || !checkAfterPayment) return;
+    const check=checkAfterPayment;
+    checkAfterPayment=null;
+    if(check.isConnected) check.click();
+  }
+  window.addEventListener('focus',checkReturningPayment);
+  document.addEventListener('visibilitychange',checkReturningPayment);
+
   async function openMemberPayPlans(period = 'monthly', snapshot = null) {
     const user = window._fbAuth?.currentUser;
     if (!user || user.isAnonymous) return;
@@ -294,25 +364,66 @@
     const hi = _lang === 'hi';
     const term = period === 'annual' ? 'annual' : 'monthly';
     const plans = cat.plans.filter(plan => (plan.id !== 'individual') === isTeamPayer());
+    const automatic=SESSION.role==='manager' && cfg.activationMode==='automatic' && ['included','none'].includes(cat.taxMode);
     const rows = plans.map(plan => {
       const link = plan.links[term];
       return '<article class="mp-plan-card"><div class="mp-plan-info"><div class="mp-plan-name">'+escHtml(hi?plan.hi:plan.name)+'</div>'
-        +'<div class="mp-plan-limit">'+(plan.limit===1?L('एक व्यक्ति','One individual'):L(plan.limit+' सदस्यों तक', 'Up to '+plan.limit+' members'))+'</div>'
+        +'<div class="mp-plan-limit">'+(plan.id==='individual'?L('एक व्यक्ति','One individual'):L(plan.limit+' सदस्यों तक', 'Up to '+plan.limit+' members'))+'</div>'
         +'<div class="mp-plan-price"><strong>₹'+MP_CATALOG.amount(plan[term],hi?'hi':'en')+'</strong><span>'+(term==='annual'?L('/ वर्ष','/ year'):L('/ माह','/ month'))+'</span></div></div>'
-        +(link?'<a class="mp-plan-pay" data-mp-checkout="'+plan.id+'" data-period="'+term+'" href="'+escHtml(link)+'" target="_blank" rel="noopener noreferrer">'+L('Razorpay से भुगतान करें','Pay with Razorpay')+'</a>':'<button type="button" class="mp-plan-pay mp-plan-contact" onclick="openCustomerCarePage()">'+L('सहायता से संपर्क करें','Contact support')+'</button>')+'</article>';
+        +(automatic?'<button type="button" class="mp-plan-pay" data-mp-automatic data-mp-checkout="'+plan.id+'" data-period="'+term+'">'+L('Razorpay से भुगतान करें','Pay with Razorpay')+'</button>':
+          link?'<a class="mp-plan-pay" data-mp-checkout="'+plan.id+'" data-period="'+term+'" href="'+escHtml(link)+'" target="_blank" rel="noopener noreferrer">'+L('Razorpay से भुगतान करें','Pay with Razorpay')+'</a>':'<button type="button" class="mp-plan-pay mp-plan-contact" onclick="openCustomerCarePage()">'+L('सहायता से संपर्क करें','Contact support')+'</button>')+'</article>';
     }).join('');
     const tabs = '<div class="mp-plan-period" role="group" aria-label="Billing period"><button class="mp-plan-toggle" type="button" aria-pressed="'+(term==='monthly')+'" data-plan-period="monthly">'+L('मासिक','Monthly')+'</button>'
       +'<button class="mp-plan-toggle" type="button" aria-pressed="'+(term==='annual')+'" data-plan-period="annual">'+L('वार्षिक','Annual')+' · '+cat.annualDiscountPct+'% '+L('छूट','off')+'</button></div>';
     openModal('<section class="mp-plan-dialog"><header class="mp-plan-heading"><div class="modal-title">'+label+'</div>'+close+'</header>'+tabs+'<div class="mp-plan-list">'+rows+'</div>'
-      +'<p>'+escHtml(MP_CATALOG.taxCopy(cat.taxMode,hi))+'</p><p>'+L('भुगतान की जाँच के बाद हमारी टीम सदस्यता सक्रिय करती है। अपना Razorpay संदर्भ सहायता टीम को निजी रूप से भेजें।','Our team activates subscriptions after verifying the payment. Send your Razorpay reference privately to support.')+'</p>'
+      +'<p>'+escHtml(MP_CATALOG.taxCopy(cat.taxMode,hi))+'</p><p>'+(automatic?L('Razorpay से भुगतान की पुष्टि होते ही आपकी सदस्यता सक्रिय हो जाती है। अपने आप अगला भुगतान नहीं होगा।','Your subscription activates after Razorpay confirms payment. It does not renew automatically.'):
+        L('भुगतान की जाँच के बाद हमारी टीम सदस्यता सक्रिय करती है। अपना Razorpay संदर्भ सहायता टीम को निजी रूप से भेजें।','Our team activates subscriptions after verifying the payment. Send your Razorpay reference privately to support.'))+'</p>'
       +(isTeamPayer()?'<p>'+L('मैनेजर की एक सदस्यता में खरीदी गई सीमा के भीतर अधिकृत टीम सदस्य शामिल हैं। सदस्यों को उनकी भूमिका के अनुसार पहुँच मिलती है।',
         'One Manager subscription covers authorized team members within the purchased plan limit. Members receive access according to their role.')+'</p>':'')
-      +'<p>'+L('Home और My Shift मुफ़्त हैं। नए खातों के लिए मुफ़्त ट्रायल उपलब्ध है।','Home and My Shift remain free. New accounts are eligible for a free trial.')+'</p>'+support+'</section>');
+      +'<p>'+L('Home और My Shift मुफ़्त हैं। नए खातों के लिए मुफ़्त ट्रायल उपलब्ध है।','Home and My Shift remain free. New accounts are eligible for a free trial.')+'</p>'
+      +(SESSION.role==='manager'?'<button type="button" class="cancel-btn" data-mp-check-payment>'+L('भुगतान स्थिति जाँचें','Check payment status')+'</button><p aria-live="polite" data-mp-payment-notice></p>':'')+support+'</section>');
     for (const button of document.querySelectorAll('.mp-plan-dialog [data-plan-period]')) {
       button.onclick=()=>openMemberPayPlans(button.dataset.planPeriod,cfg);
     }
+    for(const button of document.querySelectorAll('.mp-plan-dialog [data-mp-automatic]')){
+      const plan=plans.find(row=>row.id===button.dataset.mpCheckout);
+      button.onclick=()=>razorpayCheckout({action:'start',planId:plan.id,period:term,amountPaise:plan[term]*100,seatLimit:plan.limit},button);
+    }
+    const check=document.querySelector('.mp-plan-dialog [data-mp-check-payment]');
+    if(check) check.onclick=()=>razorpayCheckout({action:'status'},check);
   }
   window.openMemberPayPlans = openMemberPayPlans;
+  window.openSubscriptionDetails=async activation=>{
+    const uid=SESSION.authUid;
+    const authorized=()=>uid && uid===SESSION.authUid && uid===window._fbAuth?.currentUser?.uid &&
+      (isMgr() || isAdmin());
+    if(!authorized()) return;
+    openModal(`<section class="mp-plan-dialog"><h2 class="modal-title">${L('सदस्यता विवरण','Subscription Details')}</h2>
+      <p id="mp-activation-message" role="status">${L('सदस्यता विवरण लोड हो रहा है…','Loading subscription details…')}</p>
+      <dl id="mp-activation-details"></dl>
+      <button type="button" class="cancel-btn" onclick="openMemberPayPlans()">${L('सदस्यता योजनाएँ','Subscription plans')}</button>
+      <button type="button" class="cancel-btn" onclick="closeModal()">${L('बंद करें','Close')}</button></section>`);
+    const message=document.getElementById('mp-activation-message'), details=document.getElementById('mp-activation-details');
+    let purchase;
+    try{({purchase}=await window._fbCall('getMyCommercialEntitlement',{activation}));}catch(_){}
+    if(!message.isConnected || !authorized()) return;
+    if(!purchase){
+      message.textContent=L('सदस्यता की पुष्टि उपलब्ध नहीं है।','Subscription confirmation unavailable.');
+      return;
+    }
+    const plan=MP_CATALOG.tiers.find(tier=>tier.id===purchase.planId);
+    const until=new Date(purchase.paidUntil).toLocaleDateString(_lang==='hi'?'hi-IN':'en-IN',{timeZone:'Asia/Kolkata'});
+    message.textContent=L('भुगतान सत्यापित हुआ और सदस्यता सक्रिय की गई।','Payment verified and subscription activated.');
+    for(const [key,value] of [[L('योजना','Plan'),plan?L(plan.hi,plan.name):purchase.planId],
+      [L('अवधि','Billing period'),purchase.planPeriod==='annual'?L('वार्षिक','Annual'):L('मासिक','Monthly')],
+      [L('टीम सदस्य सीमा','Team member limit'),MP_CATALOG.amount(purchase.seatLimit,_lang)],
+      [L('वैधता','Paid through'),until]]){
+      const term=document.createElement('dt'), detail=document.createElement('dd');
+      term.textContent=key;detail.textContent=value;details.append(term,detail);
+    }
+    _invalidateCommercialEntitlement();
+    void _refreshUserPaidUntilFromServer();
+  };
   document.addEventListener('click', event => {
     const link = event.target.closest('[data-mp-checkout]');
     if (link) window.MP_LAUNCH_ANALYTICS?.track('checkout_click',{plan:link.dataset.mpCheckout,period:link.dataset.period});

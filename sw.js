@@ -1,6 +1,6 @@
-importScripts('/js/notifications/push-shared.js?v=6.24-r25');
+importScripts('/js/notifications/push-shared.js?v=6.26-r27');
 
-/* Man Power — Service Worker v6.24
+/* Man Power — Service Worker v6.26
    Strategies:
    - Precache app shell + JS/CSS/icons/partials on install
    - HTML / navigation: network-first → cache fallback (fresh when online)
@@ -8,8 +8,8 @@ importScripts('/js/notifications/push-shared.js?v=6.24-r25');
    - Firebase / Google / external APIs: never intercept (live data)
    - Keeps mp-integrity cache (session token) across version bumps
 */
-const SW_VERSION = '6.24';
-const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r25';
+const SW_VERSION = '6.26';
+const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r27';
 const KEEP_CACHES = new Set([CACHE, 'mp-integrity']);
 
 const PRECACHE = [
@@ -321,7 +321,7 @@ self.addEventListener('push',event=>{
     await self.registration.showNotification(String(payload.title || 'ManPower').slice(0,120),{
       body:String(payload.body || '').slice(0,200),icon:'/assets/icon-192.png',
       tag:'mp-push-'+payload.event,renotify:false,
-      data:{binding:payload.binding,route:payload.route}
+      data:{binding:payload.binding,route:payload.route,...(payload.activation && {activation:payload.activation})}
     });
   })());
 });
@@ -331,8 +331,8 @@ self.addEventListener('notificationclick',event=>{
   if(!notification.tag.startsWith('mp-push-')) return;
   notification.close();
   event.waitUntil((async()=>{
-    const {route,binding}=notification.data || {};
-    if(!MP_PUSH_SHARED.routes.has(route) || !MP_PUSH_SHARED.tags.test(binding || '')) return;
+    const {route,binding,activation}=notification.data || {};
+    if(!MP_PUSH_SHARED.canRoute(route,activation) || !MP_PUSH_SHARED.tags.test(binding || '')) return;
     const current=await MP_PUSH_SHARED.edit('device').catch(()=>null);
     if(current?.binding!==binding || current.expires<=Date.now()) return;
     const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
@@ -341,13 +341,14 @@ self.addEventListener('notificationclick',event=>{
     if(app){
       try{
         await app.focus();
-        app.postMessage({type:'mp-push-open',route,binding});
+        app.postMessage({type:'mp-push-open',route,binding,...(activation && {activation})});
         return;
       }catch(_){}
     }
     const url=new URL('/app.html',self.location.origin);
     url.searchParams.set('n',route);
     url.searchParams.set('b',binding);
+    if(activation) url.hash='mp-payment='+activation;
     await self.clients.openWindow(url.href);
   })());
 });
