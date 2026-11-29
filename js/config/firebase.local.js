@@ -11,3 +11,4 @@ window.MP_FIREBASE_CONFIG = {
     appId: "1:953633730980:web:3b5dfc28f0d8778cb3d131"
 };
 window.MP_CALLABLE_REGIONS = { default: 'asia-southeast1' };
+window.MP_WEB_PUSH_VAPID_KEY = 'BIFLNrZdTwykL-6YNktYMTvIRRWLoGWSMsX8MU5ZHqRoXJWi_29RGDldRVQzohj5FcoPDU1YTkIGFD3f1pcnmNI';
