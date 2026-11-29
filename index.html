@@ -2,18 +2,30 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <script>
+    (() => {
+      const installed = navigator.standalone === true ||
+        matchMedia('(display-mode: standalone)').matches ||
+        matchMedia('(display-mode: window-controls-overlay)').matches ||
+        /^android-app:\/\/com\.vkstech\.manpower(?:\/|$)/.test(document.referrer);
+      if (installed) {
+        document.documentElement.style.visibility = 'hidden';
+        location.replace('/app.html');
+      }
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101d32">
   <meta name="description" content="Plan factory shifts, check machine-wise staffing and manage leave and C-Off with VKS Tech ManPower.">
   <meta name="referrer" content="strict-origin">
   <title>ManPower | Shift planning for Indian factories</title>
   <link rel="icon" href="assets/icon-192.png">
-  <link rel="stylesheet" href="css/launch.css?v=6.23-r24">
+  <link rel="stylesheet" href="css/launch.css?v=6.24-r25">
   <script defer src="js/config/firebase.local.js"></script>
-  <script defer src="js/commercial/catalog.js?v=6.23-r24"></script>
-  <script defer src="js/commercial/public-offer.js?v=6.23-r24"></script>
-  <script defer src="js/commercial/launch-analytics.js?v=6.23-r24"></script>
-  <script defer src="js/commercial/launch-page.js?v=6.23-r24"></script>
+  <script defer src="js/commercial/catalog.js?v=6.24-r25"></script>
+  <script defer src="js/commercial/public-offer.js?v=6.24-r25"></script>
+  <script defer src="js/commercial/launch-analytics.js?v=6.24-r25"></script>
+  <script defer src="js/commercial/launch-page.js?v=6.24-r25"></script>
 </head>
 <body>
   <header class="site-header">
@@ -164,7 +176,7 @@
     </section>
   </main>
   <footer class="wrap footer">
-    <div><strong>ManPower · VKS Tech</strong><small>v6.23</small></div>
+    <div><strong>ManPower · VKS Tech</strong><small>v6.24</small></div>
     <div class="footer-links"><a id="support-email" href="mailto:CareMP@vkstech.com">CareMP@vkstech.com</a><a id="whatsapp" target="_blank" rel="noopener noreferrer" hidden>WhatsApp</a><a href="privacy.html" data-hi="गोपनीयता">Privacy</a><button id="analytics-choice" type="button" hidden data-hi="विश्लेषिकी सेटिंग">Analytics settings</button></div>
   </footer>
   <div class="mobile-sales-bar"><a class="button primary" data-trial href="app.html?setup=1">Start Free Trial</a><a class="button secondary" data-support href="mailto:CareMP@vkstech.com" data-hi="डेमो / सहायता">Demo / Support</a></div>

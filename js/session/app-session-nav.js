@@ -128,9 +128,6 @@ async function launchVerifiedApp(uid) {
   if(isAdmin()){
     document.getElementById('notifBtn').style.display='flex';
     setTimeout(listenAdminNotifications, 800);
-    if(typeof Notification !== 'undefined' && Notification.permission==='default'){
-      Notification.requestPermission().catch(()=>{});
-    }
     renderCompanySwitcher();
   } else {
     const csRow=document.getElementById('companySwitchRow');
@@ -159,6 +156,7 @@ async function launchVerifiedApp(uid) {
   try{ syncStickyTop(); }catch(e){}
   renderAll();
   updateSyncTime();
+  window.MP_PUSH?.sessionReady();
   setTimeout(()=>{ try{syncStickyTop();}catch(e){} }, 1200);
 
   // Check 45-day expiry for workers (async Firebase check)
@@ -374,6 +372,7 @@ async function buildNav(){
 async function doLogout(){
   if (window._mpLoggingOut) return;
   window._mpLoggingOut = true;
+  const disablingPush=window.MP_PUSH?.disable(SESSION.authUid);
   const clearingDiaryDrafts = window.wdResetWorkspace?.(true);
   _stopVerifiedRoster();
   if (typeof _clearShiftWhatsApp === 'function') _clearShiftWhatsApp();
@@ -423,6 +422,7 @@ async function doLogout(){
   _showSessionLogin();
   ['mainContent','mainHdr'].forEach(id => document.getElementById(id)?.style.setProperty('display','none'));
   try {
+    await disablingPush;
     if (window._fbSignOut) await window._fbSignOut();
   } catch (error) {
     toast(L('लॉगआउट पूरा नहीं हुआ। फिर कोशिश करें।','Could not finish signing out. Try again.'));

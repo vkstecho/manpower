@@ -1307,7 +1307,7 @@
       var filtered = rows;
       if (mode !== 'team' || !_canManage()) {
         filtered = rows.filter(function (r) {
-          if (meId && String(r.outgoingEmpId || '') === meId) return true;
+          if (meId && (String(r.outgoingEmpId || '') === meId || Object.values(r.incomingIds || {}).includes(meId))) return true;
           if (meName && String(r.outgoingName || '') === meName) return true;
           if (who && String(r.completedBy || '').indexOf(who) >= 0) return true;
           return false;

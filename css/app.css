@@ -2391,3 +2391,15 @@ body.light .mp-danger-text { color:#961930; }
 .mp-plan-dialog .mp-plan-heading,.mp-plan-dialog .mp-plan-card{min-width:0;max-width:100%}
 .mp-plan-dialog{overflow-x:clip}
 .mp-plan-dialog .mp-plan-pay:focus-visible,.mp-plan-dialog .mp-plan-toggle:focus-visible{outline-offset:-2px}
+
+.mp-push-offer,.mp-push-options{color:var(--text);font-size:14px}
+.mp-push-offer{padding:12px;margin:10px 0;border:1px solid var(--border2);border-inline-start:3px solid #f97316;border-radius:10px;background:var(--card)}
+.mp-push-offer p,.mp-push-options p{margin:0 0 10px;line-height:1.45}
+.mp-push-offer button,.mp-push-actions button{font:inherit;font-weight:750;color:var(--text);background:var(--card2);border:1px solid var(--border2);border-radius:7px;min-height:38px;padding:5px 10px;cursor:pointer}
+.mp-push-offer button{margin:0 5px 5px 0}
+.mp-push-offer button:first-of-type,.mp-push-actions button:first-of-type{background:#aa400c;color:#fff}
+.mp-push-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.mp-push-choices{display:grid;gap:7px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.mp-push-choices label{display:flex;align-items:flex-start;gap:8px}
+.mp-push-choices input{margin-top:3px;accent-color:#d95817}
+.mp-push-actions button:disabled{opacity:.55;cursor:default}

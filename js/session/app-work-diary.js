@@ -1118,7 +1118,8 @@
       const title = '📅 '+(event.title || tx('रिमाइंडर','Reminder'));
       const detail = event.date+' '+event.time+(event.notes ? ' · '+event.notes : '');
       if (window.Notification?.permission === 'granted') {
-        try { new Notification(title,{body:detail,tag:'wc-'+event.id}); } catch (e) {}
+        try { new Notification('ManPower',{body:tx('कार्य डायरी का रिमाइंडर देखने के लिए ऐप खोलें।',
+          'Open the app to view your Work Diary reminder.'),icon:'/assets/icon-192.png',tag:'wc-'+event.id}); } catch (e) {}
       }
       toast(title);
       if (typeof showInAppBanner === 'function') showInAppBanner(title,detail);

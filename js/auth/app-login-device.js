@@ -1937,9 +1937,6 @@ async function notifyAdmin(title, body){
     await fbPush('adminNotifications',{
       title, body, read:false, at:new Date().toISOString(), type:'admin_alert'
     });
-    if(typeof Notification !== 'undefined' && Notification.permission==='granted'){
-      try{ new Notification(title,{body, icon:'/MP-App/icons/icon-192.png', tag:'mp-admin'}); }catch(e){}
-    }
   }catch(e){
     console.warn('[notifyAdmin] write failed', e);
     throw e;
@@ -1948,10 +1945,6 @@ async function notifyAdmin(title, body){
 
 function listenAdminNotifications(){
   if(!isAdmin()) return;
-  // Request browser notification permission
-  if(typeof Notification !== 'undefined' && Notification.permission==='default'){
-    Notification.requestPermission().catch(()=>{});
-  }
   // Listen for new notifications
   fbListen('adminNotifications', v=>{
     if(!v) return;
@@ -1969,17 +1962,7 @@ function listenAdminNotifications(){
         + getReports().filter(r=>r.status==='pending').length;
       if(badge) badge.textContent = pendingCount + unread.length;
     }
-    // Show browser notification for latest unread
-    if(unread.length>0 && typeof Notification !== 'undefined' && Notification.permission==='granted'){
-      const [k, latest] = unread[unread.length-1];
-      new Notification(latest.title||'Man Power', {
-        body:latest.body||'नई activity',
-        icon:'/MP-App/icons/icon-192.png',
-        tag:'mp-admin-notif'
-      });
-      // Mark as read
-      fbUpdate('adminNotifications/'+k,{read:true}).catch(()=>{});
-    }
+
   });
 }
 

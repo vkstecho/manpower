@@ -28,7 +28,7 @@
     const auth = getAuth(app);
     const functions = getFunctions(app,'us-central1');
     const regionalNames = new Set(['saveShiftBatch','readRosterData','writeEmployee',
-      'getMyCommercialEntitlement','getMyRosterIdentity','getMyOwnedProfiles','getScheduleMonthMeta']);
+      'getMyCommercialEntitlement','getMyRosterIdentity','getMyOwnedProfiles','getScheduleMonthMeta','managePushDevice']);
     const regions = new Map([['us-central1',functions]]);
     const callableRegion = name => regionalNames.has(name) &&
       (window.MP_CALLABLE_REGIONS?.[name]==='asia-southeast1' ||

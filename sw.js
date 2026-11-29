@@ -1,4 +1,6 @@
-/* Man Power — Service Worker v6.23
+importScripts('/js/notifications/push-shared.js?v=6.24-r25');
+
+/* Man Power — Service Worker v6.24
    Strategies:
    - Precache app shell + JS/CSS/icons/partials on install
    - HTML / navigation: network-first → cache fallback (fresh when online)
@@ -6,8 +8,8 @@
    - Firebase / Google / external APIs: never intercept (live data)
    - Keeps mp-integrity cache (session token) across version bumps
 */
-const SW_VERSION = '6.23';
-const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r24';
+const SW_VERSION = '6.24';
+const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r25';
 const KEEP_CACHES = new Set([CACHE, 'mp-integrity']);
 
 const PRECACHE = [
@@ -18,6 +20,8 @@ const PRECACHE = [
   './css/launch.css',
   './js/core/train-data.js',
   './js/core/app.js',
+  './js/notifications/push-shared.js',
+  './js/notifications/push-client.js',
   './js/core/app-core.js',
   './js/core/form-actions.js',
   './js/auth/app-login.js',
@@ -204,21 +208,20 @@ self.addEventListener('message', (event) => {
  */
 async function networkFirstHtml(request) {
   try {
-    const res = await fetch(request);
-    if (res && res.ok) putInCache(request, res);
-    return res;
-  } catch (e) {
-    const cached =
-      (await caches.match(request)) ||
-      (await caches.match('./index.html')) ||
-      (await caches.match('/index.html')) ||
-      (await caches.match('./'));
-    if (cached) return cached;
-    return new Response(
-      '<!DOCTYPE html><html><body style="font-family:sans-serif;background:#0a0f1a;color:#e2e8f0;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><div style="text-align:center"><h1>Offline</h1><p>Man Power — reconnect to load the app.</p></div></body></html>',
-      { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
-    );
-  }
+    const response=await fetch(request,{signal:AbortSignal.timeout(3500)});
+    if(response.ok){putInCache(request,response);return response;}
+    if(response.status<500) return response;
+  } catch (_) {}
+  const url=new URL(request.url);
+  const cache=await caches.open(CACHE);
+  const exact=await cache.match(request) || await cache.match(request,{ignoreSearch:true});
+  const app=url.pathname==='/app.html';
+  const marketing=['/','/index.html','/landing/','/landing/index.html'].includes(url.pathname);
+  const shell=exact || (app?await cache.match('/app.html'):marketing?await cache.match('/index.html'):null);
+  if(shell) return shell;
+  return new Response(
+    '<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ManPower</title><body style="font:16px system-ui;background:#101d32;color:#fff;padding:32px"><h1>ManPower</h1><p>Reconnect and try again. / इंटरनेट से जुड़कर फिर कोशिश करें।</p><a href="/app.html" style="color:#ffae7b">Try again</a></body></html>',
+    {status:503,headers:{'Content-Type':'text/html; charset=utf-8'}});
 }
 
 /**
@@ -307,4 +310,44 @@ self.addEventListener('fetch', (event) => {
 
   // Everything else same-origin: cache-first with network fallback
   event.respondWith(cacheFirst(req));
+});
+
+
+self.addEventListener('push',event=>{
+  event.waitUntil((async()=>{
+    let payload;
+    try {payload=event.data?.json()?.data;} catch (_) {return;}
+    if(!await MP_PUSH_SHARED.accept(payload).catch(()=>false)) return;
+    await self.registration.showNotification(String(payload.title || 'ManPower').slice(0,120),{
+      body:String(payload.body || '').slice(0,200),icon:'/assets/icon-192.png',
+      tag:'mp-push-'+payload.event,renotify:false,
+      data:{binding:payload.binding,route:payload.route}
+    });
+  })());
+});
+
+self.addEventListener('notificationclick',event=>{
+  const notification=event.notification;
+  if(!notification.tag.startsWith('mp-push-')) return;
+  notification.close();
+  event.waitUntil((async()=>{
+    const {route,binding}=notification.data || {};
+    if(!MP_PUSH_SHARED.routes.has(route) || !MP_PUSH_SHARED.tags.test(binding || '')) return;
+    const current=await MP_PUSH_SHARED.edit('device').catch(()=>null);
+    if(current?.binding!==binding || current.expires<=Date.now()) return;
+    const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const app=clients.find(client=>client.focused && new URL(client.url).pathname==='/app.html') ||
+      clients.find(client=>new URL(client.url).pathname==='/app.html');
+    if(app){
+      try{
+        await app.focus();
+        app.postMessage({type:'mp-push-open',route,binding});
+        return;
+      }catch(_){}
+    }
+    const url=new URL('/app.html',self.location.origin);
+    url.searchParams.set('n',route);
+    url.searchParams.set('b',binding);
+    await self.clients.openWindow(url.href);
+  })());
 });
