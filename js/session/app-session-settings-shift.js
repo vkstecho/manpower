@@ -6,17 +6,28 @@ async function _mpEnsureCareCache(){try{if(!window._customerCareCache&&typeof _l
  * Split from app-login-session.js for maintainability.
  * Global function names unchanged — load order matters (see index.html).
  */
+let shiftSettingsEdit=null;
 async function openShiftSettings(){
-  try{ await _loadWaAppLinkSettings(); }catch(e){}
-
-  if(isAdmin() && (!SESSION.viewCompanyId || SESSION.viewCompanyId==='ALL')){
-    toast(L('⚠️ पहले header से एक Company चुनें','⚠️ Select a company from the header first'));
+  const key=myShiftConfigKey(), uid=SESSION.authUid;
+  if (!key || !uid) {
+    toast(L('⚠️ पहले अपनी कंपनी चुनें या फिर से साइन इन करें।','Select a company or sign in again before editing settings.'));
     return;
   }
-  toast(L('⏳ लोड हो रहा है…','⏳ Loading...'));
-  const cfg=await getShiftConfig();
-  _shiftDraft=JSON.parse(JSON.stringify(cfg)); // deep clone for editing
-  _renderShiftSettingsModal();
+  try {
+    const [cfg]=await Promise.all([getShiftConfig(key,true),isAdmin()?_loadWaAppLinkSettings():null]);
+    if (key!==myShiftConfigKey() || SESSION.authUid!==uid) return;
+    _shiftDraft=structuredClone(cfg);
+    _renderShiftSettingsModal();
+    prepareShiftSettingsDraft();
+    shiftSettingsEdit={key,uid,baseline:structuredClone(_shiftDraft),wa:shiftSettingsWhatsApp(),saving:false};
+  } catch (_) {toast(L('शिफ्ट सेटिंग नहीं खुलीं। फिर कोशिश करें।','Could not load shift settings. Please try again.'));}
+}
+function shiftSettingsWhatsApp() {
+  if(!isAdmin()) return null;
+  const on=document.getElementById('ss_waAppLinkOn');
+  if(!on) return null;
+  return {enabled:on.checked,text:document.getElementById('ss_waAppLinkText')?.value.trim() || 'Check Complete Shift',
+    url:document.getElementById('ss_waAppLinkUrl')?.value.trim() || ''};
 }
 
 function _renderShiftSettingsModal(){
@@ -84,7 +95,8 @@ function _renderShiftSettingsModal(){
       active,
       kind: s.kind || 'work',
       color: (prev && (prev.color||prev.bg)) || s.color || '',
-      bg: (prev && (prev.bg||prev.color)) || s.bg || ''
+      bg: (prev && (prev.bg||prev.color)) || s.bg || '',
+      fg: prev?.fg || prev?.fontColor || '', fontColor:prev?.fontColor || prev?.fg || ''
     };
   });
   
@@ -97,7 +109,7 @@ function _renderShiftSettingsModal(){
       const u = String(prev.code).toUpperCase();
       if(_stdCodesSet.has(u)) return;
       if(['O','L','C/O','CO','H','HLF','AB','OD','GP'].indexOf(u)>=0) return;
-      if(prev.kind==='status') return;
+      if(!mpIsWorkingLegend(prev)) {d.shifts.push({...prev,kind:'status'});return;}
       d.shifts.push({
         code: prev.code,
         label: prev.label || prev.code,
@@ -409,10 +421,11 @@ d.shiftCount = d.shifts.filter(s=>s.active).length;
 
   </div>
   <div class="modal-sticky-actions" id="ss_stickyActions" style="flex:0 0 auto;position:relative;z-index:50;background:var(--bg2);border-top:1px solid var(--border);padding:12px 0 max(12px,env(safe-area-inset-bottom,8px));margin:0 -4px 0;box-shadow:0 -8px 20px rgba(0,0,0,.18)">
-    <button class="submit-btn" onclick="_saveShiftSettings()" aria-label="Save shift settings">✅ ${L('सेव करें','Save')}</button>
+    <button type="button" class="submit-btn" id="ss_save" onclick="_saveShiftSettings()">✅ ${L('सेव करें','Save')}</button>
+    <p class="mp-save-status" id="ss_save_status" role="status"></p>
     <button class="cancel-btn" onclick="closeModal()" aria-label="Cancel">${L('रद्द करें','Cancel')}</button>
   </div>`);
-  setTimeout(function(){ try{ if(typeof _ssRotSeqInit==='function') _ssRotSeqInit(); }catch(e){} }, 50);
+  if(typeof _ssRotSeqInit==='function') _ssRotSeqInit();
 }
 
 
@@ -440,8 +453,7 @@ function _ssAddCustomShift(){
     const enEl=document.getElementById('ss_customEnd');
     let code=String((codeEl&&codeEl.value)||'').trim().toUpperCase().replace(/[^A-Z0-9\/\-]/g,'').slice(0,6);
     if(!code||code.length<1){ toast(L('⚠️ Code डालें (जैसे A2)','⚠️ Enter code (e.g. A2)')); return; }
-    const reserved=['O','L','C/O','CO','H','HLF','AB','OD','GP'];
-    if(reserved.indexOf(code)>=0){ toast(L('⚠️ यह status code है','⚠️ That is a status code')); return; }
+    if(!mpIsWorkingLegend({code})){ toast(L('⚠️ यह status code है','⚠️ That is a status code')); return; }
     if(!_shiftDraft.shifts) _shiftDraft.shifts=[];
     const exists=_shiftDraft.shifts.some(s=>String(s.code||'').toUpperCase()===code);
     if(exists){ toast(L('⚠️ Code पहले से है','⚠️ Code already exists')); return; }
@@ -472,82 +484,52 @@ function _ssRemoveCustomShift(code){
   try{
     const u=String(code||'').toUpperCase();
     if(['D','N','A','B','C','G'].indexOf(u)>=0){ toast(L('⚠️ Standard shift हटा नहीं सकते — untick करें','⚠️ Cannot remove standard — untick instead')); return; }
-    _shiftDraft.shifts=(_shiftDraft.shifts||[]).filter(s=>String(s.code||'').toUpperCase()!==u);
+    const legend=_shiftDraft.shifts.find(row=>row.code===u);
+    if (legend) legend.active=false;
     const host=document.getElementById('ss_shiftTimings');
     if(host) host.innerHTML=_renderShiftTimingRows();
-    toast('🗑️ '+code);
+    toast(code+' · '+L('बंद','disabled'));
   }catch(e){}
 }
 try{ window._ssAddCustomShift=_ssAddCustomShift; window._ssRemoveCustomShift=_ssRemoveCustomShift; }catch(e){}
 
 function _renderShiftTimingRows(){
-  const STATUS_CODES = ['O','L','C/O','CO','H','HLF','AB','OD','GP'];
-  const isWorkCode = (code)=>{ const u=String(code||'').toUpperCase(); return u && STATUS_CODES.indexOf(u)<0 && u!=='C/O'; };
-  const isTimedCode = (code)=> isWorkCode(code);
-  // Force stable order so B is never lost between A and C
-  const TIMED_ORDER = ['D','N','A','B','C','G'];
-  try{
-    if(_shiftDraft && Array.isArray(_shiftDraft.shifts)){
-      const by = {};
-      _shiftDraft.shifts.forEach(function(s){ if(s&&s.code) by[String(s.code).toUpperCase()]=s; });
-      const defs = {
-        D:{label:'Day Shift',start:'07:00',end:'19:00',active:true},
-        N:{label:'Night Shift',start:'19:00',end:'07:00',active:true},
-        A:{label:'A Shift',start:'06:00',end:'14:00',active:false},
-        B:{label:'B Shift',start:'14:00',end:'22:00',active:false},
-        C:{label:'C Shift',start:'22:00',end:'06:00',active:false},
-        G:{label:'General Shift',start:'08:00',end:'20:00',active:true}
-      };
-      TIMED_ORDER.forEach(function(code){
-        if(!by[code]){
-          _shiftDraft.shifts.push({code:code,label:defs[code].label,start:defs[code].start,end:defs[code].end,active:!!defs[code].active,kind:'work'});
-          by[code]=_shiftDraft.shifts[_shiftDraft.shifts.length-1];
-        }
-      });
-      // Re-order: timed codes first in TIMED_ORDER, then the rest
-      const rest = _shiftDraft.shifts.filter(function(s){ return s && !TIMED_ORDER.includes(String(s.code||'').toUpperCase()); });
-      _shiftDraft.shifts = TIMED_ORDER.map(function(code){ return by[code]; }).concat(rest);
-    }
-  }catch(e){ console.warn('[shift rows] ensure B', e); }
-
-  var _normTime24 = window._mpNormTime24;
-  var _onTime24Input = window._mpOnTime24Input;
   let html = '';
-  html += `<div style="font-size:11px;font-weight:800;color:#f97316;margin:0 0 6px">⏰ ${L('कार्य शिफ्ट','Work shifts')} (D / N / A / B / C / G)</div>`;
+  html += `<div style="font-size:11px;font-weight:800;color:#f97316;margin:0 0 6px">⏰ ${L('कार्य शिफ्ट','Work shifts')}</div>`;
   (_shiftDraft.shifts||[]).forEach((s,i)=>{
-    if(!isTimedCode(s.code)) return;
-    html += `<div style="margin-bottom:10px;padding:10px;border-radius:12px;border:1px solid var(--border);background:${s.active!==false?'rgba(34,197,94,.06)':'var(--card2)'}">
+    if(!mpIsWorkingLegend(s)) return;
+    html += `<div data-ss-code="${escHtml(s.code)}" style="margin-bottom:10px;padding:10px;border-radius:12px;border:1px solid var(--border);background:${s.active!==false?'rgba(34,197,94,.06)':'var(--card2)'}">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
         <label style="display:flex;align-items:center;gap:4px;cursor:pointer;flex-shrink:0" title="On = Auto + legend + picker + keyboard">
           <input type="checkbox" ${s.active!==false?'checked':''} style="width:16px;height:16px;accent-color:#22c55e"
-            onchange="_shiftDraft.shifts[${i}].active=this.checked;document.getElementById('ss_shiftTimings').innerHTML=_renderShiftTimingRows()">
+            data-ss-field="active" onchange="_shiftDraft.shifts[${i}].active=this.checked">
           <span style="width:36px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:10px;padding:0 4px;${(function(){var st=typeof mpShiftStyle==='function'?mpShiftStyle(s.code):{bg:'#334155',fg:'#fff'};var bg=s.color||s.bg||st.bg;var fg=s.fg||s.fontColor||st.fg||'#fff';return 'background:'+bg+';color:'+fg;})()}">${escHtml(s.code)}</span>
         </label>
-        <input type="text" value="${escHtml(s.label)}" style="flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-size:12px;box-sizing:border-box" oninput="_shiftDraft.shifts[${i}].label=this.value">
+        <input type="text" data-ss-field="label" value="${escHtml(s.label)}" style="flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-size:12px;box-sizing:border-box" oninput="_shiftDraft.shifts[${i}].label=this.value">
         <span style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0" title="Background + font colour">
           <button type="button" title="Background colour" onclick="_mpOpenColourPicker(${i},'bg')" style="width:32px;height:28px;padding:0;border:1px solid var(--border2);border-radius:8px;background:${(s.color||s.bg||'#334155')};cursor:pointer"></button>
           <button type="button" title="Font colour" onclick="_mpOpenColourPicker(${i},'fg')" style="width:28px;height:28px;padding:0;border:1px solid var(--border2);border-radius:8px;background:${(s.fg||s.fontColor||'#ffffff')};cursor:pointer"></button>
         </span>
-        ${(['D','N','A','B','C','G'].indexOf(String(s.code||'').toUpperCase())<0)?`<button type="button" onclick="_ssRemoveCustomShift('${String(s.code).replace(/'/g,"\\'")}')" title="Remove" style="padding:4px 8px;border-radius:8px;border:1px solid rgba(244,63,94,.4);background:rgba(244,63,94,.12);color:#fb7185;font-size:11px;font-weight:800;cursor:pointer">✕</button>`:''}
+        ${(['D','N','A','B','C','G'].indexOf(String(s.code||'').toUpperCase())<0)?`<button type="button" onclick="_ssRemoveCustomShift('${String(s.code).replace(/'/g,"\\'")}')" title="${L('लेजेंड बंद करें','Disable legend')}" style="padding:4px 8px;border-radius:8px;border:1px solid rgba(244,63,94,.4);background:rgba(244,63,94,.12);color:#fb7185;font-size:11px;font-weight:800;cursor:pointer">✕</button>`:''}
       </div>
       <div style="display:flex;align-items:center;gap:8px;width:100%">
-        <input type="text" inputmode="numeric" placeholder="HH:MM" maxlength="5" value="${s.start||''}" title="Start 24-hour HH:MM" style="flex:1;min-width:0;width:0;padding:10px 8px;border-radius:8px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;box-sizing:border-box" oninput="_shiftDraft.shifts[${i}].start=_mpOnTime24Input(this)" onblur="var v=_mpNormTime24(this.value);this.value=v;_shiftDraft.shifts[${i}].start=v;this.style.borderColor=(v&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(v))?'#ef4444':''">
+        <input type="text" inputmode="numeric" placeholder="HH:MM" data-ss-field="start" maxlength="5" value="${escHtml(s.start)||''}" title="Start 24-hour HH:MM" style="flex:1;min-width:0;width:0;padding:10px 8px;border-radius:8px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;box-sizing:border-box" oninput="_shiftDraft.shifts[${i}].start=_mpOnTime24Input(this)" onblur="var v=_mpNormTime24(this.value);this.value=v;_shiftDraft.shifts[${i}].start=v;this.style.borderColor=(v&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(v))?'#ef4444':''">
         <span style="color:#64748b;font-size:12px;font-weight:700;flex-shrink:0">to</span>
-        <input type="text" inputmode="numeric" placeholder="HH:MM" maxlength="5" value="${s.end||''}" title="End 24-hour HH:MM" style="flex:1;min-width:0;width:0;padding:10px 8px;border-radius:8px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;box-sizing:border-box" oninput="_shiftDraft.shifts[${i}].end=_mpOnTime24Input(this)" onblur="var v=_mpNormTime24(this.value);this.value=v;_shiftDraft.shifts[${i}].end=v;this.style.borderColor=(v&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(v))?'#ef4444':''">
+        <input type="text" inputmode="numeric" placeholder="HH:MM" data-ss-field="end" maxlength="5" value="${escHtml(s.end)||''}" title="End 24-hour HH:MM" style="flex:1;min-width:0;width:0;padding:10px 8px;border-radius:8px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;box-sizing:border-box" oninput="_shiftDraft.shifts[${i}].end=_mpOnTime24Input(this)" onblur="var v=_mpNormTime24(this.value);this.value=v;_shiftDraft.shifts[${i}].end=v;this.style.borderColor=(v&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(v))?'#ef4444':''">
       </div>
     </div>`;
   });
   html += `<div style="font-size:11px;font-weight:800;color:#a855f7;margin:12px 0 6px">📋 ${L('स्टेटस / लेजेंड','Status / Legends')} (O L CO ½ Ab H OD GP)</div>`;
   html += `<div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.4">${L('टिक = Schedule मेनू, कीबोर्ड और लेजेंड में दिखेगा। नाम बदल सकते हैं।','Tick = show in schedule menu, keyboard & legend. Labels are editable.')}</div>`;
   (_shiftDraft.shifts||[]).forEach((s,i)=>{
-    if(isTimedCode(s.code)) return;
-    html += `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;padding:8px;border-radius:10px;border:1px solid var(--border);background:${s.active!==false?'rgba(168,85,247,.08)':'var(--card2)'}">
+    if(mpIsWorkingLegend(s)) return;
+    html += `<div data-ss-code="${escHtml(s.code)}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;padding:8px;border-radius:10px;border:1px solid var(--border);background:${s.active!==false?'rgba(168,85,247,.08)':'var(--card2)'}">
       <label style="display:flex;align-items:center;gap:4px;cursor:pointer;flex-shrink:0">
         <input type="checkbox" ${s.active!==false?'checked':''} style="width:16px;height:16px;accent-color:#a855f7"
-          onchange="_shiftDraft.shifts[${i}].active=this.checked;document.getElementById('ss_shiftTimings').innerHTML=_renderShiftTimingRows()">
+          data-ss-field="active" onchange="_shiftDraft.shifts[${i}].active=this.checked">
         <span style="width:36px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:11px;background:${(s.color||s.bg||'#334155')};color:${(s.fg||s.fontColor||'#fff')}" class="shc ${cellClass(s.code)}">${escHtml(s.code==='HLF'?'½':s.code)}</span>
       </label>
-      <input type="text" value="${escHtml(s.label)}" style="flex:1;min-width:80px;padding:7px;border-radius:8px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-size:12px" oninput="_shiftDraft.shifts[${i}].label=this.value">
+      <input type="text" data-ss-field="label" value="${escHtml(s.label)}" style="flex:1;min-width:80px;padding:7px;border-radius:8px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-size:12px" oninput="_shiftDraft.shifts[${i}].label=this.value">
       <span style="font-size:10px;color:#94a3b8">${L('टाइप','type')} <b>${escHtml(s.code)}</b></span>
     </div>`;
   });
@@ -628,16 +610,8 @@ function _removeMachine(field,idx){
   if(minEl) minEl.innerHTML = _renderMinBySecRows();
 }
 
-async function _saveShiftSettings(){
-  // v2.4.1: multi-industry — do not require legacy metallisers/slitters lists
-  // Min staff comes from Team Excel sections/machines via minByField
-  if(!_shiftDraft.metallisers) _shiftDraft.metallisers = [];
-  if(!_shiftDraft.slitters) _shiftDraft.slitters = [];
-  for(const s of _shiftDraft.shifts){
-    if(!s.code||!s.label){ toast(L('⚠️ सभी Shift की Code और नाम भरें','⚠️ Fill code and name for every shift')); return; }
-  }
-  const activeCount = (_shiftDraft.shifts||[]).filter(s=>s.active!==false).length;
-  const workActive=(_shiftDraft.shifts||[]).filter(s=>s.active!==false&&['D','N','A','B','C'].includes(String(s.code||'').toUpperCase())).length; if(workActive < 1){ toast(L('⚠️ कम से कम 1 कार्य shift tick करें (D/N/A/B/C)','⚠️ Tick at least 1 work shift (D/N/A/B/C)')); return; }
+function prepareShiftSettingsDraft() {
+  const activeCount=_shiftDraft.shifts.filter(shift=>shift.active!==false).length;
   _shiftDraft.shiftCount = activeCount;
   try{
     // Read custom rotation sequence from boxes
@@ -667,7 +641,8 @@ async function _saveShiftSettings(){
     ['section','machine','designation','responsibility'].forEach(k=>{
       if(!_shiftDraft.minByField[k]) _shiftDraft.minByField[k] = {};
       Object.keys(_shiftDraft.minByField[k]).forEach(v=>{
-        _shiftDraft.minByField[k][v] = Math.max(0, Number(_shiftDraft.minByField[k][v])||0);
+        const value=_shiftDraft.minByField[k][v];
+        if(value===null || typeof value!=='object') _shiftDraft.minByField[k][v] = Math.max(0, Number(value)||0);
       });
     });
   }
@@ -724,78 +699,70 @@ async function _saveShiftSettings(){
   if(!_shiftDraft.waCOffTemplate) _shiftDraft.waCOffTemplate = _def.waCOffTemplate;
   if(!_shiftDraft.gpMaxPerMonth) _shiftDraft.gpMaxPerMonth = 2;
   if(!_shiftDraft.minBySec) _shiftDraft.minBySec = {};
-  // Admin-only: persist WA app-link footer settings
-  if(typeof isAdmin==='function' && isAdmin()){
-    try{
-      const onEl = document.getElementById('ss_waAppLinkOn');
-      const tEl = document.getElementById('ss_waAppLinkText');
-      const uEl = document.getElementById('ss_waAppLinkUrl');
-      if(onEl || tEl || uEl){
-        const payload = {
-          enabled: onEl ? !!onEl.checked : true,
-          text: (tEl && tEl.value.trim()) || 'Check Complete Shift',
-          url: (uEl && uEl.value.trim()) || ''
-        };
-        await fbSet('settings/waAppLink', payload);
-        _waAppLinkCache = payload;
-      }
-    }catch(e){ console.warn('[waAppLink] save', e); }
-  }
-  // Sync start/end from visible inputs (fixes draft not updating if oninput failed)
-  try{
-    var wrap = document.getElementById('ss_shiftTimings');
-    if(wrap){
-      var blocks = wrap.querySelectorAll('[data-shift-idx]');
-      // fallback: pair time inputs in order of timed shifts
-      var timedIdx = [];
-      (_shiftDraft.shifts||[]).forEach(function(s,i){
-        if(['D','N','A','B','C','G'].includes(String(s.code||'').toUpperCase())) timedIdx.push(i);
-      });
-      var timeInputs = wrap.querySelectorAll('input[placeholder="HH:MM"]');
-      for(var ti=0; ti<timeInputs.length; ti+=2){
-        var si = timedIdx[ti/2];
-        if(si==null || !_shiftDraft.shifts[si]) continue;
-        var st = window._mpNormTime24 ? window._mpNormTime24(timeInputs[ti].value) : String(timeInputs[ti].value||'').trim();
-        var en = window._mpNormTime24 ? window._mpNormTime24(timeInputs[ti+1].value) : String(timeInputs[ti+1].value||'').trim();
-        if(st) { _shiftDraft.shifts[si].start = st; _shiftDraft.shifts[si].startTime = st; }
-        if(en) { _shiftDraft.shifts[si].end = en; _shiftDraft.shifts[si].endTime = en; }
-      }
-    }
-  }catch(e){ console.warn('[shift times] DOM sync', e); }
-
-  // Ensure G keeps user label+times in draft before save
-  try{
-    (_shiftDraft.shifts||[]).forEach(function(s){
-      if(s && String(s.code).toUpperCase()==='G'){
-        if(!s.label || String(s.label).trim()==='G') s.label='General Shift';
-        s.start = s.start || s.startTime || '08:00';
-        s.end = s.end || s.endTime || '20:00';
-        if(s.active===undefined) s.active=true;
-      }
-    });
-  }catch(e){}
-  const ok=await saveShiftConfig(_shiftDraft);
-  if(ok){
-    try{ _applyCompanyLogoToUI(_shiftDraft.companyLogo||''); }catch(e){}
-    try{
-      if(typeof myShiftConfigKey==='function' && typeof _shiftConfigCache!=='undefined'){
-        const k=myShiftConfigKey();
-        const fixed = (typeof _canonicalizeShiftConfig==='function') ? _canonicalizeShiftConfig(_shiftDraft) : _shiftDraft;
-        if(k) _shiftConfigCache[k]=fixed;
-      }
-    }catch(e){}
-    closeModal();
-    toast(L('✅ शिफ्ट सेटिंग सेव हो गई','✅ Shift settings saved'));
-    try{ if(typeof _forceShiftBadgeColors==='function') _forceShiftBadgeColors(); }catch(e){}
-    try{ if(typeof mpRefreshShiftColourLock==='function') mpRefreshShiftColourLock(); }catch(e){}
-    try{ if(typeof renderSchedule==='function') renderSchedule(); }catch(e){}
-    try{ if(typeof renderScheduleLegend==='function') renderScheduleLegend(); }catch(e){}
-  }
 }
 
-
-
-
+async function _saveShiftSettings(){
+  const edit=shiftSettingsEdit;
+  if (!edit || edit.saving) return;
+  const started=performance.now();
+  for (const row of document.querySelectorAll('#ss_shiftTimings [data-ss-code]')) {
+    const shift=_shiftDraft.shifts.find(item=>item.code===row.dataset.ssCode);
+    if (!shift) continue;
+    for (const input of row.querySelectorAll('[data-ss-field]')) {
+      shift[input.dataset.ssField]=input.type==='checkbox' ? input.checked : input.value.trim();
+    }
+  }
+  const working=_shiftDraft.shifts.filter(shift=>shift.active!==false && mpIsWorkingLegend(shift));
+  if (!working.length) {toast(L('कम से कम एक कार्य शिफ्ट चुनें।','Select at least one working shift.'));return;}
+  for (const shift of _shiftDraft.shifts) {
+    if (!shift.code || !shift.label?.trim()) {toast(L('हर शिफ्ट का नाम और कोड भरें।','Enter a code and name for each shift.'));return;}
+  }
+  const time=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
+  for (const shift of working) {
+    shift.start=window._mpNormTime24(shift.start);
+    shift.end=window._mpNormTime24(shift.end);
+    if (!time.test(shift.start) || !time.test(shift.end) || shift.start===shift.end) {
+      toast(shift.code+' · '+L('अलग-अलग सही प्रारंभ और समाप्ति समय भरें।','Enter different valid start and end times.'));return;
+    }
+  }
+  prepareShiftSettingsDraft();
+  const button=document.getElementById('ss_save');
+  const status=document.getElementById('ss_save_status');
+  const label=button?.textContent;
+  edit.saving=true;
+  if(button) {button.disabled=true;button.textContent=L('सहेज रहे हैं…','Saving…');}
+  if(status) status.textContent='';
+  const requested=structuredClone(_shiftDraft);
+  const wa=shiftSettingsWhatsApp();
+  const ready=performance.now();
+  try {
+    const changed=await saveShiftConfig(requested,edit.key,edit.baseline,edit.uid);
+    edit.baseline=structuredClone(requested);
+    if (wa && JSON.stringify(wa)!==JSON.stringify(edit.wa)) {
+      await fbSet('settings/waAppLink',wa);
+      _waAppLinkCache=wa;
+      edit.wa=wa;
+    }
+    window.MP_LAST_SHIFT_SETTINGS_TIMING={feedbackMs:ready-started,confirmedMs:performance.now()-started,changed};
+    if (shiftSettingsEdit!==edit) return;
+    closeModal();
+    toast(changed?L('शिफ्ट सेटिंग सहेजी गई।','Shift settings saved.'):L('सेटिंग जाँची गई।','Settings confirmed.'));
+    if (changed) {
+      if(typeof invalidateShiftCache==='function') invalidateShiftCache();
+      const tab=typeof _currentTab==='string' ? _currentTab : '';
+      if(tab==='schedule' && typeof renderSchedule==='function') renderSchedule();
+      else if(tab==='myshift' && typeof renderMyShift==='function') renderMyShift();
+      else if(tab==='home' && typeof renderHome==='function') renderHome();
+      _applyCompanyLogoToUI(requested.companyLogo || '');
+    }
+  } catch(error) {
+    if(status?.isConnected) status.textContent=L('सेटिंग सहेजने की पुष्टि नहीं हुई। फिर कोशिश करें।','Could not confirm the settings. Your edits are still open.');
+    console.warn('[shift settings]',error.code || error.message);
+  } finally {
+    edit.saving=false;
+    if(button?.isConnected) {button.disabled=false;button.textContent=label;}
+  }
+}
 
 /** v6.0 — 12-colour palette picker (8 classic + orange/purple/teal/stone) */
 function _mpOpenColourPicker(shiftIndex, which){

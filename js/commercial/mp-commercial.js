@@ -266,7 +266,7 @@
 
   // ─── Subscription plans ────────────────────────────────────────────────
   function getSubscriptionPlans(cfg) {
-    return MP_CATALOG.read(cfg?.commercial)?.plans || [];
+    return MP_CATALOG.read(cfg?.commercial,{strictLinks:false})?.plans || [];
   }
   window._getSubscriptionPlans = getSubscriptionPlans;
 
@@ -274,7 +274,7 @@
     return SESSION.role === 'manager' || (typeof isAdmin === 'function' && isAdmin());
   }
 
-  async function openMemberPayPlans(period = 'monthly') {
+  async function openMemberPayPlans(period = 'monthly', snapshot = null) {
     const user = window._fbAuth?.currentUser;
     if (!user || user.isAnonymous) return;
     const label = L('सदस्यता योजनाएँ', 'Subscription plans');
@@ -284,30 +284,33 @@
       openModal('<div class="modal-title">'+label+'</div><p>'+L('आपके मैनेजर टीम की सदस्यता संभालते हैं। आपकी भूमिका तय करती है कि आप कौन-सी सुविधाएँ इस्तेमाल कर सकते हैं।','Your Manager handles the team subscription. Your role determines the features you can use.')+'</p>'+support+close);
       return;
     }
-    const [cfg, care] = await Promise.all([_loadPaymentSettings(true), _loadCustomerCare(true)]);
+    const cfg = snapshot || await _loadPaymentSettings(true);
     if (user.uid !== window._fbAuth?.currentUser?.uid) return;
-    const cat = MP_CATALOG.read(cfg.commercial);
+    const cat = MP_CATALOG.read(cfg.commercial,{strictLinks:false});
     if (!cat || cfg.enabled === false) {
       openModal('<div class="modal-title">'+label+'</div><p>'+L('मौजूदा योजनाओं की जानकारी के लिए सहायता से संपर्क करें।','Contact support for current subscription options.')+'</p>'+support+close);
       return;
     }
     const hi = _lang === 'hi';
     const term = period === 'annual' ? 'annual' : 'monthly';
-    const accountVerified = MP_CATALOG.contact({supportEmail:care.email,supportWhatsApp:care.whatsapp});
-    const checkoutAvailable = Boolean(cat.taxMode && (accountVerified.email || accountVerified.whatsapp) && care.refundPolicy);
     const plans = cat.plans.filter(plan => (plan.id !== 'individual') === isTeamPayer());
     const rows = plans.map(plan => {
-      const link = checkoutAvailable ? plan.links[term] : '';
+      const link = plan.links[term];
       return '<article class="mp-plan-card"><div class="mp-plan-info"><div class="mp-plan-name">'+escHtml(hi?plan.hi:plan.name)+'</div>'
         +'<div class="mp-plan-limit">'+(plan.limit===1?L('एक व्यक्ति','One individual'):L(plan.limit+' सदस्यों तक', 'Up to '+plan.limit+' members'))+'</div>'
         +'<div class="mp-plan-price"><strong>₹'+MP_CATALOG.amount(plan[term],hi?'hi':'en')+'</strong><span>'+(term==='annual'?L('/ वर्ष','/ year'):L('/ माह','/ month'))+'</span></div></div>'
-        +(link?'<a class="mp-plan-pay" data-mp-checkout="'+plan.id+'" data-period="'+term+'" href="'+escHtml(link)+'" target="_blank" rel="noopener noreferrer">'+L('भुगतान करें','Pay with Razorpay')+'</a>':'<button type="button" class="mp-plan-pay mp-plan-contact" onclick="openCustomerCarePage()">'+L('सहायता से संपर्क करें','Contact support')+'</button>')+'</article>';
+        +(link?'<a class="mp-plan-pay" data-mp-checkout="'+plan.id+'" data-period="'+term+'" href="'+escHtml(link)+'" target="_blank" rel="noopener noreferrer">'+L('Razorpay से भुगतान करें','Pay with Razorpay')+'</a>':'<button type="button" class="mp-plan-pay mp-plan-contact" onclick="openCustomerCarePage()">'+L('सहायता से संपर्क करें','Contact support')+'</button>')+'</article>';
     }).join('');
-    const tabs = '<div class="mp-plan-period" role="group" aria-label="Billing period"><button class="mp-plan-toggle" type="button" aria-pressed="'+(term==='monthly')+'" onclick="openMemberPayPlans(&quot;monthly&quot;)">'+L('मासिक','Monthly')+'</button>'
-      +'<button class="mp-plan-toggle" type="button" aria-pressed="'+(term==='annual')+'" onclick="openMemberPayPlans(&quot;annual&quot;)">'+L('वार्षिक','Annual')+' · '+cat.annualDiscountPct+'% '+L('छूट','off')+'</button></div>';
-    openModal('<section class="mp-plan-dialog"><div class="modal-title">'+label+'</div>'+tabs+'<div class="mp-plan-list">'+rows+'</div>'
+    const tabs = '<div class="mp-plan-period" role="group" aria-label="Billing period"><button class="mp-plan-toggle" type="button" aria-pressed="'+(term==='monthly')+'" data-plan-period="monthly">'+L('मासिक','Monthly')+'</button>'
+      +'<button class="mp-plan-toggle" type="button" aria-pressed="'+(term==='annual')+'" data-plan-period="annual">'+L('वार्षिक','Annual')+' · '+cat.annualDiscountPct+'% '+L('छूट','off')+'</button></div>';
+    openModal('<section class="mp-plan-dialog"><header class="mp-plan-heading"><div class="modal-title">'+label+'</div>'+close+'</header>'+tabs+'<div class="mp-plan-list">'+rows+'</div>'
       +'<p>'+escHtml(MP_CATALOG.taxCopy(cat.taxMode,hi))+'</p><p>'+L('भुगतान की जाँच के बाद हमारी टीम सदस्यता सक्रिय करती है। अपना Razorpay संदर्भ सहायता टीम को निजी रूप से भेजें।','Our team activates subscriptions after verifying the payment. Send your Razorpay reference privately to support.')+'</p>'
-      +(isTeamPayer()?'<p>'+L('कस्टम योजना के लिए बिक्री टीम से संपर्क करें।','Contact sales for a custom plan.')+'</p>':'')+support+close+'</section>');
+      +(isTeamPayer()?'<p>'+L('मैनेजर की एक सदस्यता में खरीदी गई सीमा के भीतर अधिकृत टीम सदस्य शामिल हैं। सदस्यों को उनकी भूमिका के अनुसार पहुँच मिलती है।',
+        'One Manager subscription covers authorized team members within the purchased plan limit. Members receive access according to their role.')+'</p>':'')
+      +'<p>'+L('Home और My Shift मुफ़्त हैं। नए खातों के लिए मुफ़्त ट्रायल उपलब्ध है।','Home and My Shift remain free. New accounts are eligible for a free trial.')+'</p>'+support+'</section>');
+    for (const button of document.querySelectorAll('.mp-plan-dialog [data-plan-period]')) {
+      button.onclick=()=>openMemberPayPlans(button.dataset.planPeriod,cfg);
+    }
   }
   window.openMemberPayPlans = openMemberPayPlans;
   document.addEventListener('click', event => {

@@ -924,7 +924,8 @@
   }
 
   function _currentEmp() {
-    return _currentEmpForSession();
+    const id=SESSION?.empObjId;
+    return id && _emps().find(row=>row.id===id) || _currentEmpForSession();
   }
 
   /** Incoming operators: same section, next shift code (same day for D→N, else next day) */
@@ -1424,7 +1425,7 @@
       var done = localStorage.getItem('mp_handover_done_' + _todayStr());
       if (done) { hideHandoverChip(); return; }
       var me = _currentEmp();
-      if (!me) return;
+      if (!me) { hideHandoverChip();return; }
       var mySh = _shiftOf(me, _todayStr());
       if (!mySh || mySh === 'O' || mySh === 'L' || mySh === 'Ab') { hideHandoverChip(); return; }
       var chip = document.getElementById('mpHandoverChip');
@@ -1432,12 +1433,14 @@
         chip = document.createElement('button');
         chip.id = 'mpHandoverChip';
         chip.type = 'button';
-        chip.style.cssText = 'position:fixed;right:12px;bottom:72px;z-index:900;padding:12px 14px;border-radius:14px;border:none;background:linear-gradient(135deg,#0ea5e9,#0369a1);color:#fff;font-weight:800;font-size:13px;box-shadow:0 8px 24px rgba(3,105,161,.35);cursor:pointer;font-family:inherit';
-        chip.textContent = _L('🔄 शिफ्ट हैंडओवर', '🔄 Shift handover');
-        chip.onclick = function () { openShiftHandoverForm(); };
-        document.body.appendChild(chip);
+        chip.className = 'mp-context-handover';
+        chip.onclick = openShiftHandoverForm;
       }
-      chip.style.display = 'block';
+      const tab = document.querySelector('#tab-myshift.on,#tab-home.on');
+      if (!tab) { hideHandoverChip(); return; }
+      if (chip.parentElement!==tab) tab.prepend(chip);
+      chip.textContent = _L('शिफ्ट हैंडओवर', 'Shift handover');
+      chip.style.display = 'inline-flex';
     } catch (e) {}
   }
 

@@ -120,6 +120,7 @@
         var s = list[i];
         if (!s || !s.code) continue;
         if (String(s.code).toUpperCase() === up) {
+          if (typeof mpIsWorkingLegend==='function' && !mpIsWorkingLegend(s)) return 0;
           if (s.start && s.end) return Math.round((segmentMinutes(s.start, s.end) / 60) * 100) / 100;
           break;
         }

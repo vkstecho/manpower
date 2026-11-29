@@ -125,3 +125,24 @@
     render();visit();
   });
 })();
+
+// The original remains on the published VKS Tech gallery. The landing page only
+// loads the original when a visitor opens a photograph.
+(() => {
+  const dialog=document.getElementById('career-photo-viewer');
+  if (!dialog || typeof dialog.showModal!=='function') return;
+  const image=document.getElementById('career-full-photo');
+  const caption=document.getElementById('career-photo-caption');
+  for (const link of document.querySelectorAll('[data-career-photo]')) {
+    link.addEventListener('click',event=>{
+      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (dialog.open) return;
+      image.alt=link.querySelector('img').alt;
+      image.src=link.href;
+      caption.textContent=image.alt;
+      dialog.showModal();
+    });
+  }
+  dialog.addEventListener('close',()=>image.removeAttribute('src'));
+})();

@@ -1342,6 +1342,78 @@ async function applyMyShiftBulk(empId, empName, shiftVal){
 }
 
 
+function monthlyTargetFor(employee,month) {
+  const map=employee.targetHoursByMonth;
+  const value=map?.[month] ?? map?.[month.replace('_','-')] ??
+    (!Object.keys(map || {}).length ? (employee.targetHoursMonth ?? employee.monthlyTargetHours) : null);
+  const hours=Number(value);
+  return value!==null && value!==undefined && value!=='' && Number.isFinite(hours) && hours>=0 ? hours : null;
+}
+function canSetMonthlyTarget(employee) {
+  return !!SESSION.authUid && (isAdmin() || isMgr() && (employee.id===SESSION.empObjId ||
+    (employee.managerUid===SESSION.authUid && (employee.companyId || 'default')===(SESSION.companyId || 'default'))));
+}
+function monthHoursSummary(employee,month,total) {
+  const scheduled=Math.round(total*100)/100;
+  const target=monthlyTargetFor(employee,month);
+  const n=value=>new Intl.NumberFormat(typeof mpLocale==='function'?mpLocale():'en-IN',{maximumFractionDigits:2}).format(value);
+  const gap=target===null ? null : Math.round((scheduled-target)*100)/100;
+  const outcome=gap===null ? L('लक्ष्य तय नहीं है','No target set') : gap===0 ? L('लक्ष्य पूरा','Target achieved') :
+    gap>0 ? L('लक्ष्य से अधिक · +','Above target: +')+n(gap)+L(' घंटे',' h') :
+      L('लक्ष्य तक शेष · ','Remaining to target: ')+n(-gap)+L(' घंटे',' h');
+  const scheduledLabel=L('मासिक शेड्यूल घंटे','Monthly scheduled hours');
+  const targetLabel=L('मासिक लक्ष्य घंटे','Monthly target hours');
+  const targetText=target===null?'—':n(target)+L(' घंटे',' h');
+  const input=canSetMonthlyTarget(employee) ?
+    `<form class="mp-hours-form" data-employee="${escHtml(employee.id)}" data-month="${month}" onsubmit="event.preventDefault();mpSubmitMonthlyTarget(this)">
+      <label>${targetLabel}<input name="hours" type="number" inputmode="numeric" min="0" max="744" step="1" required value="${target ?? ''}"></label>
+      <button type="submit">${L('सहेजें','Save')}</button></form>` :
+    `<div class="mp-hours-number"><span>${targetLabel}</span><strong>${targetText}</strong></div>`;
+  return `<section class="mp-month-hours" data-hours="${scheduled}">
+    <div class="mp-hours-row"><div class="mp-hours-number"><span>${scheduledLabel}</span><strong>${n(scheduled)}${L(' घंटे',' h')}</strong></div>${input}</div>
+    ${target>0?`<progress aria-label="${L('लक्ष्य की ओर शेड्यूल की प्रगति','Scheduled hours toward target')}" max="${target}" value="${Math.min(target,scheduled)}"></progress>`:''}
+    <div class="mp-hours-outcome" data-state="${gap===null?'none':gap<0?'remaining':'met'}">${outcome}</div>
+    <div class="mp-hours-message" role="status"></div>
+  </section>`;
+}
+const monthlyTargetSaving=new Set();
+async function mpSubmitMonthlyTarget(form) {
+  const id=form.dataset.employee, month=form.dataset.month, uid=SESSION.authUid;
+  const input=form.elements.hours, button=form.querySelector('button');
+  const panel=form.closest('.mp-month-hours'), status=panel.querySelector('[role=status]');
+  const hours=input.valueAsNumber;
+  const employee=(_cache.employees || []).find(row=>row.id===id) || (myEmp()?.id===id ? myEmp() : null);
+  if (!employee || !canSetMonthlyTarget(employee) || monthlyTargetSaving.has(id) || !form.reportValidity()) return;
+  if (!Number.isInteger(hours) || hours<0 || hours>744) return;
+  const started=performance.now();
+  monthlyTargetSaving.add(id);
+  const original=button.textContent;
+  button.disabled=true;input.readOnly=true;button.textContent=L('सहेज रहे हैं…','Saving…');status.textContent='';
+  const feedback=performance.now();
+  try {
+    const result=await window._fbCall('writeEmployee',{monthlyTarget:{id,month,hours}});
+    if(uid!==SESSION.authUid || result?.ok!==true || result.month!==month || result.hours!==hours) throw Error('Unconfirmed target');
+    for (const row of [employee,...((_cache.employees || []).filter(item=>item.id===id))]) {
+      row.targetHoursByMonth={...row.targetHoursByMonth,[month]:hours,[month.replace('_','-')]:hours};
+    }
+    if (panel.isConnected) {
+      const holder=document.createElement('div');
+      holder.innerHTML=monthHoursSummary(employee,month,Number(panel.dataset.hours));
+      const next=holder.firstElementChild;
+      panel.replaceWith(next);
+      const note=next.querySelector('[role=status]');
+      note.textContent=L('लक्ष्य सहेजा गया।','Target saved.');
+      note.classList.add('mp-hours-confirmed');
+      setTimeout(()=>{note.textContent='';note.classList.remove('mp-hours-confirmed');},2600);
+    }
+    window.MP_LAST_MONTHLY_TARGET_TIMING={feedbackMs:feedback-started,confirmedMs:performance.now()-started};
+  } catch(_) {
+    status.textContent=L('सहेजने की पुष्टि नहीं हुई। फिर कोशिश करें।','Could not confirm the save. Please try again.');
+  } finally {
+    monthlyTargetSaving.delete(id);
+    button.disabled=false;input.readOnly=false;button.textContent=original;
+  }
+}
 function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColors==='function')_forceShiftBadgeColors();}catch(_e){}
   try{
     if(!_myShiftMonth) _myShiftMonth = new Date((typeof TODAY_STR!=='undefined'?TODAY_STR:new Date().toISOString().slice(0,10))+'T12:00:00');
@@ -1379,6 +1451,8 @@ function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColo
 
   const shStyle = window.MP_SHIFT_COLORS || {};
 
+  const timeLegend=typeof mpIsTimeLegendEnabled==='function' && mpIsTimeLegendEnabled();
+  let scheduledHours=0;
   let cells = '';
   for(let i=0;i<startDow;i++) cells += '<div class="ms-day empty"></div>';
   for(let d=1;d<=daysInMonth;d++){
@@ -1401,8 +1475,9 @@ function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColo
     }catch(_st){}
     let hrsBadge = '';
     try{
-      if(typeof mpIsTimeLegendEnabled==='function' && mpIsTimeLegendEnabled() && sh && typeof mpComputeDayHours==='function'){
+      if(timeLegend && sh && typeof mpComputeDayHours==='function'){
         const h = mpComputeDayHours(e.id, ds, sh);
+        scheduledHours+=h || 0;
         if(h>0){ const _hc=(typeof mpHoursColorForShift==='function'?mpHoursColorForShift(sh):'#16a34a'); hrsBadge = `<div class="ms-day-hrs" style="font-size:9px;font-weight:800;color:${_hc};margin-top:2px">${h}&nbsp;h</div>`; }
       }
     }catch(_h){}
@@ -1414,51 +1489,8 @@ function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColo
     </div>`;
   }
 
-  // v6.0 month hours total + v6.0.7 target hours + gap emoji
-  let monthHrsBar = '';
-  try{
-    if(typeof mpIsTimeLegendEnabled==='function' && mpIsTimeLegendEnabled()){
-      let tot = 0;
-      for(let d=1;d<=daysInMonth;d++){
-        const ds2 = y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
-        const sh2 = getShift(e, ds2) || '';
-        if(sh2 && typeof mpComputeDayHours==='function') tot += mpComputeDayHours(e.id, ds2, sh2);
-      }
-      tot = Math.round(tot*100)/100;
-      const mkKey = y+'_'+String(m+1).padStart(2,'0');
-      const mkKeyAlt = y+'-'+String(m+1).padStart(2,'0');
-      let target = 0;
-      try{
-        const thMap = (e.targetHoursByMonth && typeof e.targetHoursByMonth==='object') ? e.targetHoursByMonth : {};
-        const th = thMap[mkKey] || thMap[mkKeyAlt]
-          || e.targetHoursMonth || e.monthlyTargetHours || 0;
-        target = Number(th)||0;
-      }catch(_th){ target = 0; }
-      const canEditTarget = (typeof isMgr==='function'&&isMgr()) || (typeof isAdmin==='function'&&isAdmin())
-        || (SESSION&&e&&(SESSION.empObjId===e.id||SESSION.mobile&&String(SESSION.mobile).replace(/\D/g,'').slice(-10)===String(e.phone||e.mobile||'').replace(/\D/g,'').slice(-10)));
-      const gap = target>0 ? Math.round((tot-target)*10)/10 : null;
-      let gapLine = '';
-      if(target>0){
-        if(gap>=0){
-          gapLine = `<div style="margin-top:6px;font-size:13px;font-weight:800;color:#16a34a">😊 ${typeof L==='function'?L('लक्ष्य से आगे','Above target'):'Above target'}: +${gap} HR</div>`;
-        } else {
-          gapLine = `<div style="margin-top:6px;font-size:13px;font-weight:800;color:#ea580c">😔 ${typeof L==='function'?L('लक्ष्य से पीछे','Behind target'):'Behind target'}: ${gap} HR</div>`;
-        }
-      }
-      const targetRow = canEditTarget
-        ? `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <span style="font-size:12px;font-weight:700;color:var(--muted2)">${typeof L==='function'?L('मासिक लक्ष्य घंटे','Target working hours (month)'):'Target working hours (month)'}:</span>
-            <input type="number" min="0" step="1" id="mpTargetHrsInput" value="${target||''}" placeholder="e.g. 208"
-              style="width:88px;padding:6px 8px;border-radius:8px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-weight:800;text-align:center">
-            <button type="button" class="act-btn" style="padding:6px 12px;font-size:12px;font-weight:800;background:rgba(249,115,22,.15);border:1px solid rgba(249,115,22,.4);color:#f97316;border-radius:8px;cursor:pointer"
-              onclick="mpSaveTargetHours('${e.id}','${mkKey}')">${typeof L==='function'?L('सेव','Save'):'Save'}</button>
-          </div>`
-        : (target>0 ? `<div style="margin-top:6px;font-size:12px;font-weight:700;color:var(--muted2)">${typeof L==='function'?L('मासिक लक्ष्य','Month target'):'Month target'}: <b style="color:var(--text)">${target} HR</b></div>` : '');
-      monthHrsBar = `<div style="margin:10px 0 4px;padding:10px 12px;border-radius:12px;background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);font-size:13px;font-weight:800;color:#22c55e">⏱️ ${typeof L==='function'?L('महीने के कुल कार्य घंटे','Month total worked hours'):'Month total worked hours'}: ${tot} HR
-        ${targetRow}${gapLine}
-      </div>`;
-    }
-  }catch(_t){}
+  const hoursMonth=y+'_'+String(m+1).padStart(2,'0');
+  const monthHrsBar=timeLegend ? monthHoursSummary(e,hoursMonth,scheduledHours) : '';
 
   // Shift mates today
   const todaySh = getShift(e, TODAY_STR);
@@ -1514,6 +1546,7 @@ function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColo
       }).join('');
       let memberCal = '';
       if(selEmp){
+        let memberScheduledHours=0;
         let mcells = '';
         for(let i=0;i<startDow;i++) mcells += '<div class="ms-day empty"></div>';
         for(let d=1;d<=daysInMonth;d++){
@@ -1527,8 +1560,9 @@ function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColo
           const selected = (window._myShiftMultiSel && window._myShiftMultiSel.has(ds));
           let hrsLine = '';
           try{
-            if(typeof mpIsTimeLegendEnabled==='function' && mpIsTimeLegendEnabled() && sh){
+            if(timeLegend && sh){
               const hh = (typeof mpComputeDayHours==='function') ? mpComputeDayHours(selEmp.id, ds, sh) : 0;
+              memberScheduledHours+=hh || 0;
               if(hh){ const _hc=(typeof mpHoursColorForShift==='function'?mpHoursColorForShift(sh):'#16a34a'); hrsLine = `<div style="font-size:10px;font-weight:800;color:${_hc};margin-top:2px">${hh}&nbsp;h</div>`; }
             }
           }catch(_h){}
@@ -1539,48 +1573,7 @@ function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColo
             ${hrsLine}
           </div>`;
         }
-        // Month total + target for selected member (same as own My Shift)
-        let memberHrsBar = '';
-        try{
-          if(typeof mpIsTimeLegendEnabled==='function' && mpIsTimeLegendEnabled()){
-            let tot = 0;
-            for(let d=1;d<=daysInMonth;d++){
-              const ds = y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
-              const sh = getShift(selEmp, ds) || '';
-              if(!sh) continue;
-              tot += (typeof mpComputeDayHours==='function') ? (mpComputeDayHours(selEmp.id, ds, sh)||0) : 0;
-            }
-            const mk = y+'_'+String(m+1).padStart(2,'0');
-            const mkAlt = y+'-'+String(m+1).padStart(2,'0');
-            const thMap = (selEmp.targetHoursByMonth && typeof selEmp.targetHoursByMonth==='object') ? selEmp.targetHoursByMonth : {};
-            // Resolve target: YYYY_MM, YYYY-MM, then convenience fields (member may have saved under either key)
-            let target = parseFloat(thMap[mk]);
-            if(isNaN(target) || target<=0) target = parseFloat(thMap[mkAlt]);
-            if(isNaN(target) || target<=0) target = parseFloat(selEmp.targetHoursMonth);
-            if(isNaN(target) || target<=0) target = parseFloat(selEmp.monthlyTargetHours);
-            if(isNaN(target) || target<=0) target = 0; // 0 = not set (do not invent 160)
-            const gap = target>0 ? (tot - target) : null;
-            const emoji = gap==null ? '' : (gap>=0 ? '😊' : '😔');
-            const gapTxt = gap==null
-              ? ((typeof L==='function'?L('लक्ष्य सेट नहीं','No target set'):'No target set'))
-              : (gap>=0
-                ? ((typeof L==='function'?L('लक्ष्य से ऊपर','Above target'):'Above target')+': +'+Math.abs(Math.round(gap*10)/10)+' HR')
-                : ((typeof L==='function'?L('लक्ष्य से पीछे','Behind target'):'Behind target')+': -'+Math.abs(Math.round(gap*10)/10)+' HR'));
-            const gapColor = gap==null ? 'var(--muted2)' : (gap>=0 ? '#22c55e' : '#f97316');
-            memberHrsBar = `<div style="margin:10px 0 4px;padding:10px 12px;border-radius:12px;background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);font-size:13px;font-weight:800;color:#22c55e">⏱️ ${typeof L==='function'?L('महीने के कुल कार्य घंटे','Month total worked hours'):'Month total worked hours'}: ${Math.round(tot*10)/10} HR
-              <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px;color:var(--text)">
-                <span>${typeof L==='function'?L('लक्ष्य कार्य घंटे (महीना)','Target working hours (month)'):'Target working hours (month)'}:</span>
-                <input type="number" min="0" step="1" value="${target>0?target:''}" id="mpMemberTargetHrs" placeholder="e.g. 210"
-                  style="width:80px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--border2);background:var(--card);color:var(--text);font-weight:800"
-                  onkeydown="if(event.key==='Enter'){event.preventDefault();try{window.mpSaveMemberTargetHours&&window.mpSaveMemberTargetHours('${selEmp.id}','${mk}',this.value)}catch(e){}}">
-                <button type="button" id="mpMemberTargetSaveBtn"
-                  onclick="event.preventDefault();event.stopPropagation();try{var v=(document.getElementById('mpMemberTargetHrs')||{}).value;window.mpSaveMemberTargetHours&&window.mpSaveMemberTargetHours('${selEmp.id}','${mk}',v)}catch(e){console.warn(e)}"
-                  style="padding:8px 14px;border-radius:8px;border:none;background:#16a34a;color:#fff;font-weight:800;cursor:pointer;font-size:13px">${typeof L==='function'?L('सेव','Save'):'Save'}</button>
-              </div>
-              <div style="margin-top:6px;font-size:12px;font-weight:800;color:${gapColor}">${emoji} ${gapTxt}</div>
-            </div>`;
-          }
-        }catch(_mh){}
+        const memberHrsBar=timeLegend ? monthHoursSummary(selEmp,hoursMonth,memberScheduledHours) : '';
         const _selCareer = (typeof mpCareerHistoryHtml==='function') ? mpCareerHistoryHtml(selEmp) : '';
         memberCal = `
         <div class="ms-cal-wrap" style="margin-top:10px;border-color:rgba(249,115,22,.35)">
@@ -1697,105 +1690,4 @@ function mpHoursColorForShift(sh){
 }
 try{ window.mpHoursColorForShift = mpHoursColorForShift; }catch(e){}
 
-/** Manager saves target hours for a selected team member (My Shift member calendar) */
-async function mpSaveMemberTargetHours(empId, monthKey, rawVal){
-  try{
-    const val = Math.max(0, Math.round(Number(rawVal)||0));
-    if(!empId){ toast(L('कर्मचारी अनुपस्थित','Missing employee')); return; }
-    if(!monthKey){ toast(L('माह अनुपलब्ध','Missing month')); return; }
-    // Normalize key to YYYY_MM and also keep YYYY-MM alias for older data
-    var mk = String(monthKey||'').replace(/-/g,'_');
-    var mkAlt = mk.replace('_','-');
-    if(/^\d{4}_\d{2}$/.test(mk)){
-      var p = mk.split('_');
-      mkAlt = p[0]+'-'+p[1];
-    }
-    let map = {};
-    try{
-      const emp = (typeof getEmps==='function'?getEmps():[]).find(x=>x.id===empId)
-        || ((_cache&&_cache.employees||[]).find(x=>x.id===empId));
-      if(emp && emp.targetHoursByMonth && typeof emp.targetHoursByMonth==='object')
-        map = Object.assign({}, emp.targetHoursByMonth);
-    }catch(e){}
-    map[mk] = val;
-    map[mkAlt] = val; // dual-write so member/manager always read the same value
-    const patch = {
-      targetHoursByMonth: map,
-      targetHoursMonth: val,
-      monthlyTargetHours: val,
-      updatedAt: new Date().toISOString()
-    };
-    if(typeof fbUpdate==='function'){
-      await fbUpdate('employees/'+empId, patch);
-    } else if(typeof fbSet==='function'){
-      // fallback
-      await fbSet('employees/'+empId+'/targetHoursByMonth', map);
-    } else {
-      toast(L('❌ सहेजना उपलब्ध नहीं','❌ Save unavailable'));
-      return;
-    }
-    // Update every in-memory copy so UI refreshes correctly
-    function _patchEmp(emp){
-      if(!emp) return;
-      emp.targetHoursByMonth = Object.assign({}, map);
-      emp.targetHoursMonth = val;
-      emp.monthlyTargetHours = val;
-    }
-    try{
-      if(typeof _cache!=='undefined' && _cache && Array.isArray(_cache.employees)){
-        _patchEmp(_cache.employees.find(x=>x.id===empId));
-      }
-    }catch(e){}
-    try{
-      const list = typeof getEmps==='function'?getEmps():[];
-      _patchEmp(list.find(x=>x.id===empId));
-    }catch(_e){}
-    toast((typeof L==='function'?L('✅ लक्ष्य सेव: ','✅ Target saved: '):'✅ Target saved: ')+val+' HR');
-    if(typeof renderMyShift==='function') renderMyShift();
-  }catch(err){
-    console.warn('[mpSaveMemberTargetHours]', err);
-    toast(L('❌ ','❌ ')+(err&&err.message?err.message:L('लक्ष्य सहेज नहीं सके','Could not save target')));
-  }
-}
-try{ window.mpSaveMemberTargetHours = mpSaveMemberTargetHours; window._mpSaveMemberTargetHours = mpSaveMemberTargetHours; }catch(e){}
 
-/** Save per-member monthly target hours (employee.targetHoursByMonth[YYYY_MM]) */
-async function mpSaveTargetHours(empId, monthKey){
-  try{
-    const inp = document.getElementById('mpTargetHrsInput');
-    if(!inp) return;
-    const val = Math.max(0, Math.round(Number(inp.value)||0));
-    if(!empId){ toast(L('कर्मचारी अनुपस्थित','Missing employee')); return; }
-    const patch = {};
-    // merge existing map
-    let map = {};
-    try{
-      const emp = (typeof getEmps==='function'?getEmps():[]).find(x=>x.id===empId)
-        || ((_cache.employees||[]).find(x=>x.id===empId));
-      if(emp && emp.targetHoursByMonth && typeof emp.targetHoursByMonth==='object')
-        map = Object.assign({}, emp.targetHoursByMonth);
-    }catch(e){}
-    var mk = String(monthKey||'').replace(/-/g,'_');
-    var mkAlt = mk;
-    if(/^\d{4}_\d{2}$/.test(mk)){ var pp=mk.split('_'); mkAlt=pp[0]+'-'+pp[1]; }
-    map[mk] = val;
-    map[mkAlt] = val;
-    patch['targetHoursByMonth'] = map;
-    patch['targetHoursMonth'] = val;
-    patch['monthlyTargetHours'] = val;
-    patch['updatedAt'] = new Date().toISOString();
-    if(typeof fbUpdate==='function'){
-      await fbUpdate('employees/'+empId, patch);
-    }
-    try{
-      const emp = (_cache.employees||[]).find(x=>x.id===empId);
-      if(emp){ emp.targetHoursByMonth = map; emp.targetHoursMonth = val; }
-    }catch(e){}
-    toast((typeof L==='function'?L('✅ लक्ष्य सेव: ','✅ Target saved: '):'✅ Target saved: ')+val+' HR');
-    if(typeof renderMyShift==='function') renderMyShift();
-  }catch(err){
-    console.warn('[mpSaveTargetHours]', err);
-    toast(L('❌ लक्ष्य सहेज नहीं सके','❌ Could not save target'));
-  }
-}
-try{ window.mpSaveTargetHours = mpSaveTargetHours; }catch(e){}

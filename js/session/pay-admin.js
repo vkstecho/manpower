@@ -17,8 +17,9 @@ async function openPaymentSettingsAdmin() {
   if (!data) {toast(L('भुगतान सेटिंग नहीं मिली। फिर से कोशिश करें।','Unable to load payment settings. Try again.'));return;}
   const [cfg,license,care,videos,profiles,receipts]=data;
   if (!isAdmin()) return;
-  const published=MP_CATALOG.read(cfg?.commercial);
-  const catalog=published || MP_CATALOG.read(MP_CATALOG.seed());
+  const published=MP_CATALOG.read(cfg?.commercial,{strictLinks:false});
+  const draft=MP_CATALOG.adminDraft(cfg);
+  const catalog=MP_CATALOG.read(draft,{strictLinks:false});
   const uid=SESSION.authUid;
   const eligible=new Map();
   for (const item of Object.values((profiles || {}))) {
@@ -31,9 +32,12 @@ async function openPaymentSettingsAdmin() {
   const cards=catalog.plans.map(plan=>`<fieldset class="mp-commercial-admin-plan">
     <legend>${_commercialText(label(plan.hi,plan.name))} · ${plan.limit}</legend>
     ${formField('catalog-'+plan.id+'-price',label('मासिक मूल्य (₹)','Monthly price (₹)'),plan.monthly,'number','min="1" max="1000000"')}
-    ${MP_CATALOG.periods.map(period=>formField('catalog-'+plan.id+'-'+period,
-      period==='monthly'?label('मासिक Razorpay लिंक','Monthly Razorpay link'):label('वार्षिक Razorpay लिंक','Annual Razorpay link'),
-      plan.links[period],'url','placeholder="https://rzp.io/…"')).join('')}
+    ${MP_CATALOG.periods.map(period=>`<div class="mp-admin-link-row">
+      ${formField('catalog-'+plan.id+'-'+period,period==='monthly'?label('मासिक Razorpay लिंक','Monthly Razorpay link'):
+        label('वार्षिक Razorpay लिंक','Annual Razorpay link'),draft.plans.find(row=>row.id===plan.id)?.links?.[period],
+        'url','placeholder="https://rzp.io/…"')}
+      <a id="verify-link-${plan.id}-${period}" class="mp-open-payment-link" target="_blank" rel="noopener noreferrer" hidden>${label('भुगतान लिंक खोलें','Open payment link')}</a>
+    </div>`).join('')}
   </fieldset>`).join('');
   const videoFields=[['short','Short demo','छोटा डेमो'],['long','Full walkthrough','पूरा वॉकथ्रू']].flatMap(([type,en,hi])=>
     ['','Hi'].map(suffix=>formField('catalog-video-'+type+suffix,label(hi,en)+(suffix?' · हिन्दी':' · English'),
@@ -44,6 +48,9 @@ async function openPaymentSettingsAdmin() {
       <p>${label('एक ही सूची लैंडिंग पेज और चेकआउट पर उपयोग होती है। हर लिंक की तय राशि Razorpay में जाँचें।',
         'The landing page and checkout use this catalogue. Verify the fixed amount of every link in Razorpay.')}</p>
       <div class="mp-commercial-admin-grid">${cards}</div>
+      <ul id="catalog-link-warnings" class="mp-payment-warnings" aria-live="polite"></ul>
+      ${!published?'<p>'+label('पुराने लिंक केवल सटीक मूल्य से लिए गए हैं। राशि और अवधि की पुष्टि के बाद प्रकाशित करें।',
+        'Legacy links are suggested only for an exact price. Check the collected amount and period before publishing.')+'</p>':''}
       <div class="mp-commercial-admin-grid">
         ${formField('catalog-discount',label('वार्षिक छूट (%)','Annual discount (%)'),catalog.annualDiscountPct,'number','min="0" max="90"')}
         ${formField('catalog-trial',label('नए खातों के ट्रायल के दिन','Trial days for new accounts'),
@@ -90,16 +97,45 @@ async function openPaymentSettingsAdmin() {
     catch(error){if(status.isConnected)status.textContent=error.message || label('सहेजना विफल।','Unable to save.');}
     finally{button.disabled=false;}
   };
+  function planFields() {
+    const discount=Number(val('catalog-discount'));
+    return MP_CATALOG.tiers.map(tier=>{
+      const monthly=Number(val('catalog-'+tier.id+'-price'));
+      return {id:tier.id,limit:tier.limit,monthly,annual:MP_CATALOG.annualPrice(monthly,discount),
+        links:Object.fromEntries(MP_CATALOG.periods.map(period=>[period,val('catalog-'+tier.id+'-'+period)]))};
+    });
+  }
+  function inspectPaymentLinks() {
+    const rows=planFields();
+    const warning=field('catalog-link-warnings');
+    warning.replaceChildren();
+    for (const link of MP_CATALOG.reviewLinks(rows)) {
+      const tier=MP_CATALOG.tiers.find(row=>row.id===link.plan);
+      const described=label(tier.hi,tier.name)+' · '+(link.period==='annual'?label('वार्षिक','Annual'):label('मासिक','Monthly'))+
+        ' · ₹'+MP_CATALOG.amount(rows.find(row=>row.id===link.plan)[link.period]);
+      const open=field('verify-link-'+link.plan+'-'+link.period);
+      open.hidden=!!link.issue;
+      if(link.issue) {
+        open.removeAttribute('href');
+        const issue={missing:label('लिंक नहीं है','Missing link'),invalid:label('अमान्य Razorpay लिंक','Invalid Razorpay link'),
+          duplicate:label('किसी दूसरे प्लान का वही लिंक','Same destination as another plan')}[link.issue];
+        const item=document.createElement('li');item.textContent=described+' · '+issue;
+        warning.append(item);
+      } else {
+        open.href=link.url;open.setAttribute('aria-label',open.textContent+' · '+described);
+      }
+    }
+  }
+  for (const input of document.querySelectorAll('[id^="catalog-"]')) {
+    if(input.matches('input')) input.addEventListener('input',inspectPaymentLinks);
+  }
+  inspectPaymentLinks();
   field('catalog-publish').onclick=event=>run(event.currentTarget,async()=>{
     const discount=Number(val('catalog-discount'));
     const days=Number(val('catalog-trial'));
     const next={schema:1,annualDiscountPct:discount,taxMode:val('catalog-tax'),
       setupAssistance:field('catalog-setup').checked,analyticsId:val('catalog-analytics'),
-      plans:MP_CATALOG.tiers.map(tier=>{
-        const monthly=Number(val('catalog-'+tier.id+'-price'));
-        return {id:tier.id,limit:tier.limit,monthly,annual:MP_CATALOG.annualPrice(monthly,discount),
-          links:Object.fromEntries(MP_CATALOG.periods.map(period=>[period,val('catalog-'+tier.id+'-'+period)]))};
-      })};
+      plans:planFields()};
     if (!MP_CATALOG.read(next) || next.analyticsId && !/^G-[A-Z0-9]{5,20}$/.test(next.analyticsId) ||
         !Number.isSafeInteger(days) || days<1 || days>365) {
       throw Error(label('कीमतें, ट्रायल और प्रत्येक अलग Razorpay लिंक जाँचें।','Check prices, trial days and each distinct fixed Razorpay link.'));
@@ -126,7 +162,7 @@ async function openPaymentSettingsAdmin() {
     const reference=val('activate-reference'), date=val('activate-paid-until');
     const verified=field('activate-confirm').checked;
     const stored=await fbGet('settings/payment');
-    const plan=MP_CATALOG.read(stored?.commercial)?.plans.find(row=>row.id===planId);
+    const plan=MP_CATALOG.read(stored?.commercial,{strictLinks:false})?.plans.find(row=>row.id===planId);
     const paidUntil=/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+'T23:59:59.999+05:30'):null;
     if (!verified || !chosen || !plan || !MP_CATALOG.periods.includes(planPeriod) ||
         (chosen.role==='manager')!==(planId!=='individual') || !/^pay_[A-Za-z0-9]{5,64}$/.test(reference) ||

@@ -21,10 +21,41 @@
       return url.href;
     } catch (_) { return ''; }
   }
-  function read(raw) {
+  function reviewLinks(plans) {
+    const byDestination=new Map(), links=[];
+    for (const plan of plans || []) for (const period of periods) {
+      if(!plan || typeof plan!=='object') continue;
+      const raw=String(plan.links?.[period] || '').trim();
+      const url=cleanPaymentLink(raw);
+      const row={plan:plan.id,period,raw,url,issue:raw ? (url?'':'invalid') : 'missing'};
+      links.push(row);
+      if (!url) continue;
+      const parsed=new URL(url);
+      const destination=parsed.hostname+parsed.pathname.replace(/\/+$/,'');
+      const same=byDestination.get(destination) || [];
+      same.push(row);byDestination.set(destination,same);
+    }
+    for (const same of byDestination.values()) if (same.length>1) for (const link of same) link.issue='duplicate';
+    return links;
+  }
+  function adminDraft(payment) {
+    const published=read(payment?.commercial,{strictLinks:false});
+    if(published) return payment.commercial;
+    const fresh=seed();
+    const amounts=payment?.linksByAmount || {};
+    for (const plan of fresh.plans) {
+      for (const period of periods) {
+        const exact=amounts[String(plan[period])];
+        if (typeof exact==='string' && exact.trim()) plan.links[period]=exact;
+      }
+    }
+    return fresh;
+  }
+  function read(raw,{strictLinks=true}={}) {
     if (raw?.schema!==1 || !Array.isArray(raw.plans) || raw.plans.length!==tiers.length ||
         !integer(raw.annualDiscountPct,0,90)) return null;
-    const prices=new Set(), links=new Set(), plans=[];
+    const prices=new Set(), plans=[];
+    const reviewed=reviewLinks(raw.plans);
     for (const tier of tiers) {
       const incoming=raw.plans.find(row=>row?.id===tier.id);
       if (!integer(incoming?.monthly,1,1_000_000) || incoming.limit!==tier.limit ||
@@ -34,9 +65,9 @@
       for (const period of periods) {
         if (prices.has(plan[period])) return null;
         prices.add(plan[period]);
-        const link=cleanPaymentLink(incoming.links?.[period]);
-        if (incoming.links?.[period] && (!link || links.has(link))) return null;
-        if (link) { links.add(link);plan.links[period]=link; }
+        const link=reviewed.find(row=>row.plan===tier.id && row.period===period);
+        if (strictLinks && link?.issue && link.issue!=='missing') return null;
+        if (link?.url && !link.issue) plan.links[period]=link.url;
       }
       plans.push(plan);
     }
@@ -94,7 +125,7 @@
     }
     return result;
   }
-  const api=Object.freeze({tiers,periods,trialDays,annualPrice,cleanPaymentLink,read,seed,amount,planByAmount,taxCopy,httpsURL,contact,project});
+  const api=Object.freeze({tiers,periods,trialDays,annualPrice,cleanPaymentLink,reviewLinks,adminDraft,read,seed,amount,planByAmount,taxCopy,httpsURL,contact,project});
   if(typeof module==='object' && module.exports) module.exports=api;
   else root.MP_CATALOG=api;
 })(globalThis);

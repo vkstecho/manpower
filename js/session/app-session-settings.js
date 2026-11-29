@@ -1268,6 +1268,9 @@ function normalizeShiftCode(code, label){
   if(u === 'TO' || u === 'TE' || u === 'TA' || u === 'AS'){
     if(!lab || /\bA\b/i.test(lab) || /SHIFT/i.test(lab)) return 'A';
   }
+  // An explicit custom code remains the identity even if its label uses a
+  // familiar name such as "Night Shift".
+  if (/^[A-Z0-9][A-Z0-9/-]{0,5}$/.test(u)) return u;
   // Label overrides bad code
   if(lab){
     const L = lab.toUpperCase();

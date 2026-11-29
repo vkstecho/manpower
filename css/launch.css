@@ -15,3 +15,18 @@
 .demo-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:15px 0}.demo-preview{display:flex;flex-direction:column;gap:8px;padding:7px;border:1px solid #7e92b0;border-radius:9px;text-decoration:none;background:#182b46;color:white;font-size:13px;line-height:1.4}.demo-thumb{position:relative;overflow:hidden;border-radius:6px}.demo-thumb img{width:100%;height:auto;aspect-ratio:1040/650;object-fit:cover}.demo-thumb span{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);display:grid;place-items:center;background:#101d32e8;color:white;width:38px;height:38px;border-radius:50%;font-size:15px}.demo-label{padding:1px 3px 5px}.mobile-sales-bar{display:none}
 @media(max-width:700px){.trust-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mobile-sales-bar{position:fixed;bottom:0;left:0;right:0;z-index:20;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 18px #101d321a}.mobile-sales-bar .button{font-size:12px;padding:8px;text-align:center;line-height:1.3}body{padding-bottom:calc(75px + env(safe-area-inset-bottom,0px))}}
 @media(max-width:480px){.trust-grid{grid-template-columns:minmax(0,1fr)}}
+
+.career-journey{border-bottom:1px solid var(--line)}
+.career-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px 0}
+.career-company{border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.career-company h3{font-size:20px;margin:0 0 6px}.career-company p,.career-company figcaption{font-size:13px;color:var(--muted);margin-bottom:8px}
+.career-company figure{margin:0 0 8px}.career-company figure img{width:100%;height:auto;aspect-ratio:3/2;background:var(--pale);object-fit:cover;border-radius:7px}
+.career-thumbnails{margin-top:10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.career-thumbnails img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:5px}
+#career-photo-viewer{max-width:min(870px,calc(100vw - 26px));max-height:calc(100dvh - 36px);padding:13px;border:1px solid var(--line);border-radius:12px;color:var(--ink);background:white}
+#career-photo-viewer::backdrop{background:#101d32cf}
+#career-photo-viewer form{display:flex;justify-content:flex-end;margin-bottom:8px}
+#career-photo-viewer button{min-height:38px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);padding:3px 10px;font-weight:800}
+#career-photo-viewer figure{margin:0}#career-photo-viewer img{max-height:calc(100dvh - 155px);object-fit:contain;margin:auto}#career-photo-viewer figcaption{font-size:13px;margin-top:8px}
+.trust-grid{align-items:stretch}.trust-card{padding:16px;display:flex;flex-direction:column}.trust-card blockquote{font-size:.98rem;line-height:1.54}.trust-card .trust-path{line-height:1.45}.trust-person{margin-top:auto;padding-top:8px}
+.trust-avatar{width:68px;height:68px;flex:0 0 68px}
+@media(max-width:690px){.career-grid{grid-template-columns:1fr}.career-company figure img{aspect-ratio:16/9}}

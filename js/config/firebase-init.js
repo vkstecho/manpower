@@ -231,6 +231,20 @@
       return {existing:false,receipt};
     };
 
+    window._fbSaveShiftSettings = async (key,patch,create,expectedUid)=>{
+      await authReady;
+      if (verifiedUser()?.uid!==expectedUid || !/^(?:mgruid_|company_)[^.#$\[\]/]{1,160}$/.test(key)) {
+        throw Error('Verified Manager or administrator required');
+      }
+      const target=ref(db,'shiftConfigs/'+key);
+      if (!create) {await update(target,patch);return;}
+      // A missing permanent record may display legacy values. Materialize those
+      // only if another device has not already created the permanent record.
+      const result=await runTransaction(target,value=>
+        verifiedUser()?.uid===expectedUid && value===null ? patch : undefined,undefined,false);
+      if(!result.committed) throw Error('Settings changed on another device. Reopen and try again.');
+    };
+
     window._fbAccess = async function(op, path, val){
       await authReady;
       const parts = path.split('/').filter(Boolean);
