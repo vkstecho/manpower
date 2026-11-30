@@ -7,7 +7,6 @@
     Object.freeze({id:'plant',name:'Plant',hi:'प्लांट',limit:60,monthly:1499}),
     Object.freeze({id:'business',name:'Business',hi:'बिज़नेस',limit:200,monthly:2999})
   ]);
-  const trialDays = 15;
   const annualDiscountPct = 12;
   const annualPrice = (monthly, discount) => Math.round(monthly * 12 * (100 - discount) / 100);
   const periods = Object.freeze(['monthly','annual']);
@@ -108,24 +107,26 @@
       refund: String(raw?.refundPolicy || '').slice(0,1500), refundHi:String(raw?.refundPolicyHi || '').slice(0,1500),
       days:integer(raw?.refundDays,1,365)?raw.refundDays:0};
   }
+  const validTrialDays = value => integer(value,1,365);
+  const publishedTrialDays = offer =>
+    offer?.trialConfigurationVersion===1 && validTrialDays(offer.trialDays) ? offer.trialDays : null;
   function project(pay,license,care,videos) {
     const catalog=read(pay?.commercial);
-    if (!catalog || !integer(license?.freeTrialDays,1,365)) throw Error('Save a valid catalogue and trial before publishing.');
+    if (!catalog || !validTrialDays(license?.freeTrialDays)) throw Error('Save a valid catalogue and trial before publishing.');
     const {schema,plans,annualDiscountPct,taxMode,setupAssistance,analyticsId}=catalog;
     const published=contact({supportEmail:care?.email,supportWhatsApp:care?.whatsapp,supportName:care?.name,
       refundDays:care?.refundDays,refundPolicy:care?.refundPolicy,refundPolicyHi:care?.refundPolicyHi});
-    const result={schema,annualDiscountPct,taxMode,setupAssistance,analyticsId,trialDays:license.freeTrialDays,
+    const result={schema,annualDiscountPct,taxMode,setupAssistance,analyticsId,trialDays:license.freeTrialDays,trialConfigurationVersion:1,
       paymentEnabled:pay.enabled!==false,plans:plans.map(({id,limit,monthly,annual})=>({id,limit,monthly,annual})),
       supportEmail:published.email,supportWhatsApp:published.whatsapp,supportName:published.name,
       refundDays:published.days,refundPolicy:published.refund,refundPolicyHi:published.refundHi};
     for(const word of ['Short','Long']) for(const locale of ['','Hi']) {
       const lower=word.toLowerCase();
       result['video'+word+'Url'+locale]=httpsURL(videos?.[lower+'Url'+locale]).slice(0,500);
-      result['video'+word+'Title'+locale]=String(videos?.[lower+'Title'+locale] || '').slice(0,120);
     }
     return result;
   }
-  const api=Object.freeze({tiers,periods,trialDays,annualPrice,cleanPaymentLink,reviewLinks,adminDraft,read,seed,amount,planByAmount,taxCopy,httpsURL,contact,project});
+  const api=Object.freeze({tiers,periods,validTrialDays,publishedTrialDays,annualPrice,cleanPaymentLink,reviewLinks,adminDraft,read,seed,amount,planByAmount,taxCopy,httpsURL,contact,project});
   if(typeof module==='object' && module.exports) module.exports=api;
   else root.MP_CATALOG=api;
 })(globalThis);

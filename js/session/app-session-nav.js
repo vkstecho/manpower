@@ -547,3 +547,12 @@ window._loadCompanyLogoToUI = function(){
 };
 
 
+
+function openHeaderMore(){
+  openModal('<h2 class="modal-title">'+L('और विकल्प','More header actions')+'</h2>'+
+    '<button type="button" class="cancel-btn" onclick="closeModal();openLocalePicker()">'+L('देश / भाषा','Country / language')+'</button>'+
+    '<button type="button" class="cancel-btn" onclick="closeModal();toggleTheme()">'+L('थीम','Theme')+'</button>'+
+    '<button type="button" class="cancel-btn" onclick="closeModal();shareApp()">'+L('ऐप साझा करें','Share app')+'</button>'+
+    '<button type="button" class="cancel-btn" onclick="closeModal();document.getElementById(\'pwaInstallBtn\').click()">'+L('ऐप इंस्टॉल करें','Install app')+'</button>'+
+    '<button type="button" class="cancel-btn" onclick="closeModal()">'+L('बंद करें','Close')+'</button>');
+}

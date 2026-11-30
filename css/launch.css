@@ -30,3 +30,9 @@
 .trust-grid{align-items:stretch}.trust-card{padding:16px;display:flex;flex-direction:column}.trust-card blockquote{font-size:.98rem;line-height:1.54}.trust-card .trust-path{line-height:1.45}.trust-person{margin-top:auto;padding-top:8px}
 .trust-avatar{width:68px;height:68px;flex:0 0 68px}
 @media(max-width:690px){.career-grid{grid-template-columns:1fr}.career-company figure img{aspect-ratio:16/9}}
+
+#video-language{display:inline-flex;gap:4px;padding:4px;border:1px solid #7e92b0;border-radius:9px;background:#101d32}
+#video-language button{min-height:36px;min-width:44px;border:0;border-radius:6px;background:transparent;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+#video-language button[aria-pressed=true]{background:#f97316;color:#101d32}
+#video-language button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.demo-description{color:#e2e8f0}

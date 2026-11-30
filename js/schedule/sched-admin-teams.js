@@ -139,427 +139,151 @@ async function rejectMobileUser(mobile,name,requestVersion){
     renderMyTeamApprovals();
   } catch (error) { toast(error.message); }
 }
-function renderMyTeamApprovals(){const block=document.getElementById("myTeamApprovalsBlock"),el=document.getElementById("myTeamApprovalsSection");if(!block||!el)return;if(!((typeof isMgr==='function'&&isMgr())||SESSION.role==='manager'))return void(block.style.display="none");block.style.display="block";const myKey="function"==typeof _normMobileKey?_normMobileKey(SESSION.mobile||SESSION.uid||SESSION.phone||""):String(SESSION.mobile||"").replace(/\D/g,"").slice(-10),myIds=new Set([myKey,String(SESSION.uid||""),String(SESSION.empObjId||""),String(SESSION.mobile||"")].filter(Boolean).map(s=>{try{return"function"==typeof _normMobileKey?_normMobileKey(s):String(s).replace(/\D/g,"").slice(-10)}catch(e){return String(s)}}));fbGet("mobileUsers").then(data=>{if(!data)return void(el.innerHTML='<div class="empty-text" style="font-size:12px;padding:12px">No pending members</div>');const entries=Object.entries(data).filter(([k,v])=>{if(!v||"pending"!==v.status)return!1;if(v.role&&"member"!==v.role&&"pending_member"!==v.role)return!1;if(v.managerUid)return v.managerUid===SESSION.authUid;const midRaw=v.managerId||v.managerMobile||v.mgrId||"",mid="function"==typeof _normMobileKey?_normMobileKey(midRaw):String(midRaw).replace(/\D/g,"").slice(-10);const kNorm="function"==typeof _normMobileKey?_normMobileKey(k):String(k||"").replace(/\D/g,"").slice(-10);return!(!mid||!(myIds.has(mid)||mid===myKey||String(midRaw)===String(SESSION.uid)||String(midRaw)===String(SESSION.empObjId)||String(midRaw)===String(SESSION.mobile)))});entries.length?el.innerHTML=entries.map(([mobile,u])=>`\n      <div class="card" style="margin-bottom:10px">\n        <div class="card-row">\n          <div class="card-ico" style="background:rgba(96,165,250,.12)">👤</div>\n          <div class="card-body">\n            <div class="card-name">${escHtml(u.name)} <span style="font-size:10px;background:rgba(96,165,250,.15);color:#60a5fa;padding:2px 6px;border-radius:4px;margin-left:4px">MEMBER</span></div>\n            <div class="card-sub">📱 ${escHtml(u.mobile)} &nbsp;·&nbsp; 🏢 ${escHtml(u.company||"—")}${(u.empCode||u.empId)?(' &nbsp;·&nbsp; ID: '+escHtml(String(u.empCode||u.empId))):''}</div>\n            <div class="card-meta">${new Date(u.registeredAt).toLocaleString("function"==typeof mpLocale?mpLocale():"en-IN")}</div>\n          </div>\n        </div>\n        <div class="action-row">\n          <button class="act-btn approve" onclick="openApproveMemberModal('${mobile}')">✅ Approve</button>\n          <button class="act-btn reject"  onclick="rejectMobileUser('${mobile}','${escHtml(u.name)}','${escHtml(u.requestVersion || '')}')">❌ Reject</button>\n        </div>\n      </div>`).join(""):el.innerHTML='<div class="empty-text" style="font-size:12px;padding:12px">'+L("कोई pending member नहीं","No pending members")+"</div>"})}function confirmDeleteManagerWithTeam(mgrKey,mgrName,memberCount){
-  if(!isAdmin())return void toast(L("❌ Admin only","❌ Admin only"));
-  const safeName = String(mgrName||'').replace(/</g,'');
-  const title = L("🗑️ Manager Delete Options","🗑️ Manager Delete Options");
-  const html = '<div class="modal-handle"></div>'
-    + '<div class="modal-title">'+title+'</div>'
-    + '<div style="font-size:13px;color:var(--muted2);line-height:1.55;margin-bottom:14px">'
-    + L('Manager <b>'+safeName+'</b> · Team members: <b>'+memberCount+'</b>','Manager <b>'+safeName+'</b> · Team members: <b>'+memberCount+'</b>')
-    + '</div>'
-    + '<div style="display:flex;flex-direction:column;gap:10px">'
-    + '<button type="button" class="submit-btn" style="background:linear-gradient(135deg,#f97316,#ea580c);color:#ffffff!important;font-weight:800;font-size:14px;padding:14px 16px;text-align:left;line-height:1.35;min-height:48px" onclick="closeModal();deleteManagerWithTeam(\''+String(mgrKey).replace(/'/g,"\\'")+'\',\''+safeName.replace(/'/g,"\\'")+'\',\'manager_only\')">'
-    + ('<span style="color:#fff!important;font-weight:800">'+L('👤 सिर्फ Manager Delete (Members → Individual)','👤 Manager only (Members → Individual)')+'</span>')+'</button>'
-    + '<div style="font-size:11px;color:var(--muted2);margin:-4px 0 4px 4px">'+L('Members रहेंगे individual users — अपना schedule देख सकेंगे','Members stay as individual users — can see their own schedule')+'</div>'
-    + '<button type="button" class="submit-btn" style="background:linear-gradient(135deg,#f43f5e,#be123c);color:#ffffff!important;font-weight:800;font-size:14px;padding:14px 16px;text-align:left;line-height:1.35;min-height:48px" onclick="closeModal();deleteManagerWithTeam(\''+String(mgrKey).replace(/'/g,"\\'")+'\',\''+safeName.replace(/'/g,"\\'")+'\',\'full_team\')">'
-    + ('<span style="color:#fff!important;font-weight:800">'+L('🗑️ Manager + पूरी Team Delete','🗑️ Manager + Full Team Delete')+'</span>')+'</button>'
-    + '<div style="font-size:11px;color:var(--muted2);margin:-4px 0 4px 4px">'+L('सब कुछ हट जाएगा — next login fresh user','Everything removed — next login is fresh user')+'</div>'
-    + '<button type="button" class="cancel-btn" onclick="closeModal()">'+L('रद्द करें','Cancel')+'</button>'
-    + '</div>';
-  if(typeof openModal==='function') openModal(html);
-  else if(confirm(L('Manager only? OK = manager only, Cancel = full team','Manager only? OK = manager only, Cancel = full team')))
-    deleteManagerWithTeam(mgrKey,mgrName,'manager_only');
-  else deleteManagerWithTeam(mgrKey,mgrName,'full_team');
-}
+function renderMyTeamApprovals(){const block=document.getElementById("myTeamApprovalsBlock"),el=document.getElementById("myTeamApprovalsSection");if(!block||!el)return;if(!((typeof isMgr==='function'&&isMgr())||SESSION.role==='manager'))return void(block.style.display="none");block.style.display="block";const myKey="function"==typeof _normMobileKey?_normMobileKey(SESSION.mobile||SESSION.uid||SESSION.phone||""):String(SESSION.mobile||"").replace(/\D/g,"").slice(-10),myIds=new Set([myKey,String(SESSION.uid||""),String(SESSION.empObjId||""),String(SESSION.mobile||"")].filter(Boolean).map(s=>{try{return"function"==typeof _normMobileKey?_normMobileKey(s):String(s).replace(/\D/g,"").slice(-10)}catch(e){return String(s)}}));fbGet("mobileUsers").then(data=>{if(!data)return void(el.innerHTML='<div class="empty-text" style="font-size:12px;padding:12px">No pending members</div>');const entries=Object.entries(data).filter(([k,v])=>{if(!v||"pending"!==v.status)return!1;if(v.role&&"member"!==v.role&&"pending_member"!==v.role)return!1;if(v.managerUid)return v.managerUid===SESSION.authUid;const midRaw=v.managerId||v.managerMobile||v.mgrId||"",mid="function"==typeof _normMobileKey?_normMobileKey(midRaw):String(midRaw).replace(/\D/g,"").slice(-10);const kNorm="function"==typeof _normMobileKey?_normMobileKey(k):String(k||"").replace(/\D/g,"").slice(-10);return!(!mid||!(myIds.has(mid)||mid===myKey||String(midRaw)===String(SESSION.uid)||String(midRaw)===String(SESSION.empObjId)||String(midRaw)===String(SESSION.mobile)))});entries.length?el.innerHTML=entries.map(([mobile,u])=>`\n      <div class="card" style="margin-bottom:10px">\n        <div class="card-row">\n          <div class="card-ico" style="background:rgba(96,165,250,.12)">👤</div>\n          <div class="card-body">\n            <div class="card-name">${escHtml(u.name)} <span style="font-size:10px;background:rgba(96,165,250,.15);color:#60a5fa;padding:2px 6px;border-radius:4px;margin-left:4px">MEMBER</span></div>\n            <div class="card-sub">📱 ${escHtml(u.mobile)} &nbsp;·&nbsp; 🏢 ${escHtml(u.company||"—")}${(u.empCode||u.empId)?(' &nbsp;·&nbsp; ID: '+escHtml(String(u.empCode||u.empId))):''}</div>\n            <div class="card-meta">${new Date(u.registeredAt).toLocaleString("function"==typeof mpLocale?mpLocale():"en-IN")}</div>\n          </div>\n        </div>\n        <div class="action-row">\n          <button class="act-btn approve" onclick="openApproveMemberModal('${mobile}')">✅ Approve</button>\n          <button class="act-btn reject"  onclick="rejectMobileUser('${mobile}','${escHtml(u.name)}','${escHtml(u.requestVersion || '')}')">❌ Reject</button>\n        </div>\n      </div>`).join(""):el.innerHTML='<div class="empty-text" style="font-size:12px;padding:12px">'+L("कोई pending member नहीं","No pending members")+"</div>"})}const managerRemovalKey='mp_pending_manager_removal_627';
 
-async function deleteManagerWithTeam(mgrKey,mgrName,mode){if(isAdmin())try{ mode = mode || "full_team";if(toast(L("⏳ Deleting…","⏳ Deleting…")),"function"==typeof _ensureWriteAuth&&!await _ensureWriteAuth())return void toast(L("❌ Phone ओटीपी सत्यापन करें — फिर Delete दबाएँ","❌ Verify phone OTP — then press Delete"));try{"function"==typeof _syncAuthRoleNodes&&await _syncAuthRoleNodes()}catch(e){}const data=await fbGet("mobileUsers")||{},mk="function"==typeof _normMobileKey?_normMobileKey(mgrKey):String(mgrKey||"").replace(/\D/g,"").slice(-10);
-// Backup before wipe
-try{if(typeof backupBeforeAccountDelete==="function"){await backupBeforeAccountDelete({mobile:mk,deletedBy:(SESSION&&SESSION.name)||"admin",reason:"admin_delete_manager_team",company:"",managerName:mgrName||""});}}catch(_bak){console.warn("[deleteManager] backup",_bak)}
-// v6.0.50: manager_only → convert members to individual; full_team → wipe all
-if(mode === "manager_only"){
-  try{
-    const nowIso = new Date().toISOString();
-    const norm = function(p){ return (typeof _normMobileKey==="function") ? _normMobileKey(p||"") : String(p||"").replace(/\D/g,"").slice(-10); };
-    // Remove manager mobileUsers / managers (hard null so number can re-register)
-    for(const k of [mk, mgrKey, "+91"+mk, "91"+mk]){
-      try{ await fbRemove("mobileUsers/"+k); }catch(e){ try{ await fbSet("mobileUsers/"+k, null); }catch(e2){
-        try{ await fbSet("mobileUsers/"+k, {status:"removed",role:"removed",forceFreshLogin:true,deletedAt:nowIso,deletedBy:"admin"}); }catch(e3){}
-      }}
-      try{ await fbRemove("managers/"+k); }catch(e){ try{ await fbSet("managers/"+k, null); }catch(e2){} }
-      try{ if(window._cache && _cache.mobileUsers){ delete _cache.mobileUsers[k]; } }catch(e){}
-    }
-    try{ await fbRemove("paymentStatus/"+mk); }catch(e){}
-    // Convert team employees to individual
-    const emps = await fbGet("employees") || {};
-    let converted = 0;
-    for(const [id, e] of Object.entries(emps)){
-      if(!e) continue;
-      const em = norm(e.phone||e.mobile||"");
-      const mid = norm(e.managerId||e.managerMobile||e.mgrId||"");
-      const isMgrRow = (em && (em===mk || em===norm(mgrKey))) || String(e.role||"").toLowerCase()==="manager" && mid===mk;
-      if(isMgrRow && em===mk){
-        try{ await fbRemove("employees/"+id); }catch(e){ try{ await fbUpdate("employees/"+id, {status:"removed", leftAt:nowIso, leftReason:"admin_delete_manager_only", phone:null, mobile:null}); }catch(e2){} }
-        continue;
-      }
-      if(mid===mk || mid===norm(mgrKey)){
-        try{
-          await fbUpdate("employees/"+id, {
-            status: "individual",
-            managerId: null,
-            managerMobile: null,
-            previousManagerId: mk,
-            leftAt: nowIso,
-            leftReason: "admin_delete_manager_only",
-            individualSince: nowIso,
-            forceFreshLogin: false,
-            active: true,
-            updatedAt: nowIso
-          });
-          converted++;
-        }catch(e){ console.warn("[deleteMgr] individual emp", e); }
-        if(em && em.length===10){
-          try{
-            await fbUpdate("mobileUsers/"+em, {
-              role: "member",
-              status: "approved",
-              individual: true,
-              managerId: null,
-              managerMobile: null,
-              previousManagerId: mk,
-              forceFreshLogin: false,
-              empObjId: id,
-              phone: em,
-              mobile: em,
-              updatedAt: nowIso,
-              individualSince: nowIso,
-              paymentSource: 'self',
-              paymentUpdatedBy: 'individual_after_admin_manager_only'
-            });
-          }catch(e){ console.warn("[deleteMgr] individual mu", e); }
-        }
-      }
-    }
-    try{ if(typeof renderAdminTeamHierarchy==="function") renderAdminTeamHierarchy(); }catch(e){}
-    try{ if(typeof renderTeam==="function") renderTeam(); }catch(e){}
-    toast(L("✅ Manager delete · "+converted+" members → individual","✅ Manager deleted · "+converted+" members → individual"));
-    return;
-  }catch(err){
-    console.error("[deleteMgr manager_only]", err);
-    toast(L("❌ ","❌ ")+(err.message||err));
-    return;
+function confirmDeleteManagerWithTeam(uid,name){
+  if(!isAdmin()) return;
+  openModal('<h2 class="modal-title">'+L('मैनेजर खाता हटाएँ','Remove Manager account')+'</h2>'+
+    '<p>'+escHtml(name)+' · '+L('हटाने का दायरा चुनें। शिफ्ट और भुगतान का इतिहास सुरक्षित रहेगा।',
+      'Choose a scope. Shift and payment history is retained.')+'</p>'+
+    '<button type="button" id="mp-remove-manager-only" class="submit-btn">'+L('केवल मैनेजर हटाएँ','Remove Manager only')+'</button>'+
+    '<p>'+L('सत्यापित सदस्य स्वतंत्र उपयोगकर्ता बनेंगे।','Verified members become independent users.')+'</p>'+
+    '<button type="button" id="mp-remove-full-team" class="cancel-btn">'+L('मैनेजर और पूरी टीम हटाएँ','Remove Manager and team')+'</button>'+
+    '<button type="button" class="cancel-btn" onclick="closeModal()">'+L('रद्द करें','Cancel')+'</button>');
+  for(const [id,scope] of [['mp-remove-manager-only','manager_only'],['mp-remove-full-team','full_team']]){
+    document.getElementById(id).onclick=event=>{
+      event.currentTarget.disabled=true;
+      void deleteManagerWithTeam(uid,name,scope).finally(()=>{if(event.target.isConnected)event.target.disabled=false;});
+    };
   }
 }
 
-let mgrRec=data[mgrKey]||data[mk]||null;if(!mgrRec){const hit=Object.entries(data).find(([k])=>("function"==typeof _normMobileKey?_normMobileKey(k):k)===mk);hit&&(mgrRec=hit[1])}const mgrMob="function"==typeof _normMobileKey?_normMobileKey(mgrRec&&(mgrRec.mobile||mgrRec.phone)||mk):mk,toDelete=new Set;Object.entries(data).forEach(([k,v])=>{if(!v)return;const keyN="function"==typeof _normMobileKey?_normMobileKey(k):String(k||"").replace(/\D/g,"").slice(-10);if(keyN===mk||keyN===mgrMob||k===mgrKey)return void toDelete.add(k);const mid="function"==typeof _normMobileKey?_normMobileKey(v.managerId||v.managerMobile||v.mgrId||""):String(v.managerId||"").replace(/\D/g,"").slice(-10);!mid||mid!==mk&&mid!==mgrMob||toDelete.add(k)});const empKeys=[];try{const emps=await fbGet("employees")||{};Object.entries(emps).forEach(([id,e])=>{if(!e)return;const em="function"==typeof _normMobileKey?_normMobileKey(e.phone||e.mobile||""):String(e.phone||e.mobile||"").replace(/\D/g,"").slice(-10),mid="function"==typeof _normMobileKey?_normMobileKey(e.managerId||e.managerMobile||e.mgrId||""):String(e.managerId||"").replace(/\D/g,"").slice(-10);(!em||em!==mk&&em!==mgrMob)&&(!mid||mid!==mk&&mid!==mgrMob)||empKeys.push(id)})}catch(e){console.warn("[deleteMgr] employees scan",e)}const extraPaths=[];for(const k of toDelete){const n="function"==typeof _normMobileKey?_normMobileKey(k):String(k||"").replace(/\D/g,"").slice(-10);n&&10===n.length&&(extraPaths.push("deviceApprovals/"+n),extraPaths.push("pendingMembers/"+n),extraPaths.push("userNotifications/"+n))}let ok=0,fail=0;const failKeys=[];try{if("function"!=typeof fbUpdate||!toDelete.size)throw new Error("no multipath");{const patch={};toDelete.forEach(k=>{patch["mobileUsers/"+k]=null}),empKeys.forEach(id=>{patch["employees/"+id]=null}),extraPaths.forEach(path=>{patch[path]=null}),await fbUpdate("/",patch),ok=toDelete.size}}catch(multiErr){console.warn("[deleteMgr] multipath failed, per-key",multiErr&&multiErr.message);for(const k of toDelete)try{"function"==typeof fbRemove?await fbRemove("mobileUsers/"+k):await fbSet("mobileUsers/"+k,null),ok++}catch(e){try{await fbUpdate("mobileUsers/"+k,{status:"removed",role:"removed",name:null,removedAt:(new Date).toISOString(),removedBy:SESSION.name||"admin",forceFreshLogin:!0}),ok++}catch(e2){fail++,failKeys.push(k),console.warn("[deleteMgr] fail",k,e2&&e2.message)}}for(const id of empKeys)try{"function"==typeof fbRemove?await fbRemove("employees/"+id):await fbSet("employees/"+id,null)}catch(e){console.warn("[deleteMgr] emp",id,e)}for(const path of extraPaths)try{"function"==typeof fbRemove?await fbRemove(path):await fbSet(path,null)}catch(e){}}try{if(_cache&&_cache.mobileUsers&&toDelete.forEach(k=>{try{delete _cache.mobileUsers[k]}catch(e){}}),_cache&&Array.isArray(_cache.employees)&&empKeys.length){const drop=new Set(empKeys);_cache.employees=_cache.employees.filter(e=>e&&!drop.has(e.id)&&!drop.has(e.empId))}}catch(e){}ok&&!fail?toast(L("✅ ","✅ ")+(mgrName||"Manager")+L(" + team हटाए — अगली बार fresh login"," + team removed — next login is fresh")):ok&&fail?toast(L("⚠️ आंशिक delete: ","⚠️ Partial delete: ")+ok+L(" ok, "," ok, ")+fail+L(" failed (Firebase rules)"," failed (Firebase rules)")):(toast(L("❌ Delete failed — Admin phone ओटीपी से लॉगिन करें, या Firebase rules deploy करें","❌ Delete failed — login with Admin phone OTP, or deploy Firebase rules")),failKeys.length&&console.warn("[deleteMgr] failed keys",failKeys));try{renderAdminTeamHierarchy()}catch(e){}try{"function"==typeof renderTeam&&renderTeam()}catch(e){}}catch(err){console.error(err),toast(L("❌ Delete failed: ","❌ Delete failed: ")+(err.message||err))}else toast(L("❌ Admin only","❌ Admin only"))}function renderAdminTeamHierarchy(){
-  const block=document.getElementById("adminTeamHierarchyBlock");
-  const el=document.getElementById("adminTeamHierarchySection");
-  if(!block||!el) return;
-  if(typeof isAdmin!=="function"||!isAdmin()){ try{block.style.display="none";}catch(e){} return; }
-  block.style.display="block";
-
-  function _showHierError(msg){
-    try{
-      el.innerHTML='<div class="empty-text" style="padding:12px;color:#f43f5e;font-size:12px;line-height:1.4">'+(msg||"Failed to load managers")+'</div>'
-        +'<button type="button" onclick="renderAdminTeamHierarchy()" style="margin:8px 12px;padding:10px 14px;border-radius:10px;border:1px solid rgba(249,115,22,.45);background:rgba(249,115,22,.12);color:#f97316;font-weight:800;cursor:pointer">🔄 Retry</button>';
-    }catch(e){}
+async function routeProtectedManagerRemoval(phone,name){
+  const normalize=value=>String(value || '').replace(/[^0-9]/g,'').replace(/^91(?=[0-9]{10}$)/,'');
+  const profiles=await fbGet('mobileUsers') || {};
+  const matching=Object.entries(profiles).filter(([key,row])=>normalize(key)===normalize(phone) ||
+    normalize(row?.mobile)===normalize(phone));
+  const result=await window._fbCall('readRosterData',{adminRoster:true});
+  const teams=result.teams.filter(team=>normalize(team.mobile)===normalize(phone) ||
+    matching.some(([,row])=>row.accountUid===team.uid || row.empObjId===team.id || row.employeeId===team.id));
+  if(teams.length===1){
+    confirmDeleteManagerWithTeam(teams[0].uid,name || teams[0].name);
+    return true;
   }
-
-  function _getCacheMU(){
-    try{
-      if(typeof _cache!=="undefined"&&_cache&&_cache.mobileUsers&&typeof _cache.mobileUsers==="object"){
-        var k=Object.keys(_cache.mobileUsers);
-        if(k.length) return _cache.mobileUsers;
-      }
-    }catch(e){}
-    return null;
+  if(teams.length>1 || matching.some(([,row])=>String(row?.role).toLowerCase()==='manager')){
+    toast(L('मैनेजर की पहचान पहले सत्यापित करें।','Review the Manager identity from Admin Roster first.'));
+    return true;
   }
-
-  function _deriveManagersFromEmployees(){
-    var out={};
-    try{
-      var emps=[];
-      try{ emps=(typeof getEmps==="function"?getEmps():null)||[]; }catch(e){}
-      if(!emps.length){ try{ emps=(_cache&&_cache.employees)||[]; }catch(e){} }
-      var norm=function(p){ try{ return typeof _normMobileKey==="function"?_normMobileKey(p):String(p||"").replace(/\D/g,"").slice(-10);}catch(e){return String(p||"").replace(/\D/g,"").slice(-10);} };
-      (emps||[]).forEach(function(e){
-        if(!e) return;
-        var st=String(e.status||"active").toLowerCase();
-        if(st==="left"||st==="left_team"||st==="resigned"||st==="removed"||st==="revoked") return;
-        var role=String(e.role||"").toLowerCase();
-        var al=String(e.accessLevel||"").toLowerCase();
-        if(role!=="manager"&&al!=="manager") return;
-        var ph=norm(e.phone||e.mobile||"");
-        if(!ph||ph.length!==10) return;
-        out[ph]={
-          role:"manager", status:"approved", name:e.name||ph, mobile:ph, phone:ph,
-          company:e.company||e.companyId||"", companyId:e.companyId||"",
-          teamSize:e.teamSize||e.maxMembers||e.planMaxMembers||null,
-          maxMembers:e.maxMembers||null, planMaxMembers:e.planMaxMembers||null,
-          empObjId:e.id||e.empId||"", _fromRoster:true
-        };
-      });
-    }catch(e){ console.warn("[hierarchy] derive", e); }
-    return out;
-  }
-
-  function _mergePayment(data, payMap){
-    if(!data||!payMap||typeof payMap!=="object") return;
-    try{
-      window._paymentStatusCache=window._paymentStatusCache||{};
-      var norm=function(p){ return typeof _normMobileKey==="function"?_normMobileKey(p):String(p||"").replace(/\D/g,"").slice(-10); };
-      Object.keys(payMap).forEach(function(pk){
-        var pv=payMap[pk]; if(!pv||typeof pv!=="object") return;
-        window._paymentStatusCache[pk]=pv;
-        var ph=norm(pk);
-        Object.keys(data).forEach(function(mk){
-          var mu=data[mk]; if(!mu) return;
-          var mph=norm(mk)||norm(mu.mobile||mu.phone);
-          if(!(mph&&ph&&mph===ph)) return;
-          try{
-            if(pv.paymentAmount) mu.paymentAmount=pv.paymentAmount;
-            if(pv.planLabel) mu.planLabel=pv.planLabel;
-            if(pv.planPeriod) mu.planPeriod=pv.planPeriod;
-            if(pv.planMaxMembers!=null){ mu.planMaxMembers=pv.planMaxMembers; if(!mu.teamSize) mu.teamSize=pv.planMaxMembers; }
-            if(pv.teamSize!=null) mu.teamSize=pv.teamSize;
-            if(pv.maxMembers!=null) mu.maxMembers=pv.maxMembers;
-            var until=pv.paymentPaidUntil||pv.paidUntil||pv.paymentPaidUntilDate;
-            if(until){ mu.paymentPaidUntil=until; mu.paidUntil=until; mu.validTill=until; }
-          }catch(e1){}
-        });
-      });
-    }catch(e){ console.warn("[hierarchy] merge pay", e); }
-  }
-
-  function _paint(data){
-    try{
-      if(!data||typeof data!=="object"){
-        el.innerHTML='<div class="empty-text" style="font-size:12px;padding:12px">'+(typeof L==="function"?L("कोई registered Manager नहीं","No registered managers"):"No registered managers")+"</div>";
-        return;
-      }
-      var keyCount=0;
-      try{ keyCount=Object.keys(data).length; }catch(e){}
-      if(!keyCount){
-        el.innerHTML='<div class="empty-text" style="font-size:12px;padding:12px">'+(typeof L==="function"?L("कोई registered Manager नहीं","No registered managers"):"No registered managers")+"</div>";
-        return;
-      }
-      try{ if(typeof _cache!=="undefined") _cache.mobileUsers=data; }catch(e){}
-      // safe stubs if helpers missing
-      var _badge = typeof _mobileStatusBadge==="function" ? _mobileStatusBadge : function(){return "";};
-      var _btns = typeof _mobileActionButtons==="function" ? _mobileActionButtons : function(){return "";};
-      var _esc = typeof escHtml==="function" ? escHtml : function(s){return String(s==null?"":s).replace(/</g,"&lt;");};
-
-      if(typeof _mobileStatusBadge!=="function"){ window._mobileStatusBadge=function(u){u=u||{};var ts=parseInt(u.teamSize!=null?u.teamSize:(u.maxMembers!=null?u.maxMembers:u.planMaxMembers),10)||0;return '<span style="font-size:10px;background:rgba(34,197,94,.15);color:#16a34a;padding:3px 8px;border-radius:6px;font-weight:700">Active'+(ts?(' · '+ts+' Members'):'')+'</span>';}; }
-      if(typeof _mobileActionButtons!=="function"){ window._mobileActionButtons=function(){return "";}; }
-      if(typeof escHtml!=="function"){ window.escHtml=function(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;");}; }
-      if(typeof SESSION==="undefined"||!SESSION){ window.SESSION=window.SESSION||{viewCompanyId:"ALL"}; }
-const allRaw=Object.entries(data),viewCid=SESSION.viewCompanyId||"ALL",mgrKeyNorm=k=>"function"==typeof _normMobileKey?_normMobileKey(k):String(k||"").replace(/\D/g,"").slice(-10);let managers=allRaw.filter(([k,v])=>{if(!v||"manager"!==v.role||"rejected"===v.status||"removed"===v.status||"left"===v.status||"left_team"===v.status||"demoted"===v.status)return!1;if(v.demotedReason==="manager_transferred")return!1;if(String(v.wasManager||"")==="true"&&v.managerId&&String(v.role||"").toLowerCase()==="member")return!1;/* v6.0.11: demoted under another manager — not independent */const selfPh=mgrKeyNorm(k||v.mobile||v.phone||"");const reportsTo=mgrKeyNorm(v.managerId||v.managerMobile||"");if(reportsTo&&reportsTo.length===10&&selfPh&&reportsTo!==selfPh)return!1;/* employee row says worker under other mgr */try{const emps=(_cache.employees||[]);const me=emps.find(e=>mgrKeyNorm(e.phone||e.mobile||"")===selfPh);if(me){const al=String(me.accessLevel||me.role||"").toLowerCase();const mid=mgrKeyNorm(me.managerId||"");if((al==="worker"||al==="member")&&mid&&mid!==selfPh)return!1;}}catch(ex){}if(!viewCid||"ALL"===viewCid)return!0;return _companyMatchesView(v.companyId,viewCid);});
-// After handoff: also treat roster-owners as managers even if mobileUsers.role was not updated (PERMISSION partial fail)
-try{
-  const _empsFull=(_cache.employees||[]).length?(_cache.employees||[]):((typeof getEmps==='function'?getEmps():[])||[]);
-  const _LEFT=new Set(['left','left_team','resigned','removed','revoked']);
-  const _rosterCount=ph=>{
-    const p=mgrKeyNorm(ph);
-    let n=0;
-    _empsFull.forEach(e=>{
-      if(!e)return;
-      const st=String(e.status||'active').toLowerCase();
-      if(_LEFT.has(st))return;
-      if(mgrKeyNorm(e.managerId||'')===p)n++;
-    });
-    return n;
-  };
-  // Re-apply strict company filter after roster-owner promotions
-try{
-  if(viewCid && viewCid!=='ALL'){
-    const want=viewCid;
-    const filtered=[];
-    managers.forEach(function(pair){
-      const v=pair[1]||{};
-      const n=v.companyId;
-      if(n && n===want) filtered.push(pair);
-    });
-    managers.length=0;
-    filtered.forEach(function(p){ managers.push(p); });
-  }
-}catch(_cf){}
-const managerPhoneSet=new Set(managers.map(([k,v])=>mgrKeyNorm(k||v.mobile||v.phone)));
-  // Promote display: any active mobileUser who owns active employees via managerId
-  allRaw.forEach(([k,v])=>{
-    if(!v)return;
-    const st=String(v.status||'').toLowerCase();
-    if(['rejected','removed','left','left_team','revoked'].includes(st))return;
-    const role=String(v.role||'').toLowerCase();
-    if(role==='admin')return;
-    const p=mgrKeyNorm(k||v.mobile||v.phone);
-    if(!p||p.length!==10)return;
-    if(managerPhoneSet.has(p))return;
-    if(_rosterCount(p)>0){
-      // synthetic manager entry for hierarchy (Keshav after partial handoff)
-      managers.push([k, Object.assign({}, v, { role:'manager', _rosterDerived:true })]);
-      managerPhoneSet.add(p);
-    }
-  });
-  // Drop stale managers with zero roster AND no active self employee as manager
-  managers=managers.filter(([k,v])=>{
-    const p=mgrKeyNorm(k||v.mobile||v.phone);
-    const n=_rosterCount(p);
-    if(n>0)return true;
-    if(v._rosterDerived)return false;
-    const self=_empsFull.find(e=>mgrKeyNorm(e.phone||e.mobile||'')===p);
-    if(self&&!_LEFT.has(String(self.status||'').toLowerCase())){
-      const isM=String(self.role||'').toLowerCase()==='manager'||String(self.accessLevel||'').toLowerCase()==='manager';
-      if(isM)return true;
-    }
-    // Keep explicit approved managers even with empty team (new managers)
-    if(String(v.role||'').toLowerCase()==='manager'&&(v.status==='approved'||!v.status))return true;
-    return false;
-  });
-}catch(ex){console.warn('[hierarchy] roster-derive',ex)}
-// Stable alphabetical manager order; roster-derived managers do not jump to bottom.
-managers.sort((a,b)=>String(a[1]?.name||a[1]?.displayName||'').localeCompare(String(b[1]?.name||b[1]?.displayName||''),'en',{sensitivity:'base',numeric:true}));
-let managerKeys=new Set(managers.map(([k])=>mgrKeyNorm(k))); let managerKeySet=new Set(managers.map(([k])=>k)); let uncategorised=allRaw.filter(([k,v])=>{if(!v||"rejected"===v.status||"removed"===v.status)return!1;const role=String(v.role||"").toLowerCase();if("manager"===role||"admin"===role)return!1;if(viewCid&&"ALL"!==viewCid&&!_companyMatchesView(v.companyId,viewCid))return!1;const p=mgrKeyNorm(k||v.mobile||v.phone);if(managerKeys.has(p))return!1;const mk=mgrKeyNorm(v.managerId||v.managerMobile||"");return!v.managerId&&!v.managerMobile||!managerKeys.has(mk)&&!managerKeySet.has(v.managerId)});if(!managers.length&&!uncategorised.length)return void(el.innerHTML='<div class="empty-text" style="font-size:12px;padding:12px">'+("function"==typeof L?L("कोई registered Manager/Member नहीं","No registered Manager/Member"):"No registered Manager/Member")+"</div>");let html=`<div style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px;margin-bottom:8px"><button type="button" onclick="adminRepairManagerHierarchy()" style="font-size:11px;padding:8px 12px;border-radius:8px;border:1px solid rgba(124,58,237,.4);background:rgba(124,58,237,.12);color:#7c3aed;font-weight:800;cursor:pointer">🔧 Repair managers list</button><button type="button" onclick="adminRemoveOrphanMembers()" style="font-size:11px;padding:8px 12px;border-radius:8px;border:1px solid rgba(244,63,94,.4);background:rgba(244,63,94,.1);color:#f43f5e;font-weight:800;cursor:pointer">🧹 Remove orphans</button><button type="button" onclick="typeof openDeletedAccountsBackupModal===\'function\'&&openDeletedAccountsBackupModal()" style="font-size:11px;padding:8px 12px;border-radius:8px;border:1px solid rgba(14,165,233,.45);background:rgba(14,165,233,.12);color:#0ea5e9;font-weight:800;cursor:pointer">💾 Deleted backups</button></div>`+managers.map(([mgrKey,mgr])=>{const mk=mgrKeyNorm(mgrKey),mgrMob=mgrKeyNorm(mgr.mobile||mgr.phone||mk),members=allRaw.filter(([k,v])=>{if(!v)return!1;const st=String(v.status||"").toLowerCase();if("rejected"===st||"removed"===st||"left"===st||"left_team"===st||"demoted"===st)return!1;const role=String(v.role||"").toLowerCase();if("manager"===role||"admin"===role)return!1;const mid=mgrKeyNorm(v.managerId||v.managerMobile||v.mgrId||"");if((!mid||mid!==mk&&mid!==mgrMob)&&(!v.managerId||String(v.managerId)!==String(mgrKey)&&mgrKeyNorm(v.managerId)!==mk))return!1;if(viewCid&&"ALL"!==viewCid){if(!_companyMatchesView(v.companyId,viewCid))return!1}return!0});let rosterCount=0;try{const empsAll=("function"==typeof getEmps?getEmps():_cache.employees||[])||[],seenMob=new Set(members.map(([k,v])=>mgrKeyNorm(v.mobile||v.phone||k)));empsAll.forEach(e=>{if(!e||"resigned"===e.status||"left"===e.status||"left_team"===e.status||"removed"===e.status)return;const emid=mgrKeyNorm(e.managerId||"");if(!emid||emid!==mk&&emid!==mgrMob)return;if(viewCid&&"ALL"!==viewCid){if(!_companyMatchesView(e.companyId,viewCid))return}const emMob=mgrKeyNorm(e.phone||e.mobile||"");emMob&&seenMob.has(emMob)||rosterCount++})}catch(e){}const statusBadge=_mobileStatusBadge(mgr),noMemLbl="function"==typeof L?L("इस Manager के अंतर्गत कोई Member नहीं","No members under this Manager"):"No members under this Manager";
-// v6.0.70: also list employees roster rows (so 101 in roster is visible/editable, not only mobileUsers)
-let rosterRows=[];
-try{
-  const empsAll=("function"==typeof getEmps?getEmps():_cache.employees||[])||[];
-  const seenMob=new Set(members.map(([k,v])=>mgrKeyNorm(v.mobile||v.phone||k)));
-  empsAll.forEach(e=>{
-    if(!e||e.status==="resigned"||e.status==="left"||e.status==="left_team"||e.status==="removed")return;
-    const emid=mgrKeyNorm(e.managerId||"");
-    if(!emid||(emid!==mk&&emid!==mgrMob))return;
-    const emMob=mgrKeyNorm(e.phone||e.mobile||"");
-    if(emMob&&seenMob.has(emMob))return;
-    rosterRows.push(e);
-  });
-  // A manager-self employee may appear through multiple cache aliases. Show one
-  // row per real identity; do not delete or merge Firebase records here.
-  const uniqueRows=new Map();
-  rosterRows.forEach(e=>{
-    const mob=mgrKeyNorm(e.phone||e.mobile||'');
-    const key=mob ? 'phone:'+mob : (e.id ? 'id:'+e.id : 'code:'+String(e.empId||''));
-    const old=uniqueRows.get(key);
-    if(!old || (!old.id && e.id)) uniqueRows.set(key,e);
-  });
-  rosterRows=Array.from(uniqueRows.values());
-}catch(_r){}
-const membersHtml=(function(){
-  let html="";
-  if(members.length){
-    html+=members.map(([memKey,mem])=>`\n          <div class="adm-mem-row" style="padding:10px 12px;border-top:1px solid var(--border2);display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;max-width:100%;box-sizing:border-box">\n            <div style="flex:1 1 160px;min-width:0;overflow-wrap:anywhere">\n              <div style="font-size:13px;font-weight:700;color:var(--text)">👤 ${escHtml(String(mem.name||"").replace(/</g,""))}</div>\n              <div style="font-size:11px;color:#64748b">📱 ${escHtml(mem.mobile||mem.phone||memKey)}</div>\n            </div>\n            ${_mobileStatusBadge(mem)}\n            ${_mobileActionButtons(memKey,mem.name,mem.status)}\n          </div>`).join("");
-  }
-  if(rosterRows.length){
-    html+=`<div style="padding:8px 12px;border-top:1px solid var(--border2);font-size:11px;font-weight:800;color:var(--text)">📋 Roster (employees) · ${rosterRows.length}</div>`;
-    html+=rosterRows.map(e=>{
-      const id=String(e.id||e.empId||e.phone||e.mobile||"").replace(/'/g,""); const _dispName=(e.name&&String(e.name).trim()&&String(e.name).trim()!==String(e.empId||""))?e.name:(e.empId?("Emp "+e.empId):(e.phone||e.mobile||"Employee"));
-      const nm=escHtml(String(_dispName||"—"));
-      const ph=escHtml(String(e.phone||e.mobile||"—"));
-      const code=escHtml(String(e.empId||""));
-      return `<div class="adm-mem-row" style="padding:10px 12px;border-top:1px solid var(--border2);display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;max-width:100%;box-sizing:border-box">
-            <div style="flex:1 1 160px;min-width:0;overflow-wrap:anywhere">
-              <div style="font-size:13px;font-weight:700;color:var(--text)">👷 ${nm}</div>
-              <div style="font-size:11px;color:#64748b">${code?("ID "+code+" · "):""}📱 ${ph}</div>
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;max-width:100%;margin-left:0">
-              <button type="button" onclick="event.stopPropagation();adminOpenEditRosterEmp('${id}')" style="font-size:11px;padding:6px 10px;border-radius:8px;border:1px solid rgba(37,99,235,.45);background:#eff6ff;color:#1d4ed8;font-weight:800;cursor:pointer;white-space:nowrap">Edit</button>
-              <button type="button" onclick="event.stopPropagation();adminRemoveRosterEmp('${id}','${String(e.name||e.empId||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'")}')" style="font-size:11px;padding:6px 10px;border-radius:8px;border:1px solid rgba(244,63,94,.45);background:#fff1f2;color:#e11d48;font-weight:800;cursor:pointer;white-space:nowrap">Remove</button>
-            </div></div>`;
-    }).join("");
-  }
-  if(!html) html=`<div style="padding:10px 12px;border-top:1px solid var(--border2);font-size:11px;color:#64748b">${noMemLbl}</div>`;
-  return html;
-})(),expLbl="function"==typeof L?L("📅 Expiry (team)","📅 Expiry (team)"):"📅 Expiry (team)",delLbl="function"==typeof L?L("🗑️ Delete Manager + Team","🗑️ Delete Manager + Team"):"🗑️ Delete Manager + Team",safeName=("function"==typeof L&&L("members","members"),String(mgr.name||"").replace(/'/g,"\\'").replace(/</g,"")),safeKey=String(mgrKey).replace(/'/g,"\\'");return`\n      <div class="card adm-mgr-card team-fold" data-open="0" style="margin-bottom:12px;padding:0;overflow:hidden">\n        <div class="team-fold-hdr" style="padding:12px;background:rgba(249,115,22,.06);cursor:pointer;user-select:none"\n          onclick="if(!event.target.closest('button,a,input')){ const b=this.parentElement; const body=b.querySelector('.team-fold-body'); const chev=this.querySelector('.team-fold-chev'); if(!body)return; const open=body.style.display!=='none'; body.style.display=open?'none':'block'; if(chev)chev.textContent=open?'▶':'▼'; b.setAttribute('data-open',open?'0':'1'); }">\n          <div style="display:flex;align-items:flex-start;gap:8px">\n            <span class="team-fold-chev" style="font-size:12px;color:var(--muted2);width:14px;line-height:22px">▶</span>\n            <div style="flex:1;min-width:0">\n              <div style="font-size:15px;font-weight:900;color:var(--text);line-height:1.25">👔 ${safeName}</div>\n              <div style="font-size:12px;font-weight:700;color:var(--m1,#f97316);margin-top:2px">${members.length} ${"function"==typeof L?L("मोबाइल","mobile"):"mobile"}${void 0!==rosterCount&&rosterCount?" · "+rosterCount+" "+("function"==typeof L?L("रोस्टर में","in roster"):"in roster"):""}</div>\n              <div style="font-size:11px;color:#64748b;margin-top:3px;word-break:break-all">📱 ${escHtml(mgr.mobile||mgr.phone||mgrKey)}</div>\n              <div style="font-size:11px;color:#64748b">🏢 ${escHtml(mgr.company||"—")}</div>\n            </div>\n            <div style="flex-shrink:0">${statusBadge}</div>\n          </div>\n          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px" onclick="event.stopPropagation()">\n            ${_mobileActionButtons(mgrKey,mgr.name,mgr.status)}\n            ${members.length?`<button type="button" onclick="event.stopPropagation();openAdminSetExpiryModal('${safeKey}','${safeName}',true)" style="font-size:11px;padding:7px 10px;border-radius:8px;border:1px solid rgba(249,115,22,.4);background:rgba(249,115,22,.12);color:#f97316;font-weight:800;cursor:pointer">${expLbl}</button>`:""}\n            <button type="button" onclick="event.stopPropagation();openAdminSetPaymentModal('${safeKey}','${safeName}',true)" style="font-size:11px;padding:7px 10px;border-radius:8px;border:1px solid rgba(16,185,129,.45);background:rgba(16,185,129,.12);color:#059669;font-weight:800;cursor:pointer">💳 Pay until</button>\n            <button type="button" onclick="event.stopPropagation();confirmDeleteManagerWithTeam('${safeKey}','${safeName}',${members.length})" style="font-size:11px;padding:7px 10px;border-radius:8px;border:1px solid rgba(244,63,94,.5);background:rgba(244,63,94,.14);color:#f43f5e;font-weight:800;cursor:pointer;position:relative;z-index:2">${delLbl}</button>\n          </div>\n        </div>\n        <div class="team-fold-body" style="display:none">${membersHtml}</div>\n      </div>`}).join("");uncategorised.length&&(html+=`\n      <div style="font-size:12px;font-weight:800;color:#f97316;letter-spacing:.5px;margin:18px 0 8px">\n        👤 INDIVIDUALS / NO MANAGER <span style="color:#64748b;font-weight:600">(${uncategorised.length})</span>\n      </div>\n      <div class="card" style="margin-bottom:12px;padding:0;overflow:hidden;border-color:rgba(249,115,22,.3)">\n        ${uncategorised.map(([memKey,mem])=>`\n          <div style="padding:10px 12px;border-top:1px solid var(--border2);display:flex;align-items:center;gap:8px;flex-wrap:wrap">\n            <div style="flex:1 1 160px;min-width:0;overflow-wrap:anywhere">\n              <div style="font-size:13px;font-weight:700;color:var(--text)">👤 ${escHtml(String(mem.name||"").replace(/</g,""))}</div>\n              <div style="font-size:11px;color:#64748b">📱 ${escHtml(mem.mobile||mem.phone||memKey)} · 🏢 ${escHtml(mem.company||"—")}</div>\n            </div>\n            ${_mobileStatusBadge(mem)}\n            ${_mobileActionButtons(memKey,mem.name,mem.status)}\n            <button type="button" data-k="${memKey}" data-n="${escHtml(String(mem.name||''))}" onclick="event.stopPropagation();openAdminSetPaymentModal(this.getAttribute('data-k'),this.getAttribute('data-n'))" style="font-size:11px;padding:7px 10px;border-radius:8px;border:1px solid rgba(16,185,129,.45);background:rgba(16,185,129,.12);color:#059669;font-weight:800;cursor:pointer">💳 Pay until</button>\n          </div>`).join("")}\n      </div>`),
-      el.innerHTML=html;
-    }catch(err){
-      console.error("[renderAdminTeamHierarchy] paint", err);
-      var msg="Failed to load managers";
-      try{ if(err&&err.message) msg=msg+": "+String(err.message).slice(0,120); }catch(e){}
-      _showHierError(msg);
-    }
-  }
-
-  function _loadWithTimeout(path, ms){
-    ms=ms||5000;
-    return new Promise(function(resolve){
-      var settled=false;
-      function done(v){ if(settled) return; settled=true; resolve(v); }
-      setTimeout(function(){ done(null); }, ms);
-      try{
-        if(typeof fbGet!=="function"){ done(null); return; }
-        Promise.resolve(fbGet(path)).then(function(d){ done(d); }).catch(function(e){ console.warn("[hierarchy] fbGet",path,e); done(null); });
-      }catch(e){ done(null); }
-    });
-  }
-
-  // --- IMMEDIATE: paint from listener cache if available (no wait) ---
-  var cached=_getCacheMU();
-  if(cached){
-    try{ _paint(Object.assign({}, cached)); }catch(e){ console.warn("[hierarchy] cache paint", e); }
-  } else {
-    el.innerHTML='<div class="empty-text" style="padding:12px;font-size:12px">Loading...</div>';
-  }
-
-  // safety timer only if still loading
-  try{
-    if(window._hierSafetyTimer) clearTimeout(window._hierSafetyTimer);
-    window._hierSafetyTimer=setTimeout(function(){
-      try{
-        if(el&&/Loading/i.test(el.textContent||"")){
-          var d=_getCacheMU()||_deriveManagersFromEmployees();
-          if(d&&Object.keys(d).length) _paint(d);
-          else _showHierError("Manager list timeout — check connection and Retry");
-        }
-      }catch(e){}
-    },10000);
-  }catch(e){}
-
-  // Poll cache while waiting (fbListen may fill it)
-  try{
-    var _pollN=0;
-    var _pollId=setInterval(function(){
-      _pollN++;
-      try{
-        var c=_getCacheMU();
-        if(c&&Object.keys(c).length){
-          clearInterval(_pollId);
-          try{ _paint(Object.assign({}, c)); }catch(e){}
-        }
-      }catch(e){}
-      if(_pollN>=20) try{ clearInterval(_pollId); }catch(e){}
-    }, 400);
-    window._hierPollId=_pollId;
-  }catch(e){}
-
-  // --- ASYNC refresh: fbGet with timeout, then payment, then repaint ---
-  _loadWithTimeout("mobileUsers", 5000).then(function(data){
-    try{ if(window._hierPollId){ clearInterval(window._hierPollId); window._hierPollId=null; } }catch(e){}
-
-    if(!data||typeof data!=="object"||!Object.keys(data).length){
-      data=_getCacheMU();
-      if(data) data=Object.assign({}, data);
-    }
-    if(!data||typeof data!=="object"||!Object.keys(data).length){
-      data=_deriveManagersFromEmployees();
-    }
-    return _loadWithTimeout("paymentStatus", 1200).then(function(payMap){
-      return { data: data, payMap: payMap };
-    }).catch(function(){ return { data: data, payMap: null }; });
-  }).then(function(pack){
-    try{ if(window._hierSafetyTimer){ clearTimeout(window._hierSafetyTimer); window._hierSafetyTimer=null; } }catch(e){}
-    var data=pack&&pack.data;
-    var payMap=pack&&pack.payMap;
-    if(payMap&&typeof payMap==="object") _mergePayment(data, payMap);
-    else if(window._paymentStatusCache) _mergePayment(data, window._paymentStatusCache);
-    if(data&&typeof data==="object"&&Object.keys(data).length){
-      _paint(data);
-    } else if(!_getCacheMU()){
-      // only show error if we never painted anything useful
-      if(/Loading/i.test(el.textContent||"")||/Failed/i.test(el.textContent||"")){
-        _showHierError("No manager data found (mobileUsers empty)");
-      }
-    }
-  }).catch(function(err){
-    console.error("[renderAdminTeamHierarchy]", err);
-    try{ if(window._hierSafetyTimer){ clearTimeout(window._hierSafetyTimer); window._hierSafetyTimer=null; } }catch(e){}
-    var data=_getCacheMU()||_deriveManagersFromEmployees();
-    if(data&&Object.keys(data).length) _paint(data);
-    else {
-      var msg="Failed to load managers";
-      try{ if(err&&err.message) msg+=": "+String(err.message).slice(0,100); }catch(e){}
-      if(/Loading/i.test(el.textContent||"")) _showHierError(msg);
-    }
-  });
+  return false;
 }
+
+async function deleteManagerWithTeam(uid,name,scope){
+  if(!isAdmin()) return;
+  try{
+    const plan=await window._fbCall('removeManagerAccount',{action:'preview',uid,scope});
+    const label=scope==='full_team'?L('मैनेजर और पूरी टीम हटाएँ','Remove Manager and team'):
+      L('केवल मैनेजर हटाएँ','Remove Manager only');
+    if(!await confirmModal(label,name+' · '+plan.memberCount+' '+L('रोस्टर रिकॉर्ड','roster records')+' · '+
+        plan.accounts+' '+L('सत्र रद्द होंगे','accounts to sign out'),label,L('रद्द करें','Cancel'))) return;
+    const request={action:'execute',uid,scope,fingerprint:plan.fingerprint,operation:crypto.randomUUID().replace(/-/g,'')};
+    sessionStorage.setItem(managerRemovalKey,JSON.stringify(request));
+    await reconcileManagerRemoval(request);
+  }catch(error){toast(error.message);}
+}
+
+async function reconcileManagerRemoval(request){
+  if(!isAdmin()) return;
+  try{
+    const result=await window._fbCall('removeManagerAccount',request);
+    if(result.status!=='complete'){
+      toast(L('हटाने की प्रक्रिया दर्ज हुई है। सत्र रद्द करने के लिए फिर कोशिश करें।',
+        'Removal was recorded. Use Retry session removal to finish revocation.'));
+    }else{
+      sessionStorage.removeItem(managerRemovalKey);
+      closeModal();
+      toast(L('खाता हटाया गया और पुराने सत्र रद्द हुए।','Account removed and old sessions revoked.'));
+      await loadVerifiedRoster(SESSION.authUid).catch(()=>{});
+    }
+  }catch(error){toast(error.message);}
+  void renderAdminTeamHierarchy();
+}
+
+let adminRosterRequest=0;
+async function renderAdminTeamHierarchy(){
+  const block=document.getElementById('adminTeamHierarchyBlock');
+  const host=document.getElementById('adminTeamHierarchySection');
+  if(!block || !host) return;
+  block.style.display=isAdmin()?'block':'none';
+  if(!isAdmin()) return;
+  const request=++adminRosterRequest, uid=SESSION.authUid;
+  const scope=SESSION.viewCompanyId || 'ALL';
+  const openTeams=new Set([...host.querySelectorAll('details[open]')].map(el=>el.dataset.team));
+  try{
+    const result=await window._fbCall('readRosterData',{adminRoster:true});
+    if(request!==adminRosterRequest || !isAdmin() || uid!==SESSION.authUid) return;
+    const current=company=>scope==='ALL' || company===scope;
+    const rosterRow=row=>{
+      const status={registered:L('पंजीकृत','Registered'),pending:L('पंजीकरण लंबित','Registration pending'),inactive:L('निष्क्रिय','Inactive')}[row.registration];
+      return '<div class="adm-mem-row mp-admin-roster-row" data-roster-id="'+escHtml(row.id)+'"><div>'+
+        '<strong>'+escHtml(row.name || row.code)+'</strong><div>'+escHtml(row.code)+' · '+escHtml(row.mobile || '—')+
+        '</div></div><span>'+status+'</span><button type="button" data-roster-op="edit">'+L('संपादित करें','Edit')+'</button>'+
+        (row.registration!=='inactive'?'<button type="button" data-roster-op="remove" data-name="'+escHtml(row.name)+'">'+L('हटाएँ','Remove')+'</button>':'')+'</div>';
+    };
+    const teams=result.teams.filter(team=>current(team.companyId)).sort((a,b)=>a.name.localeCompare(b.name));
+    const groups=teams.map(team=>{
+      const active=team.members.filter(row=>row.registration!=='inactive').length;
+      return '<details class="card adm-mgr-card mp-admin-roster-team" data-team="'+escHtml(team.uid)+'"'+
+        (openTeams.has(team.uid)?' open':'')+'><summary><strong>'+escHtml(team.name)+'</strong> · '+
+        '<span data-roster-count>'+active+'</span> '+L('सक्रिय सदस्य','active members')+
+        ' · '+escHtml(team.mobile || '—')+'</summary>'+
+        '<div class="mp-admin-roster-row">'+
+        (team.mobile?'<button type="button" data-roster-op="pay" data-phone="'+escHtml(team.mobile)+'">'+L('भुगतान वैधता','Pay until')+'</button>'+
+          '<button type="button" data-roster-op="expiry" data-phone="'+escHtml(team.mobile)+'">'+L('टीम वैधता','Team expiry')+'</button>':'')+
+        '<button type="button" data-roster-op="delete-manager" data-name="'+escHtml(team.name)+'">'+L('मैनेजर हटाएँ','Remove Manager')+'</button></div>'+
+        team.members.sort((a,b)=>a.name.localeCompare(b.name)).map(rosterRow).join('')+
+        team.pending.map(row=>'<div class="mp-admin-roster-row">'+escHtml(row.name)+' · '+escHtml(row.mobile)+' · '+
+          L('पंजीकरण अनुरोध लंबित','Pending registration request')+
+          '<button data-roster-op="approve" data-phone="'+escHtml(row.key)+'">'+L('समीक्षा करें','Review')+'</button></div>').join('')+'</details>';
+    }).join('');
+    const others=result.unassigned.filter(row=>current(row.companyId));
+    const pendingRemovals=new Map((result.pendingRemovals || []).map(entry=>[entry.operation,{action:'execute',...entry}]));
+    const localRequest=JSON.parse(sessionStorage.getItem(managerRemovalKey) || 'null');
+    if(localRequest) pendingRemovals.set(localRequest.operation,localRequest);
+    host.innerHTML='<p><button type="button" data-roster-op="refresh">'+L('रोस्टर रीफ़्रेश करें','Refresh roster')+'</button>'+
+      [...pendingRemovals.keys()].map(operation=>' <button type="button" data-roster-op="retry" data-removal="'+escHtml(operation)+'">'+
+        L('सत्र हटाना फिर आज़माएँ','Retry session removal')+' · '+escHtml(operation.slice(0,8))+'</button>').join('')+'</p>'+
+      (groups || '<p>'+L('कोई सत्यापित मैनेजर नहीं','No verified Managers')+'</p>')+
+      (others.length?'<details class="card"><summary>'+L('स्वतंत्र / असत्यापित टीम लिंक','Independent / unverified team links')+
+        ' · '+others.length+'</summary>'+others.map(rosterRow).join('')+'</details>':'');
+    host.onclick=event=>{
+      if(!isAdmin() || SESSION.authUid!==uid) return;
+      const button=event.target.closest('[data-roster-op]');
+      if(!button) return;
+      const id=button.closest('[data-roster-id]')?.dataset.rosterId;
+      const team=button.closest('[data-team]')?.dataset.team;
+      const phone=button.dataset.phone;
+      if(button.dataset.rosterOp==='refresh') void renderAdminTeamHierarchy();
+      if(button.dataset.rosterOp==='edit') void adminOpenEditRosterEmp(id);
+      if(button.dataset.rosterOp==='remove') void adminRemoveRosterEmp(id,button.dataset.name);
+      if(button.dataset.rosterOp==='delete-manager') confirmDeleteManagerWithTeam(team,button.dataset.name);
+      if(button.dataset.rosterOp==='approve') void openApproveMemberModal(phone);
+      if(button.dataset.rosterOp==='pay') void openAdminSetPaymentModal(_normMobileKey(phone),'',true);
+      if(button.dataset.rosterOp==='expiry') void openAdminSetExpiryModal(_normMobileKey(phone),'',true);
+      if(button.dataset.rosterOp==='retry'){
+        const pending=pendingRemovals.get(button.dataset.removal);
+        if(pending) void reconcileManagerRemoval(pending);
+      }
+    };
+  }catch(error){
+    if(request!==adminRosterRequest || uid!==SESSION.authUid) return;
+    host.replaceChildren();
+    const text=document.createElement('p'),retry=document.createElement('button');
+    text.textContent=L('रोस्टर नहीं मिला।','Roster could not load.')+' '+error.message;
+    retry.textContent=L('फिर कोशिश करें','Retry');retry.onclick=()=>void renderAdminTeamHierarchy();
+    host.append(text,retry);
+  }
+}
+
 /** Single source of truth for plan end date (Admin badge + Manager pay card). */
 function _resolvePaidUntilMs(u){
   if(!u || typeof u !== 'object') return 0;
@@ -644,7 +368,7 @@ try{
   const ts=parseInt(rec&&(rec.teamSize!=null?rec.teamSize:(rec.maxMembers!=null?rec.maxMembers:rec.planMaxMembers)),10)||0;
   if(ts>0)_tsShow=" · "+ts;
 }catch(_e){}
-const delBtn=`<button type="button" onclick="event.stopPropagation();confirmDeleteMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(244,63,94,.45);background:rgba(244,63,94,.12);color:#f43f5e;font-weight:800;cursor:pointer;white-space:nowrap">🗑️ Delete</button>`;return"revoked"===status?`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">\n      <button onclick="adminRestoreMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(34,197,94,.3);background:rgba(34,197,94,.08);color:#22c55e;font-weight:700;cursor:pointer;white-space:nowrap">↺ Restore</button>\n      ${delBtn}\n    </div>`:"approved"===status||"pending"===status?`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">\n      <button onclick="openAdminSetExpiryModal('${safeKey}','${safeName}',false)" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(96,165,250,.3);background:rgba(96,165,250,.08);color:#60a5fa;font-weight:700;cursor:pointer;white-space:nowrap">📅 Expiry</button>\n      <button type="button" onclick="event.stopPropagation();if(typeof openAdminTeamSizeModal==='function')openAdminTeamSizeModal('${safeKey}','${safeName}');else toast(L('टीम आकार लोड…','Team Size loading...'));" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(99,102,241,.4);background:rgba(99,102,241,.1);color:#4f46e5;font-weight:700;cursor:pointer;white-space:nowrap">👥 Team Size${_tsShow}</button>\n      <button onclick="adminExtendMobileValidity('${safeKey}','${safeName}',30)" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);color:#38bdf8;font-weight:700;cursor:pointer;white-space:nowrap">+30d</button>\n      <button onclick="adminSetAsManager('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(34,197,94,.35);background:rgba(34,197,94,.1);color:#16a34a;font-weight:700;cursor:pointer;white-space:nowrap">👑 Manager</button>\n      <button onclick="adminRevokeMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(244,63,94,.3);background:rgba(244,63,94,.08);color:#f43f5e;font-weight:700;cursor:pointer;white-space:nowrap">🚫 Revoke</button>\n      ${delBtn}\n    </div>`:`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">${delBtn}</div>`}function confirmDeleteMobileUser(mobileKey,name){if(!isAdmin())return void toast(L("❌ Admin only","❌ Admin only"));const title=L("🗑️ User Delete","🗑️ Delete user"),msg=L("<b>"+(name||mobileKey||"")+"</b> को पूरी तरह delete करें?<br><br>Mobile registration हट जाएगी — अगली बार <b>fresh person</b> की तरह login होगा।","Permanently delete <b>"+(name||mobileKey||"")+"</b>?<br><br>Mobile registration will be removed — next login will be treated as a <b>fresh</b> user.");"function"!=typeof confirmModal?confirm(String(msg).replace(/<[^>]+>/g," "))&&deleteMobileUserCompletely(mobileKey,name):confirmModal(title,msg,L("🗑️ हाँ, Delete","🗑️ Yes, Delete"),L("रद्द करें","Cancel")).then(ok=>{ok&&deleteMobileUserCompletely(mobileKey,name)})}async function deleteMobileUserCompletely(mobileKey,name){if(isAdmin())try{if(toast(L("⏳ Deleting…","⏳ Deleting…")),"function"==typeof _ensureWriteAuth&&!await _ensureWriteAuth())return void toast(L("❌ Phone ओटीपी सत्यापन करें — फिर Delete दबाएँ","❌ Verify phone OTP — then press Delete"));try{"function"==typeof _syncAuthRoleNodes&&await _syncAuthRoleNodes()}catch(e){}const data=await fbGet("mobileUsers")||{},mk="function"==typeof _normMobileKey?_normMobileKey(mobileKey):String(mobileKey||"").replace(/\D/g,"").slice(-10),toDelete=new Set;Object.keys(data).forEach(k=>{const keyN="function"==typeof _normMobileKey?_normMobileKey(k):String(k||"").replace(/\D/g,"").slice(-10);k!==mobileKey&&keyN!==mk||toDelete.add(k)}),!toDelete.size&&mobileKey&&toDelete.add(mobileKey);const empKeys=[];try{const emps=await fbGet("employees")||{};Object.entries(emps).forEach(([id,e])=>{if(!e)return;const em="function"==typeof _normMobileKey?_normMobileKey(e.phone||e.mobile||""):String(e.phone||e.mobile||"").replace(/\D/g,"").slice(-10);em&&em===mk&&empKeys.push(id)})}catch(e){}
+const delBtn=`<button type="button" onclick="event.stopPropagation();confirmDeleteMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(244,63,94,.45);background:rgba(244,63,94,.12);color:#f43f5e;font-weight:800;cursor:pointer;white-space:nowrap">🗑️ Delete</button>`;return"revoked"===status?`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">\n      <button onclick="adminRestoreMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(34,197,94,.3);background:rgba(34,197,94,.08);color:#22c55e;font-weight:700;cursor:pointer;white-space:nowrap">↺ Restore</button>\n      ${delBtn}\n    </div>`:"approved"===status||"pending"===status?`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">\n      <button onclick="openAdminSetExpiryModal('${safeKey}','${safeName}',false)" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(96,165,250,.3);background:rgba(96,165,250,.08);color:#60a5fa;font-weight:700;cursor:pointer;white-space:nowrap">📅 Expiry</button>\n      <button type="button" onclick="event.stopPropagation();if(typeof openAdminTeamSizeModal==='function')openAdminTeamSizeModal('${safeKey}','${safeName}');else toast(L('टीम आकार लोड…','Team Size loading...'));" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(99,102,241,.4);background:rgba(99,102,241,.1);color:#4f46e5;font-weight:700;cursor:pointer;white-space:nowrap">👥 Team Size${_tsShow}</button>\n      <button onclick="adminExtendMobileValidity('${safeKey}','${safeName}',30)" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);color:#38bdf8;font-weight:700;cursor:pointer;white-space:nowrap">+30d</button>\n      <button onclick="adminSetAsManager('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(34,197,94,.35);background:rgba(34,197,94,.1);color:#16a34a;font-weight:700;cursor:pointer;white-space:nowrap">👑 Manager</button>\n      <button onclick="adminRevokeMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(244,63,94,.3);background:rgba(244,63,94,.08);color:#f43f5e;font-weight:700;cursor:pointer;white-space:nowrap">🚫 Revoke</button>\n      ${delBtn}\n    </div>`:`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">${delBtn}</div>`}function confirmDeleteMobileUser(mobileKey,name){if(!isAdmin())return void toast(L("❌ Admin only","❌ Admin only"));const title=L("🗑️ User Delete","🗑️ Delete user"),msg=L((name||mobileKey||"")+" की मोबाइल प्रोफ़ाइल हटाएँ?","Remove the mobile profile for "+(name||mobileKey||"")+"?");"function"!=typeof confirmModal?confirm(String(msg).replace(/<[^>]+>/g," "))&&deleteMobileUserCompletely(mobileKey,name):confirmModal(title,msg,L("🗑️ हाँ, Delete","🗑️ Yes, Delete"),L("रद्द करें","Cancel")).then(ok=>{ok&&deleteMobileUserCompletely(mobileKey,name)})}async function deleteMobileUserCompletely(mobileKey,name){if(isAdmin())try{if(await routeProtectedManagerRemoval(mobileKey,name))return;if(toast(L("⏳ Deleting…","⏳ Deleting…")),"function"==typeof _ensureWriteAuth&&!await _ensureWriteAuth())return void toast(L("❌ Phone ओटीपी सत्यापन करें — फिर Delete दबाएँ","❌ Verify phone OTP — then press Delete"));try{"function"==typeof _syncAuthRoleNodes&&await _syncAuthRoleNodes()}catch(e){}const data=await fbGet("mobileUsers")||{},mk="function"==typeof _normMobileKey?_normMobileKey(mobileKey):String(mobileKey||"").replace(/\D/g,"").slice(-10),toDelete=new Set;Object.keys(data).forEach(k=>{const keyN="function"==typeof _normMobileKey?_normMobileKey(k):String(k||"").replace(/\D/g,"").slice(-10);k!==mobileKey&&keyN!==mk||toDelete.add(k)}),!toDelete.size&&mobileKey&&toDelete.add(mobileKey);const empKeys=[];try{const emps=await fbGet("employees")||{};Object.entries(emps).forEach(([id,e])=>{if(!e)return;const em="function"==typeof _normMobileKey?_normMobileKey(e.phone||e.mobile||""):String(e.phone||e.mobile||"").replace(/\D/g,"").slice(-10);em&&em===mk&&empKeys.push(id)})}catch(e){}
 // Keep shift history: mark roster rows left_team (do not delete schedule data)
 try{
   for(const eid of empKeys){
@@ -1353,6 +1077,7 @@ async function adminDeleteMobileProfile(phone, name){
   if(typeof isAdmin!=='function' || !isAdmin()){ toast(L('❌ केवल व्यवस्थापक','❌ Admin only')); return; }
   const key = (typeof _normMobileKey==='function'?_normMobileKey(phone):String(phone||'').replace(/\D/g,'').slice(-10));
   if(!key || key.length!==10){ toast(L('⚠️ अमान्य मोबाइल','⚠️ Invalid mobile')); return; }
+  try{if(await routeProtectedManagerRemoval(key,name))return;}catch(error){toast(error.message);return;}
   const label = name || key;
   const ok = confirm('Delete profile for '+label+' ('+key+')?\n\n• Removes app login (mobileUsers)\n• Clears device approval\n• Marks team member left_team (shifts kept for schedule history)\n\nThis cannot be undone easily.');
   if(!ok) return;

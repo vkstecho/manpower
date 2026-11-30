@@ -380,7 +380,7 @@
         L('भुगतान की जाँच के बाद हमारी टीम सदस्यता सक्रिय करती है। अपना Razorpay संदर्भ सहायता टीम को निजी रूप से भेजें।','Our team activates subscriptions after verifying the payment. Send your Razorpay reference privately to support.'))+'</p>'
       +(isTeamPayer()?'<p>'+L('मैनेजर की एक सदस्यता में खरीदी गई सीमा के भीतर अधिकृत टीम सदस्य शामिल हैं। सदस्यों को उनकी भूमिका के अनुसार पहुँच मिलती है।',
         'One Manager subscription covers authorized team members within the purchased plan limit. Members receive access according to their role.')+'</p>':'')
-      +'<p>'+L('Home और My Shift मुफ़्त हैं। नए खातों के लिए मुफ़्त ट्रायल उपलब्ध है।','Home and My Shift remain free. New accounts are eligible for a free trial.')+'</p>'
+      +'<p>'+L('Home और My Shift मुफ़्त हैं।','Home and My Shift remain free.')+'</p><p data-mp-trial-info hidden></p>'
       +(SESSION.role==='manager'?'<button type="button" class="cancel-btn" data-mp-check-payment>'+L('भुगतान स्थिति जाँचें','Check payment status')+'</button><p aria-live="polite" data-mp-payment-notice></p>':'')+support+'</section>');
     for (const button of document.querySelectorAll('.mp-plan-dialog [data-plan-period]')) {
       button.onclick=()=>openMemberPayPlans(button.dataset.planPeriod,cfg);
@@ -391,6 +391,21 @@
     }
     const check=document.querySelector('.mp-plan-dialog [data-mp-check-payment]');
     if(check) check.onclick=()=>razorpayCheckout({action:'status'},check);
+    const trialInfo=document.querySelector('[data-mp-trial-info]');
+    void Promise.all([window.MP_PUBLIC_OFFER.load(),_currentCommercialEntitlement() || _loadCommercialEntitlement()]).then(([offer,entitlement])=>{
+      if(!trialInfo?.isConnected || user.uid!==window._fbAuth?.currentUser?.uid)return;
+      const days=MP_CATALOG.publishedTrialDays(offer),trial=entitlement?.trial;
+      const lines=[];
+      if(days)lines.push(L('पात्र नए खातों के लिए '+days+' दिन का मुफ़्त ट्रायल।','Eligible new accounts receive a '+days+'-day free trial.'));
+      if(MP_CATALOG.validTrialDays(trial?.days)){
+        const remaining=Math.max(0,Math.ceil((Date.parse(trial.expiresAt)-Date.now())/86400000));
+        if(Number.isFinite(remaining))lines.push(L('आपका मूल ट्रायल '+trial.days+' दिन का था। शेष दिन '+remaining+'।',
+          'Your original trial was '+trial.days+' '+(trial.days===1?'day':'days')+'. '+
+          remaining+' '+(remaining===1?'day':'days')+' remaining.'));
+      }
+      trialInfo.textContent=lines.join(' ');
+      trialInfo.hidden=!lines.length;
+    });
   }
   window.openMemberPayPlans = openMemberPayPlans;
   window.openSubscriptionDetails=async activation=>{

@@ -16,6 +16,7 @@ async function openPaymentSettingsAdmin() {
   ]).catch(()=>null);
   if (!data) {toast(L('भुगतान सेटिंग नहीं मिली। फिर से कोशिश करें।','Unable to load payment settings. Try again.'));return;}
   const [cfg,license,care,videos,profiles]=data;
+  const confirmedTrial=MP_CATALOG.validTrialDays(license?.freeTrialDays)?license.freeTrialDays:'';
   if (!isAdmin()) return;
   const published=MP_CATALOG.read(cfg?.commercial,{strictLinks:false});
   const draft=MP_CATALOG.adminDraft(cfg);
@@ -56,7 +57,8 @@ async function openPaymentSettingsAdmin() {
       <div class="mp-commercial-admin-grid">
         ${formField('catalog-discount',label('वार्षिक छूट (%)','Annual discount (%)'),catalog.annualDiscountPct,'number','min="0" max="90"')}
         ${formField('catalog-trial',label('नए खातों के ट्रायल के दिन','Trial days for new accounts'),
-          published && license?.freeTrialDays || MP_CATALOG.trialDays,'number','min="1" max="365"')}
+          confirmedTrial,'number','min="1" max="365" step="1" required')}
+        ${confirmedTrial===''?'<p role="status">'+label('ट्रायल की अवधि सेट करें और ऑफ़र प्रकाशित करें।','Set the trial duration and publish the offer.')+'</p>':''}
         <label class="field">${label('कर व्यवस्था','Tax display')}
           <select id="catalog-tax" class="inp-field">${options([
             ['',label('अभी तय नहीं','Unconfirmed')],['included',label('कर शामिल','Taxes included')],
@@ -162,6 +164,7 @@ async function openPaymentSettingsAdmin() {
       const url=val('catalog-video-'+type+suffix);
       if(url && !MP_CATALOG.httpsURL(url)) throw Error(label('HTTPS वीडियो लिंक दर्ज करें।','Enter valid HTTPS video links.'));
       updateVideos[type+'Url'+suffix]=url;
+      delete updateVideos[type+'Title'+suffix];
     }
     const enabled=field('catalog-enabled').checked;
     const currentCare=await fbGet('settings/customerCare') || {};

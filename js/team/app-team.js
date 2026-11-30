@@ -1442,16 +1442,10 @@ async function openAppLicenseAdmin(){
   if(typeof isAdmin!=='function' || !isAdmin()){ toast(L('❌ केवल व्यवस्थापक','❌ Admin only')); return; }
   let validTill = '';
   let extendTo = '';
-  let freeTrialDays = 30;
   try{
     const lic = await fbGet('settings/license');
     if(lic && lic.validTill) validTill = String(lic.validTill).slice(0,10);
     if(lic && lic.extendTo) extendTo = String(lic.extendTo).slice(0,10);
-    if(lic && lic.freeTrialDays != null) freeTrialDays = parseInt(lic.freeTrialDays,10)||30;
-  }catch(e){}
-  try{
-    const lic2 = await fbGet('settings/appLicense');
-    if(lic2 && lic2.freeTrialDays != null) freeTrialDays = parseInt(lic2.freeTrialDays,10)||freeTrialDays;
   }catch(e){}
   if(!validTill && CFG && CFG.license && CFG.license.expiry){
     const d = new Date(CFG.license.expiry);
@@ -1468,10 +1462,7 @@ async function openAppLicenseAdmin(){
     <input id="lic_validTill" type="date" class="inp-field" value="${validTill||''}"></div>
   <div class="field"><label>extendTo (After unlock key)</label>
     <input id="lic_extendTo" type="date" class="inp-field" value="${extendTo||''}"></div>
-  <div class="field"><label>Free trial days for each NEW user (Pay till)</label>
-    <input id="lic_freeTrialDays" type="number" min="1" max="365" class="inp-field" value="${freeTrialDays}">
-    <div style="font-size:11px;color:var(--muted2);margin-top:4px">Default 30. Set 15 (or any number) so new users get that many free days.</div>
-  </div>
+  <p>${L('नए खातों के ट्रायल की अवधि मूल्य और भुगतान सत्यापन में बदलें।','Set trial length for new accounts in Pricing and payment verification.')}</p>
   <button class="big-btn" style="margin-top:12px" onclick="saveAppLicenseAdmin()">${L('💾 सेव करें','💾 Save')}</button>
   <p style="font-size:11px;color:var(--muted);margin-top:10px">${L('सिर्फ हार्ड-एडमिन Firebase rules से write कर सकता है।','Only hard-admin can write via Firebase rules.')}</p>`);
 }
@@ -1479,18 +1470,17 @@ async function saveAppLicenseAdmin(){
   if(typeof isAdmin!=='function' || !isAdmin()){ toast(L('❌ केवल व्यवस्थापक','❌ Admin only')); return; }
   const vt = (document.getElementById('lic_validTill')||{}).value || '';
   const et = (document.getElementById('lic_extendTo')||{}).value || '';
-  const trial = Math.max(1, Math.min(365, parseInt((document.getElementById('lic_freeTrialDays')||{}).value||'30',10)||30));
   if(!vt){ toast(L('❌ वैधता तिथि आवश्यक','❌ validTill required')); return; }
   try{
     const payload = {
       validTill: new Date(vt+'T23:59:59.000Z').toISOString(),
-      freeTrialDays: trial,
       updatedAt: new Date().toISOString(),
       updatedBy: (SESSION && (SESSION.name||SESSION.mobile)) || 'admin'
     };
     if(et) payload.extendTo = new Date(et+'T23:59:59.000Z').toISOString();
-    await fbUpdate('settings/license', payload);
-    try{ await fbUpdate('settings/appLicense', { freeTrialDays: trial, expiry: vt }); }catch(e){}
+    await fbUpdate('/', {'settings/license/validTill':payload.validTill,'settings/license/updatedAt':payload.updatedAt,
+      'settings/license/updatedBy':payload.updatedBy,...(payload.extendTo && {'settings/license/extendTo':payload.extendTo}),
+      'settings/appLicense/expiry':vt});
     try{
       if(CFG && CFG.license){
         CFG.license.expiry = new Date(payload.validTill);

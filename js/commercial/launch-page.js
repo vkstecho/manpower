@@ -8,8 +8,12 @@
     myshift:['ManPower personal shift calendar','ManPower व्यक्तिगत शिफ्ट कैलेंडर'],
     diary:['ManPower Work Diary','ManPower कार्य डायरी']
   };
-  let lang = 'en', feature = 'shift', period = 'monthly', offer = {}, catalogueData;
-  try { if (localStorage.getItem('mp_lang')==='hi') lang='hi'; } catch (_) {}
+  let lang='en',videoLang,feature='shift',period='monthly',offer={},catalogueData;
+  try {
+    if(localStorage.getItem('mp_lang')==='hi')lang='hi';
+    const saved=localStorage.getItem('mp_demo_video_locale');
+    if(saved==='hi' || saved==='en')videoLang=saved;
+  }catch(_){}
   const t = (en,hi) => lang==='hi' ? hi : en;
   const id = name => document.getElementById(name);
   const each = (selector, render) => document.querySelectorAll(selector).forEach(render);
@@ -21,8 +25,8 @@
   };
   each('[data-hi]', node => {node.dataset.en=node.textContent;});
   function trialLabel() {
-    const days = catalogueData && Number.isSafeInteger(offer.trialDays) && offer.trialDays > 0 && offer.trialDays <= 365 ? offer.trialDays : 0;
-    return days ? t('Start '+days+'-Day Free Trial',days+' दिन का मुफ़्त ट्रायल शुरू करें') : t('Start Free Trial','मुफ़्त ट्रायल शुरू करें');
+    const days=catalogue.publishedTrialDays(offer);
+    return days?t('Start '+days+'-Day Free Trial',days+' दिन का मुफ़्त ट्रायल शुरू करें'):t('Get started','शुरू करें');
   }
   function supportLink(contact) {
     const body=t('Please help me book a ManPower demo or set up my account.','कृपया ManPower डेमो बुक करने या खाता सेट करने में मदद करें।');
@@ -40,7 +44,7 @@
       const row=element('article','','plan');
       row.dataset.plan=plan.id;
       const name=t(plan.name,plan.hi);
-      const link=element('a',t('Start trial','ट्रायल शुरू करें'),'button secondary');
+      const link=element('a',catalogue.publishedTrialDays(offer)?t('Start trial','ट्रायल शुरू करें'):t('Get started','शुरू करें'),'button secondary');
       link.href='app.html?setup=1';link.setAttribute('aria-label',trialLabel()+' · '+name);
       row.append(element('h3',name),element('p',plan.limit===1?t('One individual','एक व्यक्ति'):t('Up to '+plan.limit+' members',plan.limit+' सदस्यों तक')),
         element('b','₹'+catalogue.amount(plan[period],lang)),element('p',period==='monthly'?t('per month','प्रति माह'):t('per year · '+catalogueData.annualDiscountPct+'% off','प्रति वर्ष · '+catalogueData.annualDiscountPct+'% छूट')),
@@ -54,25 +58,28 @@
     id('plans').replaceChildren(...rows,custom);
   }
   function renderVideos() {
+    const selected=videoLang || lang,hi=selected==='hi';
+    id('video-language').setAttribute('aria-label',t('Demo video language','डेमो वीडियो की भाषा'));
+    each('[data-video-language]',button=>button.setAttribute('aria-pressed',String(button.dataset.videoLanguage===selected)));
     let count=0;
-    for (const type of ['Short','Long']) {
-      const prefix='video'+type;
-      const local=lang==='hi'?'Hi':'';
-      const available=catalogue.httpsURL(offer[prefix+'Url'+local]);
-      const english=catalogue.httpsURL(offer[prefix+'Url']);
+    for(const type of ['Short','Long']){
+      const url=catalogue.httpsURL(offer['video'+type+(hi?'UrlHi':'Url')]);
       const link=id(type.toLowerCase()+'-video');
-      const title=offer[prefix+'Title'+(available?local:'')];
-      link.hidden=!available&&!english;
-      if(link.hidden){link.removeAttribute('href');continue;}
+      link.hidden=!url;
+      if(!url){link.removeAttribute('href');continue;}
       count++;
-      link.href=available||english;
-      const label=typeof title==='string'&&title.trim()?title.trim():(type==='Short'?t('Short demo','छोटा डेमो'):t('Full walkthrough','पूरी वीडियो गाइड'));
-      link.querySelector('.demo-label').textContent=label+(!available&&lang==='hi'?' · English':'');
+      link.href=url;link.lang=selected;
+      const short=type==='Short';
+      link.querySelector('.demo-label').textContent=short?(hi?'छोटा डेमो':'Short demo'):
+        (hi?'पूरा सेटअप और मुफ़्त ट्रायल':'Complete Setup & Free Trial');
+      link.querySelector('.demo-description').textContent=short?(hi?'Excel इम्पोर्ट और Auto Schedule देखें।':'See Excel Import and Auto Schedule.'):
+        (hi?'टीम बनाना और पहला शेड्यूल तैयार करना सीखें।':'Set up your team and build your first schedule.');
       const shot=link.querySelector('[data-demo-shot]');
-      shot.src='assets/launch/'+shot.dataset.demoShot+'-'+lang+'.webp';
+      shot.src='assets/launch/'+shot.dataset.demoShot+'-'+selected+'.webp';
     }
-    id('video-note').hidden=Boolean(count);
-    id('video-note').textContent=t('Contact us to arrange a live demo.','लाइव डेमो के लिए हमसे संपर्क करें।');
+    id('video-note').hidden=count===2;
+    id('video-note').textContent=count?t('One video is unavailable in the selected language.','चुनी हुई भाषा में एक वीडियो उपलब्ध नहीं है।'):
+      t('Videos are unavailable in the selected language. Contact us for a live demo.','चुनी हुई भाषा में वीडियो उपलब्ध नहीं हैं। लाइव डेमो के लिए संपर्क करें।');
   }
   function renderFeature() {
     each('[data-feature]',button=>button.setAttribute('aria-pressed',String(button.dataset.feature===feature)));
@@ -91,6 +98,9 @@
     id('language').setAttribute('aria-label',t('Switch to Hindi','अंग्रेज़ी चुनें'));
     each('[data-hi]', node=>{node.textContent=node.dataset[lang];});
     each('[data-trial]', node=>{node.textContent=trialLabel();});
+    id('trial-terms').textContent=catalogue.publishedTrialDays(offer)?
+      t('No upfront payment for the free trial. For Managers and individuals.','मुफ़्त ट्रायल में कोई अग्रिम भुगतान नहीं। मैनेजर और व्यक्तिगत उपयोगकर्ताओं दोनों के लिए।'):
+      t('For Managers and individuals.','मैनेजर और व्यक्तिगत उपयोगकर्ताओं के लिए।');
     const contact=catalogue.contact(offer);
     each('[data-support]', node=>{node.href=supportLink(contact);});
     const email=contact.email || 'CareMP@vkstech.com';
@@ -108,6 +118,11 @@
     render();
   });
   each('[data-period]',button=>button.addEventListener('click',()=>{period=button.dataset.period;renderPlans(catalogue.contact(offer));}));
+  each('[data-video-language]',button=>button.addEventListener('click',()=>{
+    videoLang=button.dataset.videoLanguage;
+    try{localStorage.setItem('mp_demo_video_locale',videoLang);}catch(_){}
+    renderVideos();
+  }));
   each('[data-feature]',button=>button.addEventListener('click',()=>{feature=button.dataset.feature;renderFeature();}));
   each('[data-demo]',node=>node.addEventListener('click',()=>analytics.track('demo_click',{kind:node.dataset.demo})));
   each('[data-support]',node=>node.addEventListener('click',()=>analytics.track('demo_click',{kind:'setup'})));
@@ -118,12 +133,17 @@
     analytics.setConsent(enabled?'allow':'deny');visit();
   });
   render();
-  window.MP_PUBLIC_OFFER.load().then(data=>{
-    offer=data || {};
-    catalogueData=catalogue.read(offer);
-    analytics.configure(catalogueData?.analyticsId);
-    render();visit();
-  });
+  function refreshOffer(options) {
+    return window.MP_PUBLIC_OFFER.load(options).then(data=>{
+      offer=data || {};
+      catalogueData=catalogue.read(offer);
+      analytics.configure(catalogueData?.analyticsId);
+      render();visit();
+    });
+  }
+  void refreshOffer();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshOffer({refresh:true});});
+  window.addEventListener('online',()=>void refreshOffer({refresh:true}));
 })();
 
 // The original remains on the published VKS Tech gallery. The landing page only

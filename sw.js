@@ -1,6 +1,6 @@
-importScripts('/js/notifications/push-shared.js?v=6.26-r27');
+importScripts('/js/notifications/push-shared.js?v=6.27-r28');
 
-/* Man Power — Service Worker v6.26
+/* Man Power — Service Worker v6.27
    Strategies:
    - Precache app shell + JS/CSS/icons/partials on install
    - HTML / navigation: network-first → cache fallback (fresh when online)
@@ -8,8 +8,8 @@ importScripts('/js/notifications/push-shared.js?v=6.26-r27');
    - Firebase / Google / external APIs: never intercept (live data)
    - Keeps mp-integrity cache (session token) across version bumps
 */
-const SW_VERSION = '6.26';
-const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r27';
+const SW_VERSION = '6.27';
+const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r28';
 const KEEP_CACHES = new Set([CACHE, 'mp-integrity']);
 
 const PRECACHE = [
@@ -45,6 +45,7 @@ const PRECACHE = [
   './js/team/app-team-import-core.js',
   './js/team/app-team-emp-forms.js',
   './js/team/app-team-excel-ops.js',
+  './js/team/roster-excel.js',
   './js/schedule/sched-shift-edit.js',
   './js/i18n/i18n_dict.js',
   './js/schedule/app-sched-builder.js',

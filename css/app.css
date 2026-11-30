@@ -2409,3 +2409,22 @@ body.light .mp-danger-text { color:#961930; }
 .hdr-brand-logo{width:30px;height:30px;object-fit:contain;border-radius:7px;flex:none}
 .mp-commercial-payment-row{padding:10px 0;border-bottom:1px solid var(--border2);overflow-wrap:anywhere}
 .mp-commercial-payment-row p{margin:4px 0;color:var(--text);line-height:1.45}
+
+#mp-header-more{display:none}
+.mp-admin-roster-team summary{cursor:pointer;padding:12px}
+.mp-admin-roster-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:9px;border-top:1px solid var(--border2)}
+.mp-admin-roster-row > div{flex:1 1 160px;overflow-wrap:anywhere}
+.mp-admin-roster-row button{padding:6px 9px;border:1px solid var(--border2);background:var(--card2);color:var(--text);border-radius:8px}
+@media(max-width:520px){
+  #mainHdr .hdr-top{display:flex;gap:8px;min-width:0;justify-content:space-between}
+  #mainHdr .hdr-top > div:first-child{flex:1 1 auto;min-width:0}
+  #mainHdr .hdr-brand{display:flex;min-width:0;font-size:24px!important}
+  #mainHdr .hdr-brand-name{overflow:hidden;text-overflow:ellipsis;color:var(--text);background:none;-webkit-text-fill-color:currentColor}
+  #mainHdr .hdr-right{flex:0 0 auto;display:flex;gap:5px!important;align-items:center;min-width:0}
+  #mainHdr #langToggleBtn,#mainHdr #shareAppBtn,#mainHdr #pwaInstallBtn,#mainHdr #themeToggleBtn{display:none!important}
+  #mainHdr #mp-header-more{display:grid;place-items:center;border-radius:10px;border:1px solid var(--border2);background:var(--card2);color:var(--text);font-size:22px;width:42px;height:42px}
+  #mainHdr #notifBtn,#mainHdr .user-chip-profile{box-sizing:border-box;min-width:42px;min-height:42px;flex:none;padding:2px 4px;justify-content:center}
+  #mainHdr .user-chip-profile .role-tag{display:none!important}
+}
+
+.registration-trial-copy{margin:0 0 10px;color:var(--text);font-size:12px;font-weight:700}

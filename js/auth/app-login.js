@@ -19,6 +19,26 @@ try { window._otpEmp = _otpEmp; window._otpDeviceId = _otpDeviceId; } catch (e) 
 let _step1Company = '';
 let _step1Code    = '';
 let _step3Dept    = '';
+let registrationTrialDays=null, registrationTrialRequest=0;
+function renderRegistrationTrial(){
+  for(const node of document.querySelectorAll('[data-registration-trial]')){
+    const member=node.dataset.registrationTrial==='member';
+    const joining=member && !!document.getElementById('memManagerPhone')?.value.trim();
+    node.hidden=joining || !registrationTrialDays;
+    node.textContent=registrationTrialDays?L(
+      'पात्र नए खातों के लिए '+registrationTrialDays+' दिन का मुफ़्त ट्रायल।',
+      registrationTrialDays+'-day free trial for eligible new accounts.'):'';
+  }
+}
+async function refreshRegistrationTrial(){
+  const request=++registrationTrialRequest;
+  registrationTrialDays=null;
+  renderRegistrationTrial();
+  const offer=await window.MP_PUBLIC_OFFER?.load({refresh:true});
+  if(request!==registrationTrialRequest)return;
+  registrationTrialDays=window.MP_CATALOG?.publishedTrialDays(offer);
+  renderRegistrationTrial();
+}
 
 const DEPT_INFO = {
   MET:     { ico:'🏭', label:'MET',      sub:'Metalliser' },
@@ -64,6 +84,7 @@ function showStep(n){
     }catch(e){}
   }catch(e){ console.warn('showStep shell', e); }
   const el=document.getElementById(map[n]);
+  if(n==='mgrReg' || n==='memReg') void refreshRegistrationTrial();
   if(el){
     el.style.display='flex';
     el.style.visibility='visible';

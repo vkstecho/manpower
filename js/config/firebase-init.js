@@ -30,7 +30,7 @@
     const regionalNames = new Set(['saveShiftBatch','readRosterData','writeEmployee',
       'getMyCommercialEntitlement','getMyRosterIdentity','getMyOwnedProfiles','getScheduleMonthMeta','managePushDevice']);
     const regions = new Map([['us-central1',functions]]);
-    const callableRegion = name => ['manageRazorpayCheckout','listCommercialPayments'].includes(name)?'asia-southeast1':regionalNames.has(name) &&
+    const callableRegion = name => ['manageRazorpayCheckout','listCommercialPayments','removeManagerAccount'].includes(name)?'asia-southeast1':regionalNames.has(name) &&
       (window.MP_CALLABLE_REGIONS?.[name]==='asia-southeast1' ||
        (window.MP_CALLABLE_REGIONS?.[name]!=='us-central1' && window.MP_CALLABLE_REGIONS?.default==='asia-southeast1')) ? 'asia-southeast1' : 'us-central1';
     function functionsFor(region) {
@@ -203,6 +203,9 @@
     // These two fixed writes are also checked by the existing Admin Rules.
     window._fbPublishCommercial = async ({commercial,enabled,activationMode,trialDays,offer,videos})=>{
       await authReady;
+      const catalogue=window.MP_CATALOG;
+      if(!verifiedUser() || !catalogue?.read(commercial) || !catalogue.validTrialDays(trialDays) ||
+          catalogue.publishedTrialDays(offer)!==trialDays) throw Error('A valid trial and offer from the same publication are required');
       return update(ref(db),{
         'settings/payment/commercial':commercial,'settings/payment/enabled':enabled,
         ...(activationMode && {'settings/payment/activationMode':activationMode}),
