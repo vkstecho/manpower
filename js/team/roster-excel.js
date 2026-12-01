@@ -1,7 +1,7 @@
 /* Schedule template and one preview/confirmation flow for every roster workbook. */
 (function(root){
   'use strict';
-  const fileName='ManPower_Schedule_Template_10Emp.xlsx';
+  const fileName='ManPower_Schedule_Template_30Emp.xlsx';
   const headers=['Name','Emp ID','Weekly Off','Mobile','Department','Machine','Designation','Responsibility','Salary(₹/Month)','Joining Date','Date of Birth'];
   const names=['name','empId','woff','phone','sec','mc','designation','resp','monthlySalary','joiningDate','dob'];
   const normalizeHeader=value=>String(value ?? '').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -24,7 +24,9 @@
     const part=value.trim().toUpperCase().replace(/\s+/g,'');
     return shiftAliases[part] || part;
   }).join('+');
-  const isDemo=fields=>fields.empId?.toUpperCase().startsWith(title) || /^DEMO-PHONE-/i.test(fields.phone || '');
+  const isLegacyDemo=fields=>fields.empId?.toUpperCase().startsWith(title);
+  const isDemoPhone=value=>/^DEMO-PHONE-[A-F0-9]{10}-\d{2}$/i.test(String(value||''));
+  const demoWorkbookId=()=>Math.floor(Math.random()*0xffffffffff).toString(16).padStart(10,'0').toUpperCase();
   const monthTitle=value=>{
     const words=String(value ?? '').toLowerCase();
     const year=words.match(/\b(20\d{2})\b/)?.[1];
@@ -52,7 +54,7 @@
         else shifts[date]=shift;
       }
       if(Object.keys(shifts).length || errors.length) rows.push({row:col+1,fields,shifts,
-        status:isDemo(fields)?'skipped':errors.length?'failed':'ready',message:errors.join(' · ')});
+        status:isLegacyDemo(fields)?'skipped':errors.length?'failed':'ready',message:errors.join(' · ')});
     }
     return rows;
   }
@@ -97,11 +99,14 @@
       const date=new Date(start.getTime()+i*86400000);
       return date.toISOString().slice(0,10);
     });
-    const people=Array.from({length:10},(_,i)=>{
+      const demoId=demoWorkbookId();
+      const departments=['Production','Quality','Maintenance','Warehouse','Utilities','Safety'];
+      const responsibilities=['Line operation','Quality inspection','Equipment maintenance','Material handling','Utilities monitoring','Safety coordination'];
+      const people=Array.from({length:30},(_,i)=>{
       const n=String(i+1).padStart(2,'0');
-      const off=week[i%7], dept=['Production','Quality','Warehouse'][i%3];
-      return ['Demo Employee '+n,title+n,off,'DEMO-PHONE-'+n,dept,'Line '+(i%3+1),
-        'Operator','Sample operation',i?24000+i*500:0,'12-03-2024','15-08-1995',
+        const off=week[i%7], department=departments[i%departments.length];
+      return ['Demo Employee '+n,'SAMPLE-'+demoId+'-'+n,off,'DEMO-PHONE-'+demoId+'-'+n,department,'Unit '+(i%5+1),
+        'Team Member',responsibilities[i%responsibilities.length],0,'','',
         ...dates.map(date=>week[new Date(date+'T00:00:00Z').getUTCDay()]===off?'O':i%2?'N':'D')];
     });
     const sheet=xlsx.utils.aoa_to_sheet([[...headers,...dates],...people]);
@@ -111,7 +116,9 @@
     xlsx.utils.book_append_sheet(wb,sheet,'Schedule');
     xlsx.utils.book_append_sheet(wb,xlsx.utils.aoa_to_sheet([
       ['ManPower import instructions / आयात निर्देश'],
-      ['Fictional examples. Replace both MP-DEMO employee codes and DEMO-PHONE values before importing. Demonstration rows are skipped.'],
+      ['This workbook contains 30 fictional demo employees, six departments, Team Member designations and seven days of sample shifts.'],
+      ['DEMO-PHONE placeholders are never saved as phone numbers and cannot receive OTP, SMS or WhatsApp. Replace with a real unique mobile when ready.'],
+      ['Sample employee codes are unique per downloaded workbook. Import creates a demo roster within the selected Manager team.'],
       ['Enter employee codes as text or use a zero-padded cell format to retain leading zeros.'],
       ['Use DD-MM-YYYY or YYYY-MM-DD for personal dates. Excel date cells are supported.'],
       ['Blank optional cells keep existing values. Enter 0 to record a zero salary.'],
@@ -209,7 +216,7 @@
           }else if(entry.key==='phone'){
             const number=mobile(value);
             if(number) fields.phone=number;
-            else if(/^DEMO-PHONE-/i.test(shown)) fields.phone=shown;
+            else if(isDemoPhone(shown)) fields.phone=shown;
             else errors.push('Invalid mobile number');
           }else fields[entry.key]=shown;
         }
@@ -220,10 +227,10 @@
         const id=fields.empId?.toUpperCase();
         if(!id && Object.keys(fields).length===1 && fields.name && !Object.keys(shifts).length && /^(?:---|notes?\b|salary\b|department\b|date columns\b|upload via\b|weekly off\b|instructions\b)/i.test(fields.name)) continue;
         if(!id) errors.push('Emp ID is required');
-        const demo=isDemo(fields);
-        if(id && seen.has(id) && !demo) errors.push('Duplicate Emp ID in this workbook');
+        const legacyDemo=isLegacyDemo(fields), safeDemo=isDemoPhone(fields.phone);
+        if(id && seen.has(id) && !legacyDemo) errors.push('Duplicate Emp ID in this workbook');
         if(id) seen.add(id);
-        rows.push({row:r+1,fields,shifts,status:demo?'skipped':errors.length?'failed':'ready',message:demo?'Demonstration row':errors.join(' · ')});
+        rows.push({row:r+1,fields,shifts,status:legacyDemo?'skipped':errors.length?'failed':'ready',message:legacyDemo?'Legacy example row is skipped':safeDemo?'Safe demo placeholder; no phone number will be stored':errors.join(' · ')});
       }
       if(!rows.length) throw Error('No import rows found.');
       return rows;
@@ -305,11 +312,12 @@
           '</select></label>':'')+
         '<p>'+L('केवल भरी गई तारीखों की नियोजित शिफ्ट बदलेगी। खाली सेल, ओवरराइड, छुट्टी और C-Off सुरक्षित हैं।',
           'Only populated dates will change in the planned schedule. Blank cells, overrides, leave and C-Off are preserved.')+'</p>'+
-        '<p id="mp-excel-scope" role="status"></p><ul id="mp-excel-preview" style="max-height:40dvh;overflow:auto"></ul>'+
+        '<p id="mp-excel-scope" role="status" aria-live="polite"></p><p id="mp-excel-disabled-reason" class="mp-excel-disabled-reason" role="note">Import is disabled until validation finishes and every row error is resolved. Conflicting mobile numbers must be corrected or verified through the transfer workflow.</p><ul id="mp-excel-preview" style="max-height:40dvh;overflow:auto"></ul>'+
         '<button type="button" id="mp-confirm-excel" class="submit-btn" disabled>'+L('आयात की पुष्टि करें','Confirm Import')+'</button>'+
         '<button type="button" class="cancel-btn" onclick="closeModal()">'+L('रद्द करें','Cancel')+'</button>');
       const button=document.getElementById('mp-confirm-excel'), select=document.getElementById('mp-import-manager');
       const list=document.getElementById('mp-excel-preview'),summary=document.getElementById('mp-excel-scope');
+      const disabledReason=document.getElementById('mp-excel-disabled-reason');
       const ready=rows.filter(row=>row.status==='ready').map(({row,fields,shifts})=>({row,fields,shifts}));
       const allDates=[...new Set(ready.flatMap(row=>Object.keys(row.shifts)))].sort();
       let version=0,request;
@@ -353,12 +361,18 @@
           if(current!==version || !button.isConnected || uid!==root._fbAuth?.currentUser?.uid) return;
           if(!result?.fingerprint || result.results?.length!==ready.length) throw Error('Validation could not be confirmed');
           render(result.results);
-          if(![...rows,...result.results].some(row=>row.status==='failed')){
+          const canImport=!([...rows,...result.results].some(row=>row.status==='failed') ||
+            !result.results.some(row=>['created','updated'].includes(row.status)));
+          disabledReason.textContent=canImport?'Validation passed. Confirm Import will save only the listed rows and populated schedule dates.':
+            'Import is blocked. Fix the row errors shown above; mobile conflicts require a different available number or a verified transfer.';
+          disabledReason.classList.toggle('is-blocked',!canImport);
+          button.title=canImport?'Save the validated import':'Resolve row errors before importing';
+          if(canImport){
             request={...input,fingerprint:result.fingerprint};
             button.disabled=false;
           }
         }catch(error){
-          if(current===version && button.isConnected) summary.textContent=error.message;
+          if(current===version && button.isConnected){summary.textContent=error.message;disabledReason.textContent='Server validation did not finish. Check the connection and retry; no rows have been saved.';disabledReason.classList.add('is-blocked');}
         }
       }
       if(select) select.onchange=()=>void validate();

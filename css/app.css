@@ -2402,6 +2402,11 @@ body.light .mp-danger-text { color:#961930; }
 .mp-push-choices{display:grid;gap:7px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 .mp-push-choices label{display:flex;align-items:flex-start;gap:8px}
 .mp-push-choices input{margin-top:3px;accent-color:#d95817}
+.mp-reminder-options{display:grid;grid-template-columns:minmax(120px,1fr) minmax(145px,auto);align-items:center;gap:8px 12px;margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:10px}
+.mp-reminder-options legend{padding:0 6px;font-weight:700}
+.mp-reminder-options label{display:flex;align-items:center;gap:8px}
+.mp-reminder-options select{max-width:100%;min-height:38px}
+.mp-reminder-options p{grid-column:1/-1;margin:0!important}
 .mp-push-actions button:disabled{opacity:.55;cursor:default}
 
 /* The mobile header uses the same ManPower icon as the installed app. */
@@ -2462,3 +2467,7 @@ body.light .mp-danger-text { color:#961930; }
 body:has(#overlay.open .mp-care) #toast.toast{top:max(8px,env(safe-area-inset-top));bottom:auto!important}
 #loginScreen #mp-login-help{border:1px solid var(--border2);border-radius:8px;background:var(--card2);color:var(--text);min-height:38px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
 @media(max-width:360px){.mp-care-contact-links{grid-template-columns:1fr}.mp-care-header{padding-block:8px}.mp-care .demo-description{font-size:11px}}
+
+.mp-excel-disabled-reason{margin:8px 0;padding:10px 12px;border-radius:8px;background:var(--card2);color:var(--muted);font-size:13px;line-height:1.45;border-left:3px solid var(--day)}.mp-excel-disabled-reason.is-blocked{color:#b91c1c;background:rgba(239,68,68,.08);border-left-color:#dc2626}[data-theme=dark] .mp-excel-disabled-reason.is-blocked{color:#fecaca}
+
+@media(max-width:520px){#mainHdr,.hdr-top,.hdr-right{overflow:visible!important}#mainHdr .hdr-right{flex-shrink:0!important}#mainHdr #notifBtn,#mainHdr .user-chip-profile{flex-shrink:0!important;overflow:visible!important}}

@@ -294,14 +294,18 @@
     const hi = _lang === 'hi';
     const term = period === 'annual' ? 'annual' : 'monthly';
     const plans = cat.plans.filter(plan => (plan.id !== 'individual') === isTeamPayer());
-    const automatic=SESSION.role==='manager' && cfg.activationMode==='automatic' && ['included','none'].includes(cat.taxMode);
+    // Fail closed for live ManPower payments until merchant SaaS authorization is recorded.
+    const merchantAuthorized=cfg.manpowerMerchantAuthorized===true;
+    const paymentMode=cfg.paymentMode;
+    const automatic=merchantAuthorized && paymentMode==='dynamic_api' && SESSION.role==='manager' && cfg.activationMode==='automatic' && ['included','none'].includes(cat.taxMode);
+    const hostedManual=merchantAuthorized && paymentMode==='hosted_manual';
     const rows = plans.map(plan => {
       const link = plan.links[term];
       return '<article class="mp-plan-card"><div class="mp-plan-info"><div class="mp-plan-name">'+escHtml(hi?plan.hi:plan.name)+'</div>'
         +'<div class="mp-plan-limit">'+(plan.id==='individual'?L('एक व्यक्ति','One individual'):L(plan.limit+' सदस्यों तक', 'Up to '+plan.limit+' members'))+'</div>'
         +'<div class="mp-plan-price"><strong>₹'+MP_CATALOG.amount(plan[term],hi?'hi':'en')+'</strong><span>'+(term==='annual'?L('/ वर्ष','/ year'):L('/ माह','/ month'))+'</span></div></div>'
         +(automatic?'<button type="button" class="mp-plan-pay" data-mp-automatic data-mp-checkout="'+plan.id+'" data-period="'+term+'">'+L('Razorpay से भुगतान करें','Pay with Razorpay')+'</button>':
-          link?'<a class="mp-plan-pay" data-mp-checkout="'+plan.id+'" data-period="'+term+'" href="'+escHtml(link)+'" target="_blank" rel="noopener noreferrer">'+L('Razorpay से भुगतान करें','Pay with Razorpay')+'</a>':'<button type="button" class="mp-plan-pay mp-plan-contact" onclick="openCustomerCarePage()">'+L('सहायता से संपर्क करें','Contact support')+'</button>')+'</article>';
+          hostedManual&&link?'<a class="mp-plan-pay" data-mp-checkout="'+plan.id+'" data-period="'+term+'" href="'+escHtml(link)+'" target="_blank" rel="noopener noreferrer">'+L('Razorpay से भुगतान करें','Pay with Razorpay')+'</a>':'<button type="button" class="mp-plan-pay mp-plan-contact" onclick="openCustomerCarePage()">'+L('सहायता से संपर्क करें','Contact support')+'</button>')+'</article>';
     }).join('');
     const tabs = '<div class="mp-plan-period" role="group" aria-label="Billing period"><button class="mp-plan-toggle" type="button" aria-pressed="'+(term==='monthly')+'" data-plan-period="monthly">'+L('मासिक','Monthly')+'</button>'
       +'<button class="mp-plan-toggle" type="button" aria-pressed="'+(term==='annual')+'" data-plan-period="annual">'+L('वार्षिक','Annual')+' · '+cat.annualDiscountPct+'% '+L('छूट','off')+'</button></div>';

@@ -1,6 +1,6 @@
-importScripts('/js/notifications/push-shared.js?v=6.29-r30');
+importScripts('/js/notifications/push-shared.js?v=6.30-r31');
 
-/* Man Power — Service Worker v6.29
+/* Man Power — Service Worker v6.30
    Strategies:
    - Precache app shell + JS/CSS/icons/partials on install
    - HTML / navigation: network-first → cache fallback (fresh when online)
@@ -8,8 +8,8 @@ importScripts('/js/notifications/push-shared.js?v=6.29-r30');
    - Firebase / Google / external APIs: never intercept (live data)
    - Keeps mp-integrity cache (session token) across version bumps
 */
-const SW_VERSION = '6.29';
-const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r30';
+const SW_VERSION = '6.30';
+const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r31';
 const KEEP_CACHES = new Set([CACHE, 'mp-integrity']);
 
 const PRECACHE = [
@@ -21,7 +21,7 @@ const PRECACHE = [
   './js/core/train-data.js',
   './js/core/app.js',
   './js/notifications/push-shared.js',
-  './js/notifications/push-client.js',
+  './js/notifications/push-client.js?v=6.30-r31',
   './js/core/app-core.js',
   './js/core/form-actions.js',
   './js/auth/app-login.js',
@@ -78,7 +78,19 @@ const PRECACHE = [
   './assets/icon-180.png',
   './assets/icon-192.png',
   './assets/icon-512.png',
+  './assets/icon-maskable-192.png',
+  './assets/icon-maskable-512.png',
   './assets/mp-logo-transparent.png',
+  './assets/og-manpower.png',
+  './favicon.ico',
+  './assets/favicon-16.png',
+  './assets/favicon-32.png',
+  './assets/favicon-48.png',
+  './assets/favicon-64.png',
+  './assets/favicon-96.png',
+  './assets/favicon-128.png',
+  './assets/favicon-144.png',
+  './assets/favicon-152.png',
   './myshift.html',
   './schedule.html',
   './leave.html',
