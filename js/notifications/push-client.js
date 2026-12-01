@@ -2,7 +2,9 @@
   'use strict';
   const shared=window.MP_PUSH_SHARED;
   const prefLabels={
-    shift:['शिफ्ट और शेड्यूल','Shift and schedule'],
+    shift:['शिफ्ट और शेड्यूल','Shifts and schedules'],
+    reminder30:['शिफ्ट से 30 मिनट पहले','30-minute shift reminder'],
+    reminder5:['शिफ्ट से 5 मिनट पहले','5-minute shift reminder'],
     leave:['छुट्टी और C-Off','Leave and C-Off'],
     team:['टीम, घोषणाएँ और सदस्यता','Team, announcements and subscriptions'],
     handover:['शिफ्ट हैंडओवर','Shift handover'],
@@ -171,7 +173,7 @@
     openModal('<section class="mp-push-options"><div class="modal-title">'+t('सूचना सेटिंग','Notification settings')+
       '</div><p id="mp-push-status" role="status"></p><p>'+t('इन सेटिंग्स का असर सिर्फ इस डिवाइस पर होगा।','These preferences apply to this device.')+'</p>'+
       '<div class="mp-push-choices">'+Object.entries(prefLabels).map(([key,[hi,en]])=>
-        '<label><input type="checkbox" data-mp-push-pref="'+key+'" '+(current.prefs?.[key]!==false?'checked':'')+'> '+t(hi,en)+'</label>').join('')+
+        '<label><input type="checkbox" data-mp-push-pref="'+key+'" '+((current.prefs?.[key] ?? (key.startsWith('reminder') ? current.prefs?.shift : undefined))!==false?'checked':'')+'> '+t(hi,en)+'</label>').join('')+
       '<label><input type="checkbox" id="mp-push-private" '+(current.privacy!==false?'checked':'')+'> '+
       t('लॉक स्क्रीन पर सिर्फ सामान्य संदेश दिखाएँ','Show a generic message on the lock screen')+'</label></div>'+
       '<div class="mp-push-actions"><button type="button" id="mp-push-enable">'+t('सूचनाएँ चालू करें','Enable Notifications')+

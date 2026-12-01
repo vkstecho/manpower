@@ -1045,7 +1045,7 @@ async function _parseEmpUploadFile(file){
     if(!window.XLSX){
       await new Promise((res,rej)=>{
         const s=document.createElement('script');
-        s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+        s.src='/assets/vendor/xlsx-0.20.3.full.min.js';
         s.onload=res; s.onerror=rej;
         document.head.appendChild(s);
       });

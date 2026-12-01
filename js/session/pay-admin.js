@@ -256,13 +256,16 @@ function openCommercialPaymentHistory(activation){
   return loadCommercialPaymentHistory(output,{activation});
 }
 
-async function publishPublicOfferSnapshot() {
-  if (!isAdmin()) return null;
-  const [payment,license,care,videos]=await Promise.all(
-    ['settings/payment','settings/appLicense','settings/customerCare','settings/landingVideos'].map(fbGet));
-  if(!MP_CATALOG.read(payment?.commercial)) return null;
-  const offer={...MP_CATALOG.project(payment,license,care,videos),updatedAt:new Date().toISOString()};
-  await fbSet('publicOffer',offer);
+async function publishPublicOfferSnapshot(customerCare){
+  if(!isAdmin())throw Error('Admin only');
+  const [payment,license,videos]=await Promise.all(
+    ['settings/payment','settings/appLicense','settings/landingVideos'].map(fbGet));
+  if(!MP_CATALOG.read(payment?.commercial) || !MP_CATALOG.validTrialDays(license?.freeTrialDays)){
+    await fbSet('settings/customerCare',customerCare);
+    return null;
+  }
+  const offer={...MP_CATALOG.project(payment,license,customerCare,videos),updatedAt:new Date().toISOString()};
+  await fbUpdate('/',{'settings/customerCare':customerCare,publicOffer:offer});
   return offer;
 }
 

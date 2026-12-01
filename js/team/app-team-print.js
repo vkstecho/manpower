@@ -522,7 +522,7 @@ async function exportSchedExcel(){
     else if(typeof XLSX==='undefined'){
       await new Promise((resolve,reject)=>{
         const s=document.createElement('script');
-        s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+        s.src='/assets/vendor/xlsx-0.20.3.full.min.js';
         s.onload=resolve; s.onerror=reject;
         document.head.appendChild(s);
       });

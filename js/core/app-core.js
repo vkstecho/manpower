@@ -27,7 +27,7 @@ function _stopVerifiedRoster() {
   _preparedRosterUid = null;
   window._mpListenersStarted = false;
 }
-const APP_VERSION="undefined"!=typeof MP_CFG&&MP_CFG.APP_VERSION?MP_CFG.APP_VERSION:"6.27";function _unlockOrientation(){try{screen.orientation&&"function"==typeof screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}try{"function"==typeof screen.unlockOrientation&&screen.unlockOrientation()}catch(e){}try{"function"==typeof screen.unlockOrientationWebkit&&screen.unlockOrientationWebkit()}catch(e){}}try{_unlockOrientation()}catch(e){}let _preparedRoster = null, _preparedRosterUid = null;
+const APP_VERSION="undefined"!=typeof MP_CFG&&MP_CFG.APP_VERSION?MP_CFG.APP_VERSION:"6.29";function _unlockOrientation(){try{screen.orientation&&"function"==typeof screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}try{"function"==typeof screen.unlockOrientation&&screen.unlockOrientation()}catch(e){}try{"function"==typeof screen.unlockOrientationWebkit&&screen.unlockOrientationWebkit()}catch(e){}}try{_unlockOrientation()}catch(e){}let _preparedRoster = null, _preparedRosterUid = null;
 function initData() {
   const uid = window._fbAuth?.currentUser?.uid;
   if (!uid || window._fbAuth.currentUser.isAnonymous || SESSION.authUid !== uid) return Promise.resolve(false);
@@ -791,6 +791,11 @@ function _doPlatformShare(kind){
   });
 }
 function applyLang(){
+  const help=document.getElementById('mp-login-help');
+  if(help)help.textContent=L('सहायता और डेमो वीडियो','Help and demo videos');
+  for(const [selector,hi,en] of [
+    ['.user-chip-profile','प्रोफ़ाइल','Profile'],['#notifBtn','सूचनाएँ','Notifications'],['#mp-header-more','और विकल्प','More header actions']
+  ])document.querySelector(selector)?.setAttribute('aria-label',L(hi,en));
   if(typeof renderRegistrationTrial==='function')renderRegistrationTrial();
   try{
     var _Lchip = (typeof L==='function')?L:function(h,e){return e||h;};

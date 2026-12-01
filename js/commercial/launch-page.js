@@ -8,14 +8,11 @@
     myshift:['ManPower personal shift calendar','ManPower व्यक्तिगत शिफ्ट कैलेंडर'],
     diary:['ManPower Work Diary','ManPower कार्य डायरी']
   };
-  let lang='en',videoLang,feature='shift',period='monthly',offer={},catalogueData;
-  try {
-    if(localStorage.getItem('mp_lang')==='hi')lang='hi';
-    const saved=localStorage.getItem('mp_demo_video_locale');
-    if(saved==='hi' || saved==='en')videoLang=saved;
-  }catch(_){}
+  let lang='en',feature='shift',period='monthly',offer={},catalogueData;
+  try {if(localStorage.getItem('mp_lang')==='hi')lang='hi';}catch(_){}
   const t = (en,hi) => lang==='hi' ? hi : en;
   const id = name => document.getElementById(name);
+  const videos=window.MP_DEMO_VIDEOS.mount(id('mp-landing-videos'),()=>lang,{landing:true});
   const each = (selector, render) => document.querySelectorAll(selector).forEach(render);
   const element = (tag, text, className) => {
     const node=document.createElement(tag);
@@ -31,7 +28,7 @@
   function supportLink(contact) {
     const body=t('Please help me book a ManPower demo or set up my account.','कृपया ManPower डेमो बुक करने या खाता सेट करने में मदद करें।');
     return contact.whatsapp ? 'https://wa.me/'+contact.whatsapp+'?text='+encodeURIComponent(body)
-      : 'mailto:'+(contact.email || 'CareMP@vkstech.com')+'?subject='+encodeURIComponent(t('ManPower demo or setup','ManPower डेमो या सेटअप'))+'&body='+encodeURIComponent(body);
+      : contact.email?'mailto:'+contact.email+'?subject='+encodeURIComponent(t('ManPower demo or setup','ManPower डेमो या सेटअप'))+'&body='+encodeURIComponent(body):'';
   }
   function renderPlans(contact) {
     id('billing-toggle').hidden=!catalogueData;
@@ -53,33 +50,10 @@
     }
     const custom=element('article','','plan');
     const link=element('a',t('Contact sales','बिक्री टीम से संपर्क करें'),'button secondary');
-    link.href=supportLink(contact);
-    custom.append(element('h3',t('Custom','कस्टम')),element('p',t('Larger teams or tailored rollout','बड़ी टीम या ज़रूरत के अनुसार सेटअप')),link);
+    const customLink=supportLink(contact);
+    custom.append(element('h3',t('Custom','कस्टम')),element('p',t('Larger teams or tailored rollout','बड़ी टीम या ज़रूरत के अनुसार सेटअप')));
+    if(customLink){link.href=customLink;custom.append(link);}
     id('plans').replaceChildren(...rows,custom);
-  }
-  function renderVideos() {
-    const selected=videoLang || lang,hi=selected==='hi';
-    id('video-language').setAttribute('aria-label',t('Demo video language','डेमो वीडियो की भाषा'));
-    each('[data-video-language]',button=>button.setAttribute('aria-pressed',String(button.dataset.videoLanguage===selected)));
-    let count=0;
-    for(const type of ['Short','Long']){
-      const url=catalogue.httpsURL(offer['video'+type+(hi?'UrlHi':'Url')]);
-      const link=id(type.toLowerCase()+'-video');
-      link.hidden=!url;
-      if(!url){link.removeAttribute('href');continue;}
-      count++;
-      link.href=url;link.lang=selected;
-      const short=type==='Short';
-      link.querySelector('.demo-label').textContent=short?(hi?'छोटा डेमो':'Short demo'):
-        (hi?'पूरा सेटअप और मुफ़्त ट्रायल':'Complete Setup & Free Trial');
-      link.querySelector('.demo-description').textContent=short?(hi?'Excel इम्पोर्ट और Auto Schedule देखें।':'See Excel Import and Auto Schedule.'):
-        (hi?'टीम बनाना और पहला शेड्यूल तैयार करना सीखें।':'Set up your team and build your first schedule.');
-      const shot=link.querySelector('[data-demo-shot]');
-      shot.src='assets/launch/'+shot.dataset.demoShot+'-'+selected+'.webp';
-    }
-    id('video-note').hidden=count===2;
-    id('video-note').textContent=count?t('One video is unavailable in the selected language.','चुनी हुई भाषा में एक वीडियो उपलब्ध नहीं है।'):
-      t('Videos are unavailable in the selected language. Contact us for a live demo.','चुनी हुई भाषा में वीडियो उपलब्ध नहीं हैं। लाइव डेमो के लिए संपर्क करें।');
   }
   function renderFeature() {
     each('[data-feature]',button=>button.setAttribute('aria-pressed',String(button.dataset.feature===feature)));
@@ -102,15 +76,18 @@
       t('No upfront payment for the free trial. For Managers and individuals.','मुफ़्त ट्रायल में कोई अग्रिम भुगतान नहीं। मैनेजर और व्यक्तिगत उपयोगकर्ताओं दोनों के लिए।'):
       t('For Managers and individuals.','मैनेजर और व्यक्तिगत उपयोगकर्ताओं के लिए।');
     const contact=catalogue.contact(offer);
-    each('[data-support]', node=>{node.href=supportLink(contact);});
-    const email=contact.email || 'CareMP@vkstech.com';
-    id('support-email').href='mailto:'+email;id('support-email').textContent=email;
+    const destination=supportLink(contact);
+    each('[data-support]',node=>{node.hidden=!destination;if(destination)node.href=destination;else node.removeAttribute('href');});
+    const email=id('support-email');
+    email.hidden=!contact.email;
+    if(contact.email)email.href='mailto:'+contact.email;else email.removeAttribute('href');
+    email.textContent=contact.email;
     id('whatsapp').hidden=!contact.whatsapp;
     if (contact.whatsapp) id('whatsapp').href='https://wa.me/'+contact.whatsapp;
     const refund=t(contact.refund,contact.refundHi||contact.refund);
     id('refund').hidden=!refund;id('refund-policy').textContent=refund;
     id('analytics-choice').hidden=!catalogueData?.analyticsId;
-    renderFeature();renderPlans(contact);renderVideos();
+    renderFeature();renderPlans(contact);videos.setOffer(offer);
   }
   id('language').addEventListener('click',()=>{
     lang=t('hi','en');
@@ -118,11 +95,6 @@
     render();
   });
   each('[data-period]',button=>button.addEventListener('click',()=>{period=button.dataset.period;renderPlans(catalogue.contact(offer));}));
-  each('[data-video-language]',button=>button.addEventListener('click',()=>{
-    videoLang=button.dataset.videoLanguage;
-    try{localStorage.setItem('mp_demo_video_locale',videoLang);}catch(_){}
-    renderVideos();
-  }));
   each('[data-feature]',button=>button.addEventListener('click',()=>{feature=button.dataset.feature;renderFeature();}));
   each('[data-demo]',node=>node.addEventListener('click',()=>analytics.track('demo_click',{kind:node.dataset.demo})));
   each('[data-support]',node=>node.addEventListener('click',()=>analytics.track('demo_click',{kind:'setup'})));

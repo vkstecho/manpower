@@ -4,8 +4,6 @@
  *   <script src="js/commercial/mp-commercial.js?v=300007"></script>
  *
  * Features:
- * - How-to video (Admin: settings/howToVideoUrl)
- * - Support links (WhatsApp configured support phone, CareMP@vkstech.com; Admin override)
  * - Hide Install when Play Store TWA / standalone
  * - Share App modal (Play Store + PWA)
  * - Paid-till plans: Managers full tiers, Members ₹99 only
@@ -18,10 +16,6 @@
   var PLAY_STORE =
     'https://play.google.com/store/apps/details?id=com.vkstech.manpower';
   var WEB_APP = 'https://manpower.vkstech.com';
-  var DEFAULT_WA = String(window.MP_CONTACTS?.supportPhone || '').replace(/\D/g, '');
-  if (DEFAULT_WA.length === 10) DEFAULT_WA = '91' + DEFAULT_WA;
-  var DEFAULT_EMAIL = 'CareMP@vkstech.com';
-
   // ─── Install / TWA detection ───────────────────────────────────────────
   function isStandalone() {
     try {
@@ -104,71 +98,7 @@
     hideInstallButtons();
     setTimeout(hideInstallButtons, 400);
     setTimeout(hideInstallButtons, 1500);
-    wireLoginSupportLinks();
   });
-
-  // ─── How-to video ──────────────────────────────────────────────────────
-  async function loadHowToVideoUrl(force) {
-    if (!force && window._howToVideoUrl) return window._howToVideoUrl;
-    try {
-      if (typeof fbGet === 'function') {
-        var s = await fbGet('settings/howToVideoUrl');
-        var url = '';
-        if (typeof s === 'string') url = s.trim();
-        else if (s && s.url) url = String(s.url).trim();
-        window._howToVideoUrl = url;
-        return url;
-      }
-    } catch (e) {}
-    return window._howToVideoUrl || '';
-  }
-
-  async function openHowToVideo() {
-    var url = await loadHowToVideoUrl(false);
-    if (!url) {
-      if (typeof toast === 'function') {
-        toast(
-          typeof L === 'function'
-            ? L('वीडियो जल्द आ रहा है — Admin लिंक सेट करें', 'Video coming soon — Admin will set the link')
-            : 'Video coming soon — Admin will set the link'
-        );
-      }
-      return;
-    }
-    try {
-      window.open(url, '_blank', 'noopener');
-    } catch (e) {
-      location.href = url;
-    }
-  }
-  window.openHowToVideo = openHowToVideo;
-  window._loadHowToVideoUrl = loadHowToVideoUrl;
-
-  // ─── Support links ─────────────────────────────────────────────────────
-  async function loadCustomerCare() {
-    try {
-      if (typeof _loadCustomerCare === 'function') return await _loadCustomerCare(false);
-      if (typeof fbGet === 'function') {
-        var c = await fbGet('settings/customerCare');
-        if (c) return c;
-      }
-    } catch (e) {}
-    return { whatsapp: DEFAULT_WA, email: DEFAULT_EMAIL };
-  }
-
-  async function wireLoginSupportLinks() {
-    try {
-      var c = await loadCustomerCare();
-      var wa = String((c && (c.whatsapp || c.wa || c.phone)) || DEFAULT_WA).replace(/\D/g, '');
-      if (wa.length === 10) wa = '91' + wa;
-      var email = (c && (c.email || c.mail)) || DEFAULT_EMAIL;
-      var aWa = document.getElementById('loginWaSupport');
-      var aEm = document.getElementById('loginEmailSupport');
-      if (aWa) { aWa.hidden = !wa; if (wa) aWa.href = 'https://wa.me/' + wa; }
-      if (aEm) aEm.href = 'mailto:' + email;
-    } catch (e) {}
-  }
-  window._wireLoginSupportLinks = wireLoginSupportLinks;
 
   // ─── Share App (override if core already defined — call this from UI) ─
   async function shareAppCommercial() {

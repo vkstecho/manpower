@@ -16,17 +16,31 @@
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101d32">
-  <meta name="description" content="Plan factory shifts, check machine-wise staffing and manage leave and C-Off with VKS Tech ManPower.">
+  <meta name="description" content="ManPower is workforce management software for Indian factories. Schedule shifts, check machine staffing, import rosters from Excel, and manage leave and C-Off.">
+  <link rel="canonical" href="https://manpower.vkstech.com/">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "ManPower",
+    "url": "https://manpower.vkstech.com/",
+    "description": "Workforce management software for Indian factories with shift scheduling, machine staffing, Excel roster import, leave and compensatory time off.",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Web browser",
+    "publisher": {"@type": "Organization", "name": "VKS Tech"}
+  }
+  </script>
   <meta name="referrer" content="strict-origin">
-  <title>ManPower | Shift planning for Indian factories</title>
+  <title>ManPower | Workforce Management Software for Factories</title>
   <link rel="icon" href="assets/icon-192.png">
-  <link rel="stylesheet" href="css/launch.css?v=6.27-r28">
+  <link rel="stylesheet" href="css/launch.css?v=6.29-r30">
   <script defer src="js/config/firebase.local.js"></script>
-  <script defer src="js/commercial/catalog.js?v=6.27-r28"></script>
-  <script defer src="js/commercial/public-offer.js?v=6.27-r28"></script>
-  <script defer src="js/commercial/launch-analytics.js?v=6.27-r28"></script>
-  <script defer src="js/commercial/launch-page.js?v=6.27-r28"></script>
-<script defer src="js/team/roster-excel.js?v=6.27-r28"></script>
+  <script defer src="js/commercial/catalog.js?v=6.29-r30"></script>
+  <script defer src="js/commercial/public-offer.js?v=6.29-r30"></script>
+  <script defer src="js/commercial/demo-videos.js?v=6.29-r30"></script>
+  <script defer src="js/commercial/launch-analytics.js?v=6.29-r30"></script>
+  <script defer src="js/commercial/launch-page.js?v=6.29-r30"></script>
+<script defer src="js/team/roster-excel.js?v=6.29-r30"></script>
 </head>
 <body>
   <header class="site-header">
@@ -43,7 +57,7 @@
     <section class="hero">
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow" data-hi="भारत के कारखानों के लिए शिफ्ट प्लानिंग">Shift planning for Indian factories</p>
+          <p class="eyebrow" data-hi="भारतीय कारखानों के लिए कार्यबल प्रबंधन सॉफ्टवेयर">Workforce management software for Indian factories</p>
           <h1><span data-hi="हर शिफ्ट की योजना बनाएँ।">Plan every shift.</span> <em data-hi="हर मशीन की स्टाफिंग देखें।">See who covers every machine.</em></h1>
           <p class="hero-description" data-hi="Excel से अपनी टीम जोड़ें, शिफ्ट शेड्यूल बनाएँ और देखें कि किस मशीन पर स्टाफ कम है। कर्मचारी अपनी शिफ्ट, छुट्टी और C-Off मोबाइल पर देख सकते हैं।">Bring your team in from Excel, build a shift schedule and spot coverage gaps by machine. Employees can check shifts, leave and C-Off on their phones.</p>
           <div class="actions">
@@ -51,7 +65,7 @@
             <a class="button outline" data-demo="short" href="#demo"><span aria-hidden="true">▶</span> <span data-hi="डेमो देखें">Watch Demo</span></a>
           </div>
           <p class="subline" id="trial-terms">For Managers and individuals.</p>
-          <a class="hero-support" data-support href="mailto:CareMP@vkstech.com" data-hi="मुफ़्त डेमो बुक करें / सेटअप सहायता लें">Book Free Demo / Setup Assistance</a>
+          <a class="hero-support" data-support hidden data-hi="मुफ़्त डेमो बुक करें / सेटअप सहायता लें">Book Free Demo / Setup Assistance</a>
         </div>
         <figure class="hero-image">
           <img src="assets/launch/shift-en.webp" data-shot="shift" width="1040" height="650" fetchpriority="high" alt="ManPower shift schedule with synthetic demo employees">
@@ -87,16 +101,8 @@
         <div class="demo-card">
           <div class="play-mark" aria-hidden="true">▶</div><h3 data-hi="ManPower कैसे काम करता है">See ManPower in action</h3>
           <p data-hi="छोटा डेमो देखें या सेटअप के लिए पूरी वीडियो गाइड खोलें।">Watch the short demo or open the full setup walkthrough.</p>
-          <div id="video-language" role="group" aria-label="Demo video language">
-            <button type="button" data-video-language="hi" lang="hi" aria-label="हिन्दी" aria-pressed="false">HI</button>
-            <button type="button" data-video-language="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
-          </div>
-          <div class="demo-previews">
-            <a id="short-video" data-demo="short" class="demo-preview" hidden target="_blank" rel="noopener noreferrer"><div class="demo-thumb"><img src="assets/launch/shift-en.webp" data-demo-shot="shift" alt="" loading="lazy" width="520" height="325"><span aria-hidden="true">▶</span></div><strong class="demo-label"></strong><span class="demo-description"></span></a>
-            <a id="long-video" data-demo="long" class="demo-preview" hidden target="_blank" rel="noopener noreferrer"><div class="demo-thumb"><img src="assets/launch/team-en.webp" data-demo-shot="team" alt="" loading="lazy" width="520" height="325"><span aria-hidden="true">▶</span></div><strong class="demo-label"></strong><span class="demo-description"></span></a>
-          </div>
-          <p id="video-note" hidden></p>
-          <a data-support href="mailto:CareMP@vkstech.com" data-hi="मुफ़्त डेमो या सेटअप के लिए संपर्क करें">Book a free demo or get setup help</a>
+          <div id="mp-landing-videos"></div>
+          <a data-support hidden data-hi="मुफ़्त डेमो या सेटअप के लिए संपर्क करें">Book a free demo or get setup help</a>
         </div>
       </div>
     </section>
@@ -114,7 +120,7 @@
       <div class="wrap founder-row">
         <img src="testimonials/Images/Vivek_Kumar/avatar.jpg" alt="Vivek Kumar" loading="lazy" width="96" height="96">
         <div><p class="eyebrow" data-hi="संस्थापक का औद्योगिक अनुभव">Founder’s industrial experience</p><h2 data-hi="विवेक कुमार · VKS Tech">Vivek Kumar · VKS Tech</h2><p data-hi="VKS Tech के संस्थापक और प्रोडक्शन मैनेजर, जिन्हें पैकेजिंग और शॉप फ़्लोर संचालन का अनुभव है।">VKS Tech founder and Production Manager with experience in packaging and shop-floor operations.</p></div>
-        <a class="button secondary" data-support href="mailto:CareMP@vkstech.com" data-hi="मुफ़्त डेमो बुक करें">Book a Free Demo</a>
+        <a class="button secondary" data-support hidden data-hi="मुफ़्त डेमो बुक करें">Book a Free Demo</a>
       </div>
     </section>
     <section class="section wrap career-journey" id="career-journey">
@@ -181,9 +187,9 @@
     </section>
   </main>
   <footer class="wrap footer">
-    <div><strong>ManPower · VKS Tech</strong><small>v6.27</small></div>
-    <div class="footer-links"><a id="support-email" href="mailto:CareMP@vkstech.com">CareMP@vkstech.com</a><a id="whatsapp" target="_blank" rel="noopener noreferrer" hidden>WhatsApp</a><a href="privacy.html" data-hi="गोपनीयता">Privacy</a><button id="analytics-choice" type="button" hidden data-hi="विश्लेषिकी सेटिंग">Analytics settings</button></div>
+    <div><strong>ManPower · VKS Tech</strong><small>v6.29</small></div>
+    <div class="footer-links"><a id="support-email" hidden></a><a id="whatsapp" target="_blank" rel="noopener noreferrer" hidden>WhatsApp</a><a href="privacy.html" data-hi="गोपनीयता">Privacy</a><button id="analytics-choice" type="button" hidden data-hi="विश्लेषिकी सेटिंग">Analytics settings</button></div>
   </footer>
-  <div class="mobile-sales-bar"><a class="button primary" data-trial href="app.html?setup=1">Get started</a><a class="button secondary" data-support href="mailto:CareMP@vkstech.com" data-hi="डेमो / सहायता">Demo / Support</a></div>
+  <div class="mobile-sales-bar"><a class="button primary" data-trial href="app.html?setup=1">Get started</a><a class="button secondary" data-support hidden data-hi="डेमो / सहायता">Demo / Support</a></div>
 </body>
 </html>

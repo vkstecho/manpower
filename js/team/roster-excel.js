@@ -234,7 +234,7 @@
     if(root.XLSX) return Promise.resolve(root.XLSX);
     if(root.ensureXlsx) return root.ensureXlsx().then(()=>root.XLSX);
     return new Promise((resolve,reject)=>{
-      const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      const script=document.createElement('script');script.src='/assets/vendor/xlsx-0.20.3.full.min.js';
       script.onload=()=>resolve(root.XLSX);script.onerror=()=>reject(Error('Could not load Excel support. Check your connection.'));
       document.head.append(script);
     });

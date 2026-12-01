@@ -303,7 +303,7 @@ let _shiftWhatsAppLaunch; // in-memory evidence for this tab and this attempt on
 function _readShiftWhatsApp() {
   let state;
   try { state=JSON.parse(localStorage.getItem(_shiftWhatsAppStorage) || 'null'); } catch (_) { state=_shiftWhatsAppMemory; }
-  return state?.uid === SESSION.authUid && state.expiresAt > Date.now() ? state : null;
+  return SESSION.authUid && state?.uid === SESSION.authUid && state.expiresAt > Date.now() ? state : null;
 }
 function _storeShiftWhatsApp(state) {
   _shiftWhatsAppMemory = state;
