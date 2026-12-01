@@ -239,15 +239,15 @@
     openModal('<section class="mp-push-options"><div class="modal-title">'+t('सूचना सेटिंग','Notification settings')+
       '</div><p id="mp-push-status" role="status" aria-live="polite"></p><p>'+t('इन सेटिंग्स का असर सिर्फ इस डिवाइस पर होगा।','These preferences apply to this device.')+'</p>'+
       '<div class="mp-push-choices">'+Object.entries(prefLabels).map(([key,[hi,en]])=>
-        '<label><input type="checkbox" data-mp-push-pref="'+key+'" '+((current.prefs?.[key] ?? (key.startsWith('reminder') ? current.prefs?.shift : undefined))!==false?'checked':'')+'> '+t(hi,en)+'</label>').join('')+
+        '<label><input type="checkbox" data-mp-push-pref="'+key+'" '+((current.prefs?.[key] ?? (key.startsWith('reminder') ? current.prefs?.shift : undefined))!==false?'checked':'')+'> '+t(hi,en)+'</label>').join('')+'</div>'+
       '<fieldset class="mp-reminder-options"><legend>'+t('शिफ्ट रिमाइंडर','Shift reminders')+'</legend>'+
-      '<label><input type="checkbox" id="mp-reminder-first-enabled" '+((current.prefs?.reminder1Enabled ?? current.prefs?.reminder30 ?? current.prefs?.shift)!==false?'checked':'')+'> '+t('पहला रिमाइंडर','First reminder')+'</label> '+
-      '<select id="mp-reminder-first-minutes" aria-label="'+t('पहले रिमाइंडर का समय','First reminder timing')+'">'+[10,15,20,30,45,60,90,120].map(n=>'<option value="'+n+'" '+((current.prefs?.reminder1Minutes || 30)===n?'selected':'')+'>'+n+' '+t('मिनट पहले','minutes before')+'</option>').join('')+'</select> '+
-      '<label><input type="checkbox" id="mp-reminder-second-enabled" '+((current.prefs?.reminder2Enabled ?? current.prefs?.reminder5 ?? current.prefs?.shift)!==false?'checked':'')+'> '+t('दूसरा रिमाइंडर','Second reminder')+'</label> '+
-      '<select id="mp-reminder-second-minutes" aria-label="'+t('दूसरे रिमाइंडर का समय','Second reminder timing')+'">'+[1,5,10,15,20,30].map(n=>'<option value="'+n+'" '+((current.prefs?.reminder2Minutes || 5)===n?'selected':'')+'>'+n+' '+t('मिनट पहले','minutes before')+'</option>').join('')+'</select> '+
+      '<div class="mp-reminder-row"><label for="mp-reminder-first-enabled"><input type="checkbox" id="mp-reminder-first-enabled" '+((current.prefs?.reminder1Enabled ?? current.prefs?.reminder30 ?? current.prefs?.shift)!==false?'checked':'')+'> '+t('पहला रिमाइंडर','First reminder')+'</label>'+
+      '<select id="mp-reminder-first-minutes" aria-label="'+t('पहले रिमाइंडर का समय','First reminder timing')+'">'+[10,15,20,30,45,60,90,120].map(n=>'<option value="'+n+'" '+((current.prefs?.reminder1Minutes || 30)===n?'selected':'')+'>'+n+' '+t('मिनट पहले','minutes before')+'</option>').join('')+'</select></div>'+
+      '<div class="mp-reminder-row"><label for="mp-reminder-second-enabled"><input type="checkbox" id="mp-reminder-second-enabled" '+((current.prefs?.reminder2Enabled ?? current.prefs?.reminder5 ?? current.prefs?.shift)!==false?'checked':'')+'> '+t('दूसरा रिमाइंडर','Second reminder')+'</label>'+
+      '<select id="mp-reminder-second-minutes" aria-label="'+t('दूसरे रिमाइंडर का समय','Second reminder timing')+'">'+[1,5,10,15,20,30].map(n=>'<option value="'+n+'" '+((current.prefs?.reminder2Minutes || 5)===n?'selected':'')+'>'+n+' '+t('मिनट पहले','minutes before')+'</option>').join('')+'</select></div>'+
       '<p id="mp-reminder-preview" role="status" aria-live="polite"></p></fieldset>'+
-      '<label><input type="checkbox" id="mp-push-private" '+(current.privacy!==false?'checked':'')+'> '+
-      t('लॉक स्क्रीन पर सिर्फ सामान्य संदेश दिखाएँ','Show a generic message on the lock screen')+'</label></div>'+
+      '<label class="mp-push-private"><input type="checkbox" id="mp-push-private" '+(current.privacy!==false?'checked':'')+'> '+
+      t('लॉक स्क्रीन पर सिर्फ सामान्य संदेश दिखाएँ','Show a generic message on the lock screen')+'</label>'+
       '<div class="mp-push-actions"><button type="button" id="mp-push-enable">'+t('सूचनाएँ चालू करें','Enable Notifications')+
       '</button><button type="button" id="mp-push-save">'+t('पसंद सहेजें','Save preferences')+
       '</button><button type="button" id="mp-push-test" disabled>'+t('परीक्षण सूचना भेजें','Send Test Notification')+

@@ -38,7 +38,7 @@
     const label=L('ग्राहक सहायता','Customer Care');
     openModal(`<section class="mp-care" role="dialog" aria-modal="true" aria-labelledby="mp-care-title">
       <header class="mp-care-header">
-        <img src="assets/icon-192.png" width="32" height="32" alt="">
+        <img src="assets/icon-192.png?v=6.31-r32" width="32" height="32" alt="">
         <h2 id="mp-care-title">${label}</h2>
       </header>
       <div class="mp-care-content">
