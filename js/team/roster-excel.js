@@ -283,6 +283,8 @@
     if(uid!==root._fbAuth?.currentUser?.uid) return;
     const local=rows.filter(row=>row.status!=='ready');
     if(response?.results?.length===request.rows.length){
+      if(SESSION.role==='manager' && response.results.some(row=>['created','updated'].includes(row.status)))
+        void root.MP_LAUNCH_ANALYTICS?.trackOnce('first_excel_import',uid);
       showResults(local.concat(response.results));
       if(response.results.some(row=>['created','updated'].includes(row.status))){
         try{await loadVerifiedRoster(uid);}catch(_){}

@@ -969,6 +969,11 @@ async function _submitManagerReg(){
     if (!await launchVerifiedRosterSession(_loginMobile, result.employeeId)) {
       throw Error(L('फिर से मोबाइल सत्यापित करें।', 'Verify your phone again to sign in.'));
     }
+    const analyticsUid=window._fbAuth?.currentUser?.uid;
+    if(analyticsUid){
+      void window.MP_LAUNCH_ANALYTICS?.trackOnce('manager_registration_success',analyticsUid);
+      if(result.trialStarted===true) void window.MP_LAUNCH_ANALYTICS?.trackOnce('trial_started',analyticsUid);
+    }
     window.MP_LAUNCH_ONBOARDING?.start({trial:result.trialStarted===true});
   } catch (error) {
     errorEl.textContent = error.message;
@@ -992,7 +997,12 @@ async function _submitMemberReg(){
     try {
       const profile = await window._fbCall('registerIndependent', {name, company: comp, code: _memCode});
       if (await launchVerifiedRosterSession(_loginMobile, profile.empObjId)) {
-        window.MP_LAUNCH_ONBOARDING?.start({trial:profile.paymentTrialGranted===true && Date.now()-Date.parse(profile.firstLoginAt)<120000});
+        const analyticsUid=window._fbAuth?.currentUser?.uid;
+        if(analyticsUid){
+          void window.MP_LAUNCH_ANALYTICS?.trackOnce('individual_registration_success',analyticsUid);
+          if(profile.paymentTrialGranted===true) void window.MP_LAUNCH_ANALYTICS?.trackOnce('trial_started',analyticsUid);
+        }
+        window.MP_LAUNCH_ONBOARDING?.start({trial:profile.paymentTrialGranted===true});
       }
     } catch (error) {
       if (errEl) { errEl.textContent = error.message; errEl.classList.add('show'); }

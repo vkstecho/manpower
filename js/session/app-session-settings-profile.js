@@ -108,6 +108,7 @@ function openEditProfileModal(){
     </div>
     </div>
     <div class="modal-sticky-actions">
+    <button type="button" class="cancel-btn" data-mp-analytics-settings ${window.MP_LAUNCH_ANALYTICS?.available()?'':'hidden'} style="${window.MP_LAUNCH_ANALYTICS?.available()?'':'display:none'}" onclick="window.MP_LAUNCH_ANALYTICS?.openSettings()">${L('वैकल्पिक विश्लेषण सेटिंग','Analytics settings')}</button>
     <button class="submit-btn" id="profileSaveButton" data-enter-action onclick="saveProfileEdits()">💾 ${L('सहेजें','Save')}</button>
     <button class="cancel-btn" onclick="closeModal()">${L('रद्द करें','Cancel')}</button>
     </div>`);

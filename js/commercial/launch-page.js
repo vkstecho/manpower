@@ -96,21 +96,40 @@
   });
   each('[data-period]',button=>button.addEventListener('click',()=>{period=button.dataset.period;renderPlans(catalogue.contact(offer));}));
   each('[data-feature]',button=>button.addEventListener('click',()=>{feature=button.dataset.feature;renderFeature();}));
-  each('[data-demo]',node=>node.addEventListener('click',()=>analytics.track('demo_click',{kind:node.dataset.demo})));
-  each('[data-support]',node=>node.addEventListener('click',()=>analytics.track('demo_click',{kind:'setup'})));
-  let visitTracked=false;
-  function visit() { if(!visitTracked) visitTracked=analytics.track('landing_view'); }
-  id('analytics-choice').addEventListener('click',()=>{
-    const enabled=window.confirm(t('Allow optional usage measurement? Choose Cancel to turn it off.','क्या आप वैकल्पिक उपयोग विश्लेषिकी की अनुमति देते हैं? बंद करने के लिए Cancel चुनें।'));
-    analytics.setConsent(enabled?'allow':'deny');visit();
+  each('#short-video,#long-video',node=>node.addEventListener('click',()=>{
+    if(node.href && node.getAttribute('target')==='_blank')
+      analytics.track('demo_video_click',{kind:node.id==='short-video'?'short':'long'});
+  }));
+  each('[data-support]',node=>node.addEventListener('click',()=>analytics.track('demo_contact_click')));
+  let pricingTracked=false;
+  function trackPricingView(){
+    if(pricingTracked)return;
+    const section=id('pricing');
+    if(!section)return;
+    const box=section.getBoundingClientRect();
+    if(box.bottom>0 && box.top<window.innerHeight)
+      pricingTracked=analytics.track('pricing_view');
+  }
+  if(typeof IntersectionObserver==='function'){
+    const pricingObserver=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting)){
+        trackPricingView();
+        if(pricingTracked)pricingObserver.disconnect();
+      }
+    },{threshold:0.2});
+    pricingObserver.observe(id('pricing'));
+  }else window.addEventListener('scroll',trackPricingView,{passive:true});
+  window.addEventListener('mp-analytics-consent',event=>{
+    if(event.detail?.choice==='allow')trackPricingView();
   });
+  id('analytics-choice').addEventListener('click',()=>analytics.openSettings());
   render();
   function refreshOffer(options) {
     return window.MP_PUBLIC_OFFER.load(options).then(data=>{
       offer=data || {};
       catalogueData=catalogue.read(offer);
       analytics.configure(catalogueData?.analyticsId);
-      render();visit();
+      render();
     });
   }
   void refreshOffer();

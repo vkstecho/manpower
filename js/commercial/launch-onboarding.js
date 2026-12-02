@@ -71,7 +71,7 @@
     footer.append(dismiss);
     if ((!manager && !pending) || (imported && state.schedule)) {
       const done=document.createElement('button');done.type='button';done.textContent=L('सेटअप पूरा','Finish setup');
-      done.onclick=()=>{update('done');window.MP_LAUNCH_ANALYTICS?.track('onboarding_complete');render();};
+      done.onclick=()=>{update('done');render();};
       footer.append(done);
     }
     box.append(footer);
@@ -79,14 +79,14 @@
   function start({trial=false}={}) {
     if (!current() || readState()[current()]?.started) return;
     update('started');
-    if(trial) window.MP_LAUNCH_ANALYTICS?.track('trial_start');
     render();
   }
   function firstSchedule() {
     const uid=current();
-    const value=readState()[uid];
-    if (!uid || !value?.started || value.schedule) return;
-    update('schedule');window.MP_LAUNCH_ANALYTICS?.track('first_schedule');render();
+    if (!uid || SESSION.role!=='manager') return;
+    if (!readState()[uid]?.schedule) update('schedule');
+    void window.MP_LAUNCH_ANALYTICS?.trackOnce('first_auto_schedule',uid);
+    render();
   }
   window.MP_LAUNCH_ONBOARDING=Object.freeze({start,render,firstSchedule});
   window.MP_PUBLIC_OFFER.load().then(offer=>{

@@ -373,11 +373,6 @@
     _invalidateCommercialEntitlement();
     void _refreshUserPaidUntilFromServer();
   };
-  document.addEventListener('click', event => {
-    const link = event.target.closest('[data-mp-checkout]');
-    if (link) window.MP_LAUNCH_ANALYTICS?.track('checkout_click',{plan:link.dataset.mpCheckout,period:link.dataset.period});
-  }, {capture:true});
-
   // Helper: build Paid-till profile row HTML
   function paidTillRowHtml(untilDate) {
     var Lfn = typeof L === 'function' ? L : function (a, b) {
