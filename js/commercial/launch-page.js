@@ -67,7 +67,7 @@
   }
   function render() {
     document.documentElement.lang=lang;
-    document.title=t('ManPower | Shift planning for Indian factories','ManPower | भारतीय कारखानों के लिए शिफ्ट प्लानिंग');
+    document.title=t('ManPower – Workforce Management & Shift Scheduling Software','ManPower – कार्यबल प्रबंधन और शिफ्ट शेड्यूलिंग सॉफ़्टवेयर');
     id('language').textContent=t('हिन्दी','English');
     id('language').setAttribute('aria-label',t('Switch to Hindi','अंग्रेज़ी चुनें'));
     each('[data-hi]', node=>{node.textContent=node.dataset[lang];});

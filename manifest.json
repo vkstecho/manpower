@@ -1,46 +1,46 @@
 {
-    "id":  "/",
-    "name":  "Man Power",
-    "short_name":  "Man Power",
-    "description":  "Man Power — A Team Management and Training Application",
-    "start_url":  "/app.html",
-    "scope":  "/",
-    "display":  "standalone",
-    "orientation":  "any",
-    "background_color":  "#0a0f1a",
-    "theme_color":  "#f97316",
-    "lang":  "en",
-    "dir":  "ltr",
-    "categories":  [
-                       "business",
-                       "productivity"
-                   ],
-    "prefer_related_applications":  false,
-    "icons":  [
-                  {
-                      "purpose":  "any",
-                      "type":  "image/png",
-                      "sizes":  "192x192",
-                      "src":  "/assets/icon-192.png?v=6.32-r33"
-                  },
-                  {
-                      "purpose":  "any",
-                      "type":  "image/png",
-                      "sizes":  "512x512",
-                      "src":  "/assets/icon-512.png?v=6.32-r33"
-                  },
-                  {
-                      "purpose":  "maskable",
-                      "type":  "image/png",
-                      "sizes":  "192x192",
-                      "src":  "/assets/icon-maskable-192.png?v=6.32-r33"
-                  },
-                  {
-                      "purpose":  "maskable",
-                      "type":  "image/png",
-                      "sizes":  "512x512",
-                      "src":  "/assets/icon-maskable-512.png?v=6.32-r33"
-                  }
-              ],
-    "version":  "6.32"
+  "id": "/",
+  "name": "ManPower",
+  "short_name": "ManPower",
+  "description": "Commercial workforce management and shift scheduling software for factories and industrial teams.",
+  "start_url": "/app.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0f1a",
+  "theme_color": "#f97316",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "purpose": "any",
+      "type": "image/png",
+      "sizes": "192x192",
+      "src": "/assets/icon-192.png?v=6.37-r38"
+    },
+    {
+      "purpose": "any",
+      "type": "image/png",
+      "sizes": "512x512",
+      "src": "/assets/icon-512.png?v=6.37-r38"
+    },
+    {
+      "purpose": "maskable",
+      "type": "image/png",
+      "sizes": "192x192",
+      "src": "/assets/icon-maskable-192.png?v=6.37-r38"
+    },
+    {
+      "purpose": "maskable",
+      "type": "image/png",
+      "sizes": "512x512",
+      "src": "/assets/icon-maskable-512.png?v=6.37-r38"
+    }
+  ],
+  "version": "6.37"
 }

@@ -355,14 +355,7 @@ async function buildNav(){
     const mc = document.getElementById('mainContent');
     const banner = document.createElement('div');
     banner.id = 'guestWelcomeBanner';
-    banner.innerHTML = `<div style="background:linear-gradient(135deg,rgba(168,85,247,.15),rgba(56,189,248,.1));border:1px solid rgba(168,85,247,.3);border-radius:14px;padding:14px;margin:0 0 14px;display:flex;align-items:center;gap:10px">
-      <span style="font-size:28px">👤</span>
-      <div>
-        <div style="font-size:14px;font-weight:800;color:#fff">Guest Access</div>
-        <div style="font-size:12px;color:var(--muted2)">✅ To-Do देखें · 📌 Instructions पढ़ें · 🎓 Learn</div>
-      </div>
-      <button onclick="openLearnScreen()" style="margin-left:auto;padding:8px 14px;background:linear-gradient(135deg,#a855f7,#7c3aed);border:none;border-radius:8px;color:#fff;font-size:12px;font-weight:700;cursor:pointer">🎓 Learn</button>
-    </div>`;
+    banner.innerHTML = `<div style="background:linear-gradient(135deg,rgba(168,85,247,.15),rgba(56,189,248,.1));border:1px solid rgba(168,85,247,.3);border-radius:14px;padding:14px;margin:0 0 14px;display:flex;align-items:center;gap:10px"><span style="font-size:28px">👤</span><div><div style="font-size:14px;font-weight:800;color:#fff">Guest Access</div><div style="font-size:12px;color:var(--muted2)">✅ To-Do · 📌 Instructions</div></div></div>`;
     const tab = document.getElementById('tab-instructions');
     if(tab && tab.firstChild) tab.insertBefore(banner.firstChild, tab.firstChild);
   }

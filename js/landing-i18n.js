@@ -151,8 +151,6 @@
       faq4a: 'After Auto Schedule, the app counts people per shift inside Department, Machine, Designation, and Responsibility groups. Short days are listed so you can change weekly offs and regenerate — instead of discovering gaps on the floor.',
       faq5q: 'Can we still use greytHR / Keka for payroll?',
       faq5a: 'Yes. Man Power focuses on rostering and coverage. Keep your existing payroll / attendance HRMS if you already use one — they solve different jobs.',
-      footerMentor: 'Mentor',
-      footerResume: 'Resume tools',
       waCall: 'WhatsApp / Call',
       emailLabel: 'Email',
       websiteLabel: 'VKS Tech'
@@ -301,8 +299,6 @@
       faq4a: 'Auto Schedule के बाद ऐप विभाग, मशीन, पदनाम और ज़िम्मेदारी समूहों में प्रति शिफ्ट लोगों की गिनती करता है। कम दिन सूची में आते हैं ताकि साप्ताहिक छुट्टी बदलकर फिर जनरेट कर सकें — फ्लोर पर गैप मिलने से पहले।',
       faq5q: 'क्या पेरोल के लिए greytHR / Keka रख सकते हैं?',
       faq5a: 'हाँ। Man Power रोस्टरिंग और कवरेज पर फोकस करता है। अगर पहले से पेरोल / अटेंडेंस HRMS है तो रखें — दोनों अलग काम करते हैं।',
-      footerMentor: 'Mentor',
-      footerResume: 'Resume टूल्स',
       waCall: 'WhatsApp / कॉल',
       emailLabel: 'ईमेल',
       websiteLabel: 'VKS Tech'

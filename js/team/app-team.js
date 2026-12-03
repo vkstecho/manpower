@@ -70,10 +70,14 @@ function teamMsClearSelection(){
   try{ renderTeam(); }catch(e){}
   _renderTeamMsBar();
 }
+function _teamMsModalIsOpen(){
+  const overlay=document.getElementById('overlay');
+  return !!(overlay && overlay.classList && overlay.classList.contains('open'));
+}
 function _renderTeamMsBar(){
   let bar = document.getElementById('teamMultiSelectBar');
   if(!_teamMsMode){
-    if(bar) bar.style.display = 'none';
+    if(bar){bar.style.display='none';bar.setAttribute('aria-hidden','true');bar.removeAttribute('inert');}
     return;
   }
   if(!bar){
@@ -82,6 +86,14 @@ function _renderTeamMsBar(){
     bar.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:1200;display:none;padding:10px 12px;border-radius:14px;background:#0f172a !important;border:1px solid rgba(249,115,22,.55);box-shadow:0 8px 28px rgba(0,0,0,.5);color:#ffffff !important;';
     document.body.appendChild(bar);
   }
+  if(_teamMsModalIsOpen()){
+    bar.style.display='none';
+    bar.setAttribute('aria-hidden','true');
+    bar.setAttribute('inert','');
+    return;
+  }
+  bar.removeAttribute('inert');
+  bar.setAttribute('aria-hidden','false');
   const n = _teamMsSelected.size;
   bar.style.display = 'block';
   bar.style.background = '#0f172a';

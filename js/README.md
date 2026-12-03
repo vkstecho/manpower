@@ -8,7 +8,7 @@ Edit **one folder** for one concern. See `Improvements/AI_INDEX.md`.
 | `core/` | Boot, utils, polyfill, a11y, role helpers, hard expiry |
 | `auth/` | Login OTP, device password, session restore, auth gate |
 | `session/` | Home, nav, settings, **pay-gate / pay-trial / pay-admin**, announce, diary |
-| `team/` | Roster, Excel, forms, **print**, **learn**, skills |
+| `team/` | Roster, Excel, forms, **print**, skills |
 | `schedule/` | Schedule grid, **admin teams**, builder, offline, clipboard, undo, work-hours |
 | `commercial/` | License/paywall UI, public offer |
 | `i18n/` | Locale strings |
@@ -20,8 +20,6 @@ Edit **one folder** for one concern. See `Improvements/AI_INDEX.md`.
 | `schedule/app-schedule.js` | Grid, multi-select, excel upload UI, min manpower entry |
 | `schedule/sched-admin-teams.js` | Approve member, admin hierarchy, Pay until, manager delete, orphans |
 | `team/app-team-print.js` | `printSched`, `exportSchedExcel` |
-| `team/app-learn.js` | Learn & Grow UI, content, module buttons |
-| `team/app-team-print-learn.js` | **Shim only** — do not add code |
 
 ## Adding a new module
 

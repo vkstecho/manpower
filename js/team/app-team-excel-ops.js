@@ -516,12 +516,11 @@ async function openTabVisibilitySettings(){
 
       <div style="font-size:10px;font-weight:900;color:rgba(249,115,22,.9);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:8px">🧩 Competence features (on / off)</div>
       <div style="background:var(--card);border-radius:12px;padding:0 12px;margin-bottom:16px">
-        ${['skillMatrix','checklists','shiftHandover','training'].map(fid => {
+        ${['skillMatrix','checklists','shiftHandover'].map(fid => {
           const labels = {
             skillMatrix: {ico:'👷', en:'Skill Matrix', hi:'स्किल मैट्रिक्स'},
             checklists: {ico:'✅', en:'Process Checklists', hi:'प्रोसेस चेकलिस्ट'},
             shiftHandover: {ico:'🔄', en:'Shift Handover', hi:'शिफ्ट हैंडओवर'},
-            training: {ico:'🎓', en:'Training / Mentor assign', hi:'ट्रेनिंग / मेंटर असाइन'}
           };
           const Lbl = labels[fid];
           const on = featureFlags[fid] !== false;
@@ -675,6 +674,7 @@ async function viewSecurityLog(){
 function openModal(html){
   document.getElementById('modalBody').innerHTML=`<div class="modal">${html}</div>`;
   document.getElementById('overlay').classList.add('open');
+  try{ if(typeof window._renderTeamMsBar==='function') window._renderTeamMsBar(); }catch(e){}
   try{ history.pushState({ mp:true, tab:_currentTab, kind:'modal' }, ''); }catch(e){}
   // Translate all modal text when English is active
   if(typeof _lang !== 'undefined' && _lang !== 'hi'){
@@ -701,6 +701,7 @@ function openModal(html){
 function closeModal(){
   try{ document.getElementById('overlay').classList.remove('open'); }catch(e){}
   try{ if(document.body.classList.contains('sb-builder-open')) _sbLockLandscape(false); }catch(e){}
+  try{ if(typeof window._renderTeamMsBar==='function') window._renderTeamMsBar(); }catch(e){}
 }
 
 // ════════════════════════════════════════

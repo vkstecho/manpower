@@ -1,10 +1,4 @@
-/**
- * Man Power — Ops Layer (blog fix-stack completion)
- * 1) Skill-aware auto-schedule preference (score helper)
- * 2) Knowledge-loss alerts
- * 3) Digital process checklists (manager-editable, multi-industry)
- * 4) Training assignment bridge → Mentor modules
- */
+/** ManPower operational scheduling, checklists, and shift handover support. */
 (function (global) {
   'use strict';
 
@@ -71,118 +65,17 @@
     return skillScore(b) - skillScore(a);
   }
 
-  // ── 2) Knowledge-loss alert ──────────────────────────────────────────────
-  function getStrongSkills(emp) {
-    var skills = (emp && emp.skills && typeof emp.skills === 'object') ? emp.skills : {};
-    var defs = [];
-    try {
-      if (global.MP_SKILLS && global.MP_SKILLS.getSkillDefsSync) defs = global.MP_SKILLS.getSkillDefsSync() || [];
-    } catch (e) {}
-    var labelOf = {};
-    defs.forEach(function (d) { labelOf[d.id] = d.labelHi || d.label || d.id; });
-    var out = [];
-    Object.keys(skills).forEach(function (sid) {
-      var st = skills[sid];
-      var status = typeof st === 'string' ? st : (st && st.status);
-      if (status === 'competent' || status === 'canTrain') {
-        out.push({ id: sid, label: labelOf[sid] || sid, status: status });
-      }
-    });
-    return out;
-  }
+
 
   /** Remaining coverage for a skill among active employees (excluding excludeEmpId) */
-  function remainingSkillCoverage(skillId, excludeEmpId) {
-    var n = 0;
-    _emps().forEach(function (e) {
-      if (!e || String(e.id) === String(excludeEmpId)) return;
-      var skills = e.skills || {};
-      var st = skills[skillId];
-      var status = typeof st === 'string' ? st : (st && st.status);
-      if (status === 'competent' || status === 'canTrain') n++;
-    });
-    return n;
-  }
 
-  function analyzeKnowledgeLoss(emp) {
-    if (!emp) return null;
-    var strong = getStrongSkills(emp);
-    if (!strong.length) return null;
-    var gaps = strong.map(function (s) {
-      var left = remainingSkillCoverage(s.id, emp.id);
-      return {
-        skillId: s.id,
-        label: s.label,
-        status: s.status,
-        remaining: left,
-        underCovered: left === 0
-      };
-    });
-    var under = gaps.filter(function (g) { return g.underCovered; });
-    return {
-      empName: emp.name || emp.empId || '',
-      empId: emp.id,
-      strongCount: strong.length,
-      gaps: gaps,
-      underCovered: under,
-      hasRisk: under.length > 0 || strong.length > 0
-    };
-  }
 
-  function showKnowledgeLossAlert(analysis, reason) {
-    if (!analysis || !analysis.hasRisk) return;
-    var existing = document.getElementById('knowledgeLossAlert');
-    if (existing) existing.remove();
 
-    var underHtml = analysis.underCovered.length
-      ? analysis.underCovered.map(function (g) {
-          return '<li style="margin:6px 0"><b style="color:#f87171">' + _esc(g.label) + '</b> — ' +
-            _L('दूसरा सक्षम / ट्रेनर नहीं बचा', 'no other Competent / Can Train left') + '</li>';
-        }).join('')
-      : '';
-    var otherHtml = analysis.gaps.filter(function (g) { return !g.underCovered; }).map(function (g) {
-      return '<li style="margin:4px 0;color:var(--muted2)">' + _esc(g.label) + ' — ' +
-        g.remaining + ' ' + _L('अन्य लोग अभी सक्षम', 'others still skilled') + '</li>';
-    }).join('');
 
-    var ov = document.createElement('div');
-    ov.id = 'knowledgeLossAlert';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center';
-    ov.innerHTML =
-      '<div style="width:100%;max-width:480px;background:var(--panel,#111d2e);border-radius:18px 18px 0 0;padding:18px 16px 22px;box-shadow:0 -8px 40px rgba(0,0,0,.4);color:var(--text)">' +
-        '<div style="font-size:13px;font-weight:800;color:#f97316;margin-bottom:4px">⚠️ ' + _L('ज्ञान हानि अलर्ट', 'Knowledge-loss alert') + '</div>' +
-        '<div style="font-weight:900;font-size:16px;margin-bottom:6px">' + _esc(analysis.empName) + '</div>' +
-        '<div style="font-size:12px;color:var(--muted2);margin-bottom:12px;line-height:1.5">' +
-          (reason || _L('यह व्यक्ति Competent / Can Train स्किल्स रखता है।', 'This person holds Competent / Can Train skills.')) +
-        '</div>' +
-        (underHtml
-          ? '<div style="background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.35);border-radius:12px;padding:12px;margin-bottom:10px">' +
-              '<div style="font-size:12px;font-weight:800;color:#f87171;margin-bottom:6px">' + _L('अब कोई और सक्षम व्यक्ति नहीं — ये स्किल्स', 'Skills with no other Competent person') + '</div>' +
-              '<ul style="margin:0;padding-left:18px;font-size:13px">' + underHtml + '</ul></div>'
-          : '') +
-        (otherHtml
-          ? '<div style="font-size:12px;margin-bottom:12px"><div style="font-weight:700;margin-bottom:4px">' + _L('अन्य स्किल्स (अभी सुरक्षित)', 'Other skills (still covered)') + '</div><ul style="margin:0;padding-left:18px">' + otherHtml + '</ul></div>'
-          : '') +
-        '<div style="font-size:11px;color:var(--muted2);margin-bottom:14px;line-height:1.45">' +
-          _L('सुझाव: Skill Matrix में ट्रेनिंग असाइन करें, या PackLink / Mentor से बैकअप तैयार करें।',
-             'Suggestion: assign training in Skill Matrix, or prepare backup via PackLink / Mentor.') +
-        '</div>' +
-        '<button type="button" id="klAlertClose" style="width:100%;padding:14px;border-radius:12px;border:none;background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;font-weight:900;font-size:14px;cursor:pointer;font-family:inherit">' +
-          _L('समझ गया', 'Got it') +
-        '</button>' +
-      '</div>';
-    document.body.appendChild(ov);
-    document.getElementById('klAlertClose').onclick = function () { ov.remove(); };
-    ov.addEventListener('click', function (ev) { if (ev.target === ov) ov.remove(); });
-  }
+
 
   /** Call when employee is marked left / resigned / long leave */
-  function onEmployeeLeaving(emp, reasonText) {
-    try {
-      var analysis = analyzeKnowledgeLoss(emp);
-      if (analysis && analysis.hasRisk) showKnowledgeLossAlert(analysis, reasonText);
-    } catch (e) { console.warn('[knowledge-loss]', e); }
-  }
+
 
   // ── 3) Digital process checklists ────────────────────────────────────────
   var SEED_CHECKLISTS = [
@@ -504,345 +397,26 @@
     });
   }
 
-  // ── 4) Training assignment → Mentor ──────────────────────────────────────
-  var MENTOR_MODULES = [
-    { id: 'met_train_pro', title: 'Met Train PRO', titleHi: 'मेट ट्रेन प्रो', url: 'https://mentor.vkstech.com/Met_Train_Pro/met_train_pro.html' },
-    { id: 'mentor_home', title: 'Mentor — guidance & free modules', titleHi: 'मेंटर — गाइडेंस और फ्री मॉड्यूल', url: 'https://mentor.vkstech.com/mentor.html' },
-    { id: 'kpi_dashboard', title: 'KPI Dashboard', titleHi: 'KPI डैशबोर्ड', url: 'https://mentor.vkstech.com/kpi_dashboard.html' },
-    { id: 'excel_expert', title: 'Excel Expert', titleHi: 'एक्सेल एक्सपर्ट', url: 'https://mentor.vkstech.com/' },
-    { id: 'time_study', title: 'Time Study', titleHi: 'टाइम स्टडी', url: 'https://mentor.vkstech.com/' }
-  ];
 
-  function _findEmpById(empId) {
-    var emp = null;
-    try {
-      var all = (global._cache && global._cache.employees) || [];
-      emp = all.find(function (e) { return e && String(e.id) === String(empId); });
-      if (!emp && typeof getEmps === 'function') emp = (getEmps() || []).find(function (e) { return e && String(e.id) === String(empId); });
-    } catch (e) {}
-    return emp;
-  }
 
-  function _modTitle(mod) {
-    if (!mod) return '';
-    return _L(mod.titleHi || mod.title, mod.title);
-  }
 
-  async function assignTraining(empId, moduleId) {
-    if (!_canManage()) return false;
-    var mod = MENTOR_MODULES.find(function (m) { return m.id === moduleId; });
-    if (!mod) return false;
-    var emp = _findEmpById(empId);
-    if (!emp || !emp.id) {
-      try { toast(_L('कर्मचारी नहीं मिला', 'Employee not found')); } catch (e) {}
-      return false;
-    }
-    var list = Array.isArray(emp.trainingAssignments) ? emp.trainingAssignments.slice() : [];
-    if (list.some(function (t) { return t.moduleId === moduleId && t.status !== 'completed'; })) {
-      try { toast(_L('यह ट्रेनिंग पहले से असाइन है', 'Already assigned')); } catch (e) {}
-      return false;
-    }
-    list.push({
-      moduleId: mod.id,
-      title: mod.title,
-      titleHi: mod.titleHi || '',
-      url: mod.url,
-      status: 'assigned',
-      assignedAt: new Date().toISOString(),
-      assignedBy: _who()
-    });
-    emp.trainingAssignments = list;
-    try {
-      if (typeof fbUpdate === 'function') await fbUpdate('employees/' + emp.id, { trainingAssignments: list });
-      try { toast(_L('✅ ट्रेनिंग असाइन: ', '✅ Training assigned: ') + _modTitle(mod)); } catch (e) {}
-      return true;
-    } catch (e) {
-      try { toast(L('❌ ','❌ ')+(e && e.message)); } catch (e2) {}
-      return false;
-    }
-  }
 
-  async function removeTrainingAssignment(empId, moduleId) {
-    if (!_canManage()) {
-      try { toast(_L('केवल मैनेजर हटा सकता है', 'Only manager can remove')); } catch (e) {}
-      return false;
-    }
-    var emp = _findEmpById(empId);
-    if (!emp || !emp.id) return false;
-    var list = Array.isArray(emp.trainingAssignments) ? emp.trainingAssignments.slice() : [];
-    var next = list.filter(function (t) { return t.moduleId !== moduleId; });
-    if (next.length === list.length) return false;
-    emp.trainingAssignments = next;
-    try {
-      if (typeof fbUpdate === 'function') await fbUpdate('employees/' + emp.id, { trainingAssignments: next });
-      try { toast(_L('🗑️ असाइनमेंट हटाया', '🗑️ Assignment removed')); } catch (e) {}
-      return true;
-    } catch (e) {
-      try { toast(L('❌ ','❌ ')+(e && e.message)); } catch (e2) {}
-      return false;
-    }
-  }
 
-  async function markTrainingComplete(empId, moduleId) {
-    var emp = _findEmpById(empId);
-    if (!emp) return false;
-    var list = Array.isArray(emp.trainingAssignments) ? emp.trainingAssignments.slice() : [];
-    var completedAt = new Date().toISOString();
-    list = list.map(function (t) {
-      if (t.moduleId === moduleId) {
-        return Object.assign({}, t, { status: 'completed', completedAt: completedAt });
-      }
-      return t;
-    });
-    emp.trainingAssignments = list;
-    var ok = false;
-    try {
-      if (typeof fbUpdate === 'function') {
-        await fbUpdate('employees/' + emp.id, { trainingAssignments: list });
-        ok = true;
-      }
-    } catch (e) {
-      // Members often cannot write employees/* — fall back to trainingCompletions path
-      ok = false;
-    }
-    try {
-      if (typeof fbSet === 'function') {
-        await fbSet('trainingCompletions/' + String(emp.id) + '_' + String(moduleId), {
-          empId: emp.id,
-          moduleId: moduleId,
-          status: 'completed',
-          completedAt: completedAt,
-          completedBy: _who()
-        });
-        ok = true;
-      }
-    } catch (e2) {}
-    if (ok) {
-      try { toast(_L('✅ ट्रेनिंग पूर्ण चिह्नित', '✅ Marked complete')); } catch (e) {}
-      return true;
-    }
-    try { toast(_L('❌ सेव नहीं हो सका — अनुमति जाँचें', '❌ Could not save — check permissions')); } catch (e) {}
-    return false;
-  }
 
-  async function _mergeTrainingCompletions(emp) {
-    if (!emp || !emp.id) return emp;
-    try {
-      if (typeof fbGet !== 'function') return emp;
-      var raw = await fbGet('trainingCompletions');
-      if (!raw || typeof raw !== 'object') return emp;
-      var list = Array.isArray(emp.trainingAssignments) ? emp.trainingAssignments.slice() : [];
-      Object.keys(raw).forEach(function (k) {
-        var r = raw[k];
-        if (!r || String(r.empId) !== String(emp.id)) return;
-        if (r.status !== 'completed') return;
-        var found = false;
-        list = list.map(function (t) {
-          if (t.moduleId === r.moduleId) {
-            found = true;
-            return Object.assign({}, t, { status: 'completed', completedAt: r.completedAt || t.completedAt });
-          }
-          return t;
-        });
-        if (!found && r.moduleId) {
-          list.push({
-            moduleId: r.moduleId,
-            title: r.title || r.moduleId,
-            status: 'completed',
-            completedAt: r.completedAt,
-            assignedAt: r.completedAt
-          });
-        }
-      });
-      emp.trainingAssignments = list;
-    } catch (e) {}
-    return emp;
-  }
 
-  function _currentEmpForSession() {
-    try {
-      var phone = '';
-      try { phone = String(SESSION && (SESSION.mobile || SESSION.uid || SESSION.phone) || '').replace(/\D/g, '').slice(-10); } catch (e) {}
-      var all = (global._cache && global._cache.employees) || [];
-      if (typeof getEmps === 'function') {
-        try { all = (getEmps() || []).concat(all); } catch (e2) {}
-      }
-      var seen = {};
-      for (var i = 0; i < all.length; i++) {
-        var e = all[i];
-        if (!e || !e.id || seen[e.id]) continue;
-        seen[e.id] = true;
-        var ep = String(e.phone || e.mobile || '').replace(/\D/g, '').slice(-10);
-        if (phone && ep === phone) return e;
-        if (SESSION && SESSION.empId && String(e.empId) === String(SESSION.empId)) return e;
-        if (SESSION && SESSION.empKey && String(e.id) === String(SESSION.empKey)) return e;
-      }
-    } catch (e) {}
-    return null;
-  }
 
-  /** Member view: my assigned trainings */
-  function openMyTraining() {
-    var emp = _currentEmpForSession();
-    var ov = document.createElement('div');
-    ov.id = 'myTrainingHub';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:1300;background:var(--bg);display:flex;flex-direction:column';
-    // Merge member completions written outside employees/* (permission fallback)
-    if (emp) {
-      try {
-        _mergeTrainingCompletions(emp).then(function (e2) {
-          if (!e2) return;
-          emp = e2;
-          try {
-            var body = document.getElementById('myTrainingBody');
-            if (!body) return;
-            var assigns2 = Array.isArray(emp.trainingAssignments) ? emp.trainingAssignments : [];
-            // soft refresh list if still open
-            if (typeof window._renderMyTrainingBody === 'function') window._renderMyTrainingBody(body, emp, assigns2, ov);
-          } catch (eR) {}
-        });
-      } catch (eM) {}
-    }
-    var assigns = (emp && Array.isArray(emp.trainingAssignments)) ? emp.trainingAssignments : [];
 
-    var bodyHtml;
-    if (!emp) {
-      bodyHtml = '<div style="text-align:center;padding:40px 16px;color:var(--muted2)">' +
-        _L('आपकी प्रोफ़ाइल टीम से लिंक नहीं मिली। मैनेजर से मोबाइल मैच करवाएँ।', 'Your profile is not linked to the team. Ask manager to match your mobile.') +
-        '</div>';
-    } else if (!assigns.length) {
-      bodyHtml = '<div style="text-align:center;padding:40px 16px;color:var(--muted2)">' +
-        '<div style="font-size:40px;margin-bottom:10px">🎓</div>' +
-        _L('अभी कोई ट्रेनिंग असाइन नहीं है', 'No training assigned yet') +
-        '</div>';
-    } else {
-      bodyHtml = assigns.map(function (t) {
-        var done = t.status === 'completed';
-        var title = _L(t.titleHi || t.title, t.title);
-        return '<div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px">' +
-          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">' +
-            '<div style="font-weight:900;font-size:15px;color:var(--text);flex:1">' + _esc(title) + '</div>' +
-            '<span style="font-size:10px;font-weight:800;padding:4px 8px;border-radius:8px;background:' +
-              (done ? 'rgba(34,197,94,.15);color:#22c55e' : 'rgba(56,189,248,.15);color:#38bdf8') + '">' +
-              (done ? _L('पूर्ण', 'Done') : _L('असाइन', 'Assigned')) + '</span>' +
-          '</div>' +
-          (t.assignedAt ? '<div style="font-size:11px;color:var(--muted2);margin-bottom:10px">' + _L('असाइन तिथि', 'Assigned') + ': ' + _esc(new Date(t.assignedAt).toLocaleDateString()) + '</div>' : '') +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            (t.url ? '<button type="button" class="mytr-open" data-url="' + _esc(t.url) + '" style="flex:1;min-width:120px;padding:10px;border-radius:10px;border:none;background:#0ea5e9;color:#fff;font-weight:800;cursor:pointer;font-family:inherit;font-size:13px">' + _L('खोलें', 'Open') + '</button>' : '') +
-            (!done ? '<button type="button" class="mytr-done" data-mod="' + _esc(t.moduleId) + '" style="padding:10px 14px;border-radius:10px;border:1px solid rgba(34,197,94,.4);background:rgba(34,197,94,.12);color:#22c55e;font-weight:800;cursor:pointer;font-family:inherit;font-size:13px">' + _L('पूर्ण चिह्नित', 'Mark done') + '</button>' : '') +
-          '</div></div>';
-      }).join('');
-    }
 
-    ov.innerHTML =
-      '<div style="padding:12px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center">' +
-        '<button type="button" id="mytrBack" style="background:var(--card2);border:1px solid var(--border2);border-radius:10px;padding:8px 12px;color:var(--text);font-weight:800;cursor:pointer;font-family:inherit">← ' + _L('वापस', 'Back') + '</button>' +
-        '<div style="flex:1"><div style="font-weight:900;font-size:15px;color:var(--text)">' + _L('मेरी ट्रेनिंग', 'My Training') + '</div>' +
-        '<div style="font-size:10px;color:var(--muted2)">' + _L('मैनेजर द्वारा असाइन किए गए मेंटर मॉड्यूल', 'Mentor modules assigned by manager') + '</div></div>' +
-      '</div>' +
-      '<div style="flex:1;overflow:auto;padding:14px">' + bodyHtml + '</div>';
 
-    document.body.appendChild(ov);
-    document.getElementById('mytrBack').onclick = function () { ov.remove(); };
-    ov.querySelectorAll('.mytr-open').forEach(function (btn) {
-      btn.onclick = function () {
-        var u = btn.getAttribute('data-url');
-        if (u) try { window.open(u, '_blank', 'noopener'); } catch (e) { location.href = u; }
-      };
-    });
-    ov.querySelectorAll('.mytr-done').forEach(function (btn) {
-      btn.onclick = async function () {
-        if (!emp) return;
-        await markTrainingComplete(emp.id, btn.getAttribute('data-mod'));
-        ov.remove();
-        openMyTraining();
-      };
-    });
-  }
 
-  function openTrainingAssign() {
-    if (!_canManage()) {
-      // Members: show their own training instead
-      openMyTraining();
-      return;
-    }
-    var emps = _emps();
-    var ov = document.createElement('div');
-    ov.id = 'trainingAssignHub';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:1300;background:var(--bg);display:flex;flex-direction:column';
-    ov.innerHTML =
-      '<div style="padding:12px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center">' +
-        '<button type="button" id="trBack" style="background:var(--card2);border:1px solid var(--border2);border-radius:10px;padding:8px 12px;color:var(--text);font-weight:800;cursor:pointer;font-family:inherit">← ' + _L('वापस', 'Back') + '</button>' +
-        '<div style="flex:1"><div style="font-weight:900;font-size:15px;color:var(--text)">' + _L('ट्रेनिंग असाइन (मेंटर)', 'Assign training (Mentor)') + '</div>' +
-        '<div style="font-size:10px;color:var(--muted2)">' + _L('फ्री मेंटर मॉड्यूल → ऑपरेटर · चिप टैप = हटाएँ / पूर्ण', 'Free Mentor modules → operators · tap chip = remove / complete') + '</div></div>' +
-      '</div>' +
-      '<div style="flex:1;overflow:auto;padding:12px">' +
-        emps.map(function (e) {
-          var assigns = Array.isArray(e.trainingAssignments) ? e.trainingAssignments : [];
-          var assignHtml = assigns.length
-            ? assigns.map(function (t) {
-                var done = t.status === 'completed';
-                var label = _L(t.titleHi || t.title, t.title);
-                return '<button type="button" class="tr-chip" data-emp="' + _esc(e.id) + '" data-mod="' + _esc(t.moduleId) + '" data-status="' + _esc(t.status || 'assigned') + '" ' +
-                  'style="display:inline-block;margin:2px 4px 2px 0;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:700;border:1px solid transparent;cursor:pointer;font-family:inherit;background:' +
-                  (done ? 'rgba(34,197,94,.15);color:#22c55e' : 'rgba(56,189,248,.15);color:#38bdf8') + '">' +
-                  _esc(label) + (done ? ' ✓' : ' ✕') + '</button>';
-              }).join('')
-            : '<span style="font-size:11px;color:var(--muted)">' + _L('कोई असाइनमेंट नहीं', 'No assignments') + '</span>';
-          return '<div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px">' +
-            '<div style="font-weight:800;color:var(--text)">' + _esc(e.name || '') + '</div>' +
-            '<div style="font-size:11px;color:var(--muted2);margin:4px 0 8px">' + assignHtml + '</div>' +
-            '<div style="display:flex;flex-wrap:wrap;gap:6px">' +
-              MENTOR_MODULES.map(function (m) {
-                return '<button type="button" class="tr-assign" data-emp="' + _esc(e.id) + '" data-mod="' + _esc(m.id) + '" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border2);background:var(--bg2);color:var(--text);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit">＋ ' + _esc(_modTitle(m)) + '</button>';
-              }).join('') +
-            '</div></div>';
-        }).join('') +
-      '</div>';
-    document.body.appendChild(ov);
-    document.getElementById('trBack').onclick = function () { ov.remove(); };
-    ov.querySelectorAll('.tr-assign').forEach(function (btn) {
-      btn.onclick = async function () {
-        btn.disabled = true;
-        await assignTraining(btn.getAttribute('data-emp'), btn.getAttribute('data-mod'));
-        ov.remove();
-        openTrainingAssign();
-      };
-    });
-    // Tap chip → action sheet: remove or mark complete
-    ov.querySelectorAll('.tr-chip').forEach(function (chip) {
-      chip.onclick = function () {
-        var empId = chip.getAttribute('data-emp');
-        var modId = chip.getAttribute('data-mod');
-        var st = chip.getAttribute('data-status');
-        var sheet = document.createElement('div');
-        sheet.style.cssText = 'position:fixed;inset:0;z-index:1330;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
-        sheet.innerHTML =
-          '<div style="width:100%;max-width:400px;background:var(--panel);border-radius:16px 16px 0 0;padding:16px">' +
-            '<div style="font-weight:900;font-size:14px;color:var(--text);margin-bottom:12px">' + _L('असाइनमेंट विकल्प', 'Assignment options') + '</div>' +
-            (st !== 'completed' ? '<button type="button" id="trChipDone" style="width:100%;padding:12px;margin-bottom:8px;border-radius:12px;border:none;background:rgba(34,197,94,.15);color:#22c55e;font-weight:800;cursor:pointer;font-family:inherit">' + _L('✅ पूर्ण चिह्नित करें', '✅ Mark complete') + '</button>' : '') +
-            '<button type="button" id="trChipDel" style="width:100%;padding:12px;margin-bottom:8px;border-radius:12px;border:none;background:rgba(244,63,94,.12);color:#f43f5e;font-weight:800;cursor:pointer;font-family:inherit">' + _L('🗑️ असाइनमेंट हटाएँ', '🗑️ Remove assignment') + '</button>' +
-            '<button type="button" id="trChipCancel" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--border2);background:var(--card2);color:var(--text);font-weight:800;cursor:pointer;font-family:inherit">' + _L('रद्द', 'Cancel') + '</button>' +
-          '</div>';
-        document.body.appendChild(sheet);
-        function close() { sheet.remove(); }
-        sheet.addEventListener('click', function (ev) { if (ev.target === sheet) close(); });
-        var c = document.getElementById('trChipCancel');
-        if (c) c.onclick = close;
-        var d = document.getElementById('trChipDone');
-        if (d) d.onclick = async function () {
-          await markTrainingComplete(empId, modId);
-          close(); ov.remove(); openTrainingAssign();
-        };
-        var del = document.getElementById('trChipDel');
-        if (del) del.onclick = async function () {
-          if (!confirm(_L('यह असाइनमेंट हटाएँ?', 'Remove this assignment?'))) return;
-          await removeTrainingAssignment(empId, modId);
-          close(); ov.remove(); openTrainingAssign();
-        };
-      };
-    });
-  }
+
+
+
+
+
+
+
+
 
 
   // ── 5) Dedicated Shift Handover (manager fields + photo + notify incoming) ─
@@ -1349,12 +923,7 @@
   }
 
   // Feature flags (Admin can turn competence modules on/off)
-  var DEFAULT_FEATURE_FLAGS = {
-    skillMatrix: true,
-    checklists: true,
-    shiftHandover: true,
-    training: true
-  };
+  var DEFAULT_FEATURE_FLAGS = { checklists: true, shiftHandover: true };
   var _featureFlagsCache = null;
 
   async function loadFeatureFlags() {
@@ -1462,16 +1031,8 @@
   global.MP_OPS = {
     skillScore: skillScore,
     skillSortCmp: skillSortCmp,
-    analyzeKnowledgeLoss: analyzeKnowledgeLoss,
-    onEmployeeLeaving: onEmployeeLeaving,
-    showKnowledgeLossAlert: showKnowledgeLossAlert,
     openChecklistsHub: openChecklistsHub,
     openChecklistHistory: openChecklistHistory,
-    openTrainingAssign: openTrainingAssign,
-    openMyTraining: openMyTraining,
-    assignTraining: assignTraining,
-    removeTrainingAssignment: removeTrainingAssignment,
-    markTrainingComplete: markTrainingComplete,
     openShiftHandoverForm: openShiftHandoverForm,
     openHandoverFieldEditor: openHandoverFieldEditor,
     openHandoverHistory: openHandoverHistory,
@@ -1480,56 +1041,20 @@
     loadFeatureFlags: loadFeatureFlags,
     saveFeatureFlags: saveFeatureFlags,
     isFeatureOn: isFeatureOn,
-    getFeatureFlagsSync: getFeatureFlagsSync,
-    MENTOR_MODULES: MENTOR_MODULES
+    getFeatureFlagsSync: getFeatureFlagsSync
   };
 
   global.openChecklistsHub = openChecklistsHub;
   global.openChecklistHistory = openChecklistHistory;
-  global.openTrainingAssign = openTrainingAssign;
-  global.openMyTraining = openMyTraining;
+
+
   global.openShiftHandoverForm = openShiftHandoverForm;
   global.openHandoverFieldEditor = openHandoverFieldEditor;
   global.openHandoverHistory = openHandoverHistory;
   global.mpSkillScore = skillScore;
   global.mpIsFeatureOn = isFeatureOn;
 
-  // Wrap approveLeave when available — flag long leaves (3+ days) for knowledge-loss
-  (function wrapApproveLeave(){
-    function tryWrap(){
-      if (typeof global.approveLeave !== 'function' || global.approveLeave._klWrapped) return;
-      var orig = global.approveLeave;
-      global.approveLeave = async function(leaveKey){
-        var leave = null;
-        try {
-          var leaves = (global._cache && global._cache.leaves) || [];
-          leave = leaves.find(function(l){ return l && (l._key===leaveKey || l.id===leaveKey); });
-        } catch(e){}
-        var result = await orig.apply(this, arguments);
-        try {
-          if (leave && leave.from && leave.to) {
-            var days = Math.round((new Date(leave.to) - new Date(leave.from)) / 86400000) + 1;
-            if (days >= 3) {
-              var emp = null;
-              try {
-                var all = (global._cache && global._cache.employees) || [];
-                emp = all.find(function(e){ return e && (String(e.id)===String(leave.empId) || String(e.empId)===String(leave.empId)); });
-                if (!emp && typeof getEmps==='function') {
-                  emp = (getEmps()||[]).find(function(e){ return e && (String(e.id)===String(leave.empId) || String(e.empId)===String(leave.empId)); });
-                }
-              } catch(e2){}
-              if (emp) onEmployeeLeaving(emp, _L('लंबी छुट्टी ('+days+' दिन) मंजूर। स्किल कवरेज जाँचें।','Long leave ('+days+' days) approved. Check skill coverage.'));
-            }
-          }
-        } catch(e3){}
-        return result;
-      };
-      global.approveLeave._klWrapped = true;
-    }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(tryWrap, 2000); });
-    else setTimeout(tryWrap, 2000);
-    setTimeout(tryWrap, 5000);
-  })();
+
 
 
   // ── Notifications: fix Hindi titles/bodies when app language is English ──
@@ -1553,8 +1078,6 @@
       ['approve हो गया', 'was approved'],
       ['छुट्टी मंजूर', 'Leave approved'],
       ['Leave approved', 'Leave approved'],
-      ['ज्ञान हानि अलर्ट', 'Knowledge-loss alert'],
-      ['नॉलेज लॉस अलर्ट', 'Knowledge-loss alert']
     ];
 
     function isHindiLang(){

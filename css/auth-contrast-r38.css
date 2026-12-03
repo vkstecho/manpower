@@ -1,0 +1,99 @@
+/* v6.37: use the selected light theme throughout OTP, role and registration screens. */
+body.light #loginScreen.show {
+  background:#F8FAFC !important;
+  color:#0F172A !important;
+}
+body.light #loginScreen.show .login-card {
+  background:#FFFFFF !important;
+  color:#0F172A !important;
+  border:1px solid #CBD5E1 !important;
+  box-shadow:0 8px 28px rgba(15,23,42,.08) !important;
+  backdrop-filter:none !important;
+}
+body.light #loginScreen.show :is(.role-pick-heading,.role-pick-title,.role-pick-sub,#loginRoleSub,#loginRoleMgrSub,#loginRoleMemSub,#mgr-reg-title,#mgr-reg-help,#mem-reg-title,#mem-reg-help,.inp-label,.login-step-title,.login-step-sub,#loginOtpTitle,#otpSentTo,.login-title,.mp-login-brand,.mp-login-headline,.mp-login-neutral,.mp-login-field-label,.mp-login-field-sub,.mp-login-trust,.mp-login-help,.mp-otp-brand) {
+  color:#0F172A !important;
+  -webkit-text-fill-color:#0F172A !important;
+  opacity:1 !important;
+}
+body.light #loginScreen.show :is(.role-pick-sub,#loginRoleSub,#loginRoleMgrSub,#loginRoleMemSub,#mgr-reg-help,#mem-reg-help,#mem-reg-independent,#mem-reg-code-help,.login-step-sub,#otpSentTo,.mp-login-headline,.mp-login-neutral,.mp-login-field-sub,.mp-login-trust,.mp-login-help) {
+  color:#475569 !important;
+  -webkit-text-fill-color:#475569 !important;
+}
+body.light #loginScreen.show :is(input,select,textarea,.inp-field) {
+  background:#FFFFFF !important;
+  color:#0F172A !important;
+  -webkit-text-fill-color:#0F172A !important;
+  caret-color:#0F172A !important;
+  border-color:#CBD5E1 !important;
+}
+body.light #loginScreen.show :is(input,select,textarea,.inp-field)::placeholder {
+  color:#64748B !important;
+  -webkit-text-fill-color:#64748B !important;
+  opacity:1 !important;
+}
+body.light #loginScreen.show .err-msg {
+  background:#FEF2F2 !important;
+  color:#B91C1C !important;
+  -webkit-text-fill-color:#B91C1C !important;
+  border-color:#FECACA !important;
+}
+body.light #loginScreen.show .rc-hint {
+  color:#475569 !important;
+  -webkit-text-fill-color:#475569 !important;
+  background:#F8FAFC !important;
+}
+body.light #rcDesktopBar {
+  background:#FFFFFF !important;
+  color:#0F172A !important;
+  border-color:#CBD5E1 !important;
+  box-shadow:0 8px 28px rgba(15,23,42,.16) !important;
+}
+body.light #rcDesktopBar .rc-bar-title {
+  color:#0F172A !important;
+  -webkit-text-fill-color:#0F172A !important;
+}
+body.light #rcDesktopBar #rcDesktopBarLoad {
+  color:#475569 !important;
+  -webkit-text-fill-color:#475569 !important;
+}
+body.light #rcDesktopBar #rcDesktopBarLoad[data-state="waiting"] {
+  color:#475569 !important;
+  -webkit-text-fill-color:#475569 !important;
+}
+body.light #rcDesktopBar #rcDesktopBarLoad[data-state="verified"] {
+  color:#15803D !important;
+  -webkit-text-fill-color:#15803D !important;
+}
+body.light #rcDesktopBar #rcDesktopBarLoad[data-state="expired"] {
+  color:#B45309 !important;
+  -webkit-text-fill-color:#B45309 !important;
+}
+body.light #rcDesktopBar #rcDesktopBarLoad[data-state="error"] {
+  color:#B91C1C !important;
+  -webkit-text-fill-color:#B91C1C !important;
+}
+body.light #rcDesktopBar #rcDesktopBarLoad span {
+  color:#B91C1C !important;
+  -webkit-text-fill-color:#B91C1C !important;
+}
+body.light #loginScreen.show .role-pick-card {
+  background:#FFFFFF !important;
+  color:#0F172A !important;
+  border-color:#CBD5E1 !important;
+}
+body.light #loginScreen.show .role-pick-card :is(.role-pick-title,.role-pick-sub) {
+  color:#0F172A !important;
+  -webkit-text-fill-color:#0F172A !important;
+}
+body.light #loginScreen.show .role-pick-card .role-pick-sub { color:#475569 !important; -webkit-text-fill-color:#475569 !important; }
+
+/* The quick-login sticky actions are only for the phone step. */
+#loginScreen:has(#loginStepManagerReg[style*="display: flex"]) #loginStickyBar,
+#loginScreen:has(#loginStepMemberReg[style*="display: flex"]) #loginStickyBar { display:none !important; }
+
+
+/* Keep the startup shell legible in both themes while initialization runs. */
+#loadingScreen { background:var(--bg) !important; color:var(--text) !important; }
+#loadingScreen .load-text,#loadingScreen [role="status"] { color:var(--text) !important; -webkit-text-fill-color:var(--text) !important; opacity:1 !important; }
+body.light #loadingScreen { background:#F8FAFC !important; color:#0F172A !important; }
+body.light #loadingScreen .load-text,body.light #loadingScreen [role="status"] { color:#0F172A !important; -webkit-text-fill-color:#0F172A !important; }
