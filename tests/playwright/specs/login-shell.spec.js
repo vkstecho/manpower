@@ -49,3 +49,64 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
   await context.setOffline(false);
   await expect(page).toHaveURL(new URL('/app.html', baseURL).href);
 });
+
+for (const width of [360, 1280]) {
+  test(`phone verification and language switching at ${width}px`, async ({ page, baseURL }) => {
+    await page.setViewportSize({width, height: 850});
+    await page.route(url => url.origin !== new URL(baseURL).origin, route => route.abort());
+    await page.route('**/js/config/firebase-init.js*', route => route.abort());
+    await page.goto('/app.html');
+    await page.waitForFunction(() => typeof _fbSendPhoneOtp === 'function');
+    await page.evaluate(() => {
+      showStep(1);
+      window.MP_LAUNCH_ANALYTICS.configure('G-TEST1234');
+      window._fbAuth = {};
+      const hosts = new Set();
+      window.authCounts = { requests: 0, cleared: 0 };
+      window._fbRecaptchaVerifierClass = class {
+        constructor(auth, host) {
+          if (hosts.has(host)) throw Error('reused captcha host');
+          hosts.add(host);
+        }
+        clear() { window.authCounts.cleared++; }
+      };
+      window._fbSignInWithPhoneNumber = () => {
+        window.authCounts.requests++;
+        return new Promise((resolve, reject) => {
+          window.acceptRequest = () => resolve({verificationId: 'synthetic', confirm() {}});
+          window.failRequest = () => reject(Object.assign(Error('Hostname match not found'), {code:'auth/captcha-check-failed'}));
+        });
+      };
+    });
+    async function checkLabels(step) {
+      const card = page.locator('#loginStep' + step + ' .login-card');
+      for (const [language, privacy, settings] of [['hi','गोपनीयता','विश्लेषिकी सेटिंग'],['en','Privacy','Analytics settings']]) {
+        await page.evaluate(lang => { selectLang(lang); closeModal(); }, language);
+        await expect(card.locator('#app-privacy-link')).toHaveText(privacy);
+        await expect(card.locator('#app-analytics-choice')).toHaveText(settings);
+        const bounds = await card.boundingBox();
+        const links = await card.locator('#appAnalyticsPrivacyLinks').boundingBox();
+        expect(links.x).toBeGreaterThanOrEqual(bounds.x - 1);
+        expect(links.x + links.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
+      }
+    }
+    await checkLabels(1);
+    await page.locator('#loginMobile').fill('+12025550101');
+    await page.evaluate(() => { void _sendOTP(); void _sendOTP(); });
+    await page.waitForFunction(() => window.authCounts.requests === 1);
+    await expect(page.locator('#loginStep2')).toBeHidden();
+    await page.evaluate(() => window.failRequest());
+    await expect(page.locator('#loginErr')).toContainText(/security|hostname|domain/i);
+    await expect(page.locator('#loginStep2')).toBeHidden();
+    await page.evaluate(() => { void _sendOTP(); });
+    await page.waitForFunction(() => window.authCounts.requests === 2);
+    await page.evaluate(() => window.acceptRequest());
+    await expect(page.locator('#loginStep2')).toBeVisible();
+    await checkLabels(2);
+    await page.evaluate(() => { _otpResendAt = 0; void _sendOTP(true); });
+    await page.waitForFunction(() => window.authCounts.requests === 3);
+    await page.evaluate(() => window.failRequest());
+    await expect(page.locator('#loginErr2')).toContainText(/security|hostname|domain/i);
+    expect(await page.evaluate(() => window.authCounts)).toEqual({requests:3, cleared:3});
+  });
+}

@@ -49,6 +49,7 @@ const DEPT_INFO = {
 };
 
 function showStep(n){
+  if (n === 2 && !_loginConfirmResult) n = 1;
   const allSteps=['loginStep1','loginStep2','loginStep3','adminLoginPanel',
     'loginStepManagerReg','loginStepMemberReg','loginStepPending'];
   allSteps.forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display='none'; });
@@ -97,21 +98,10 @@ function showStep(n){
   } else {
     console.warn('[showStep] missing step element for', n, map[n]);
   }
-  // Desktop: do NOT pre-render captcha on step 1.
-  // Pre-warming caused a second "I'm not a robot" box next to the bottom security bar.
-  // Captcha is created once when user taps Send OTP (desktop bar path).
-  if(n===1){
-    try{
-      // Clear any leftover inline/body hosts so the form stays clean
-      var inline = document.getElementById('recaptcha-inline');
-      if(inline){ inline.innerHTML=''; inline.style.minHeight='0'; inline.style.display='none'; }
-      var rc = document.getElementById('recaptcha-container');
-      if(rc && !document.getElementById('rcDesktopBar')){
-        rc.innerHTML='';
-        rc.style.cssText='display:none!important;height:0;min-height:0;overflow:hidden';
-      }
-    }catch(e){}
-  }
+  const links = document.getElementById('appAnalyticsPrivacyLinks');
+  const card = el?.querySelector('.login-card');
+  if (links && card && (n === 1 || n === 2)) card.appendChild(links);
+
 }
 
 /** Full-screen pending overlay (outside loginScreen) — never black */
@@ -139,7 +129,7 @@ function showPendingBox(msgHtml){
     const defaultMsg = msgHtml || 'आपका registration / login <b>pending</b> है। Manager या Admin approve होने तक प्रतीक्षा करें।';
     pb.innerHTML = `
       <div style="font-size:48px;margin-bottom:12px">⏳</div>
-      <div style="font-size:18px;font-weight:800;color:#fff;margin-bottom:10px">Approval Pending</div>
+      <div style="font-size:18px;font-weight:800;color:#fff;margin-bottom:10px">${L('स्वीकृति लंबित है','Approval Pending')}</div>
       <div data-pending-msg style="font-size:13px;color:#cbd5e1;line-height:1.7;max-width:320px;margin-bottom:20px">${escHtml(defaultMsg)}</div>
       <button type="button" onclick="hidePendingBox();showStep(2);"
         style="width:min(280px,90%);padding:12px;border-radius:12px;border:1px solid rgba(249,115,22,.5);background:rgba(249,115,22,.12);color:#f97316;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit;margin-bottom:10px">
@@ -246,12 +236,6 @@ async function _sendOTP(isResend){
   const attempt = _otpGeneration;
   // v6.0.44: always re-read mobile + unlock CTA before anything else
   try{ if(typeof mpSyncLoginCta==='function') mpSyncLoginCta(); }catch(e){}
-  try{
-    var _t0 = window._mpOtpSendStartedAt || 0;
-    if(window._mpOtpSendInFlight && (!_t0 || (Date.now()-_t0) > 20000)){
-      window._mpOtpSendInFlight = false;
-    }
-  }catch(e){ window._mpOtpSendInFlight = false; }
   if(window._mpOtpSendInFlight){
     try{ toast(L('⏳ OTP पहले से भेज रहे हैं — सुरक्षा जाँच पूरा करें','⏳ OTP already sending — complete the security check')); }catch(e){}
     return;
@@ -266,7 +250,8 @@ async function _sendOTP(isResend){
     }
   } catch (e) { console.warn('[otp] device route', e); }
 
-  const fullPhone = _registrationPhone(document.getElementById('loginMobile')?.value);
+  const mobileField = document.getElementById('loginMobile');
+  const fullPhone = isResend ? _loginMobile : _registrationPhone(mobileField?.value);
   if (!fullPhone) { toast(L('देश कोड सहित मोबाइल नंबर डालें।', 'Enter a mobile number with its country code.')); return; }
   const mobile = _registrationPhoneKey(fullPhone);
   const legacyIndianPhone = /^\d{10}$/.test(mobile);
@@ -276,7 +261,7 @@ async function _sendOTP(isResend){
 
   // v6.0.70: Admin-approved login → skip SMS OTP when bypass stamp / approved request exists
   window._mpOtpSendInFlight = true;
-  try{ window._mpOtpSendStartedAt = Date.now(); }catch(e){}
+  if (mobileField) mobileField.readOnly = true;
   // Instant UI feedback — was delayed until after several Firebase reads
   const sendBtn = document.getElementById('sendOtpBtn');
   const stickyBtn = document.getElementById('loginStickyCta');
@@ -291,7 +276,7 @@ async function _sendOTP(isResend){
   if(stickyBtn){ stickyBtn.disabled = true; stickyBtn.style.opacity = '0.7'; }
   const _restoreBtn = ()=>{
     window._mpOtpSendInFlight = false;
-    try{ window._mpOtpSendStartedAt = 0; }catch(e){}
+    if (mobileField) mobileField.readOnly = false;
     try{ if(typeof mpSyncLoginCta==='function') mpSyncLoginCta(); }catch(e){}
     if(!sendBtn) return;
     const ok = !!_registrationPhone(document.getElementById('loginMobile')?.value);
@@ -318,7 +303,6 @@ async function _sendOTP(isResend){
       ? L('🔐 सुरक्षा जाँच पूरा करें','🔐 Complete security check')
       : '🔐 Complete security check';
   };
-  try{ window._mpSetOtpBtnCaptchaWait = _setBtnCaptchaWait; }catch(e){}
 
   // ── One parallel fetch (was 2–4 sequential RTDB reads → slow) ──
   let userData = null, dRec = null;
@@ -415,7 +399,7 @@ async function _sendOTP(isResend){
     const otpError = document.getElementById('loginErr2');
     if (otpError) otpError.textContent = '';
     const sentEl=document.getElementById('otpSentTo');
-    if(sentEl) sentEl.textContent=L(fullPhone+' पर OTP भेजा गया','OTP sent to '+fullPhone);
+    if(sentEl) sentEl.textContent=L(fullPhone+' के लिए कोड का अनुरोध स्वीकार हुआ','Code requested for '+fullPhone);
     const otpEl = document.getElementById('otpInput');
     if(otpEl){
       otpEl.value = '';
@@ -440,21 +424,16 @@ async function _sendOTP(isResend){
         });
       }
     }catch(e){}
-    toast(L('✅ OTP भेज दिया। कीबोर्ड पर कोड दिखे तो उसे चुनें।','✅ OTP sent! Tap the code on your keyboard if shown.'));
+    toast(L('प्राप्त कोड दर्ज करें।','Enter the code when it arrives.'));
     try{ _restoreBtn(); }catch(e){}
   }catch(err){
-    console.error('OTP error:',err);
-    try{ _restoreBtn(); }catch(e){}
-    // Captcha not done / send failed — stay on mobile step, do not leave user on empty OTP screen
-    try{ showStep(1); }catch(e){}
-    try{
-      // Desktop uses bottom security bar on next Send — do not inject a second inline widget
-      if(!(typeof _isDesktopLoginUA==='function' && _isDesktopLoginUA())){
-        if(typeof _fbShowRecaptchaSlotNow==='function') _fbShowRecaptchaSlotNow('recaptcha-container');
-      }
-    }catch(e){}
+    if (attempt !== _otpGeneration) return;
+    console.warn('[phone verification]', new Date().toISOString(), location.hostname, err.code || 'request-failed');
+    const keepCode = isResend && Boolean(_loginConfirmResult);
+    showStep(keepCode ? 2 : 1);
+    const errorTarget = keepCode ? document.getElementById('loginErr2') : errEl;
     const msg = '❌ '+(typeof _fbOtpErrorMessage==='function' ? _fbOtpErrorMessage(err) : (err&&err.message)||String(err));
-    if(errEl) errEl.textContent=msg; toast(msg);
+    if(errorTarget) errorTarget.textContent=msg; toast(msg);
   }finally{
     // Never leave button stuck on "Sending…"
     try{ _restoreBtn(); }catch(e){}
@@ -816,8 +795,8 @@ async function _checkUserAfterOTP(){
       message = L('इस मोबाइल नंबर से जुड़ा रिकॉर्ड जाँच के लिए लंबित है। अपने खाते की पहुँच बहाल करने के लिए व्यवस्थापक से संपर्क करें।',
         'This mobile number needs an account review. Contact your administrator to restore access to your account.');
     }
-    showStep(2);
-    document.getElementById('loginErr2').textContent = message;
+    showStep(1);
+    document.getElementById('loginErr').textContent = message;
     toast(message);
     return;
   } catch (error) {
@@ -828,8 +807,8 @@ async function _checkUserAfterOTP(){
       : L('खाते की जाँच पूरी नहीं हो सकी। फिर कोशिश करें या व्यवस्थापक से संपर्क करें।',
           'We could not check your account. Try again or contact your administrator.');
   }
-  showStep(2);
-  document.getElementById('loginErr2').textContent = message;
+  showStep(1);
+  document.getElementById('loginErr').textContent = message;
   toast(message);
 }
 

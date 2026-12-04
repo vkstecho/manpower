@@ -179,6 +179,7 @@
   }
 
   function language() {
+    if (typeof L === 'function') return L('hi', 'en');
     const current = window._lang || document.documentElement?.lang || 'en';
     return String(current).toLowerCase().startsWith('hi') ? 'hi' : 'en';
   }
@@ -347,7 +348,7 @@
   window.addEventListener('appinstalled', () => { void trackOnce('pwa_install', 'browser-profile'); });
 
   window.MP_LAUNCH_ANALYTICS = Object.freeze({
-    configure, track, trackOnce, consent, setConsent, openSettings,
+    configure, track, trackOnce, consent, setConsent, openSettings, refreshSettingsControls,
     available: () => Boolean(measurement)
   });
 })();

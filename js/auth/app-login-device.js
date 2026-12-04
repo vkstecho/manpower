@@ -955,95 +955,6 @@ function _fbPhoneAuthReady(){
   return !!(window._fbAuth && window._fbRecaptchaVerifierClass && window._fbSignInWithPhoneNumber);
 }
 
-function _fbEnsureRecaptchaHost(containerId, visible){
-  let el = document.getElementById(containerId);
-
-  // Desktop bottom bar is the ONLY visible captcha host on laptop.
-  // Never append other container ids into the bar (that produced TWO "I'm not a robot" boxes).
-  if(visible){
-    const bar = document.getElementById('rcDesktopBar');
-    if(bar){
-      const isBarHost = (containerId === 'recaptcha-container-desktop-bar');
-      if(!isBarHost){
-        // Keep non-bar hosts off the bar — hide/clear them instead of mounting a 2nd widget
-        try{
-          if(el && el.parentElement === bar){
-            try{ bar.removeChild(el); }catch(e){}
-          }
-          if(el){
-            el.innerHTML = '';
-            el.className = '';
-            el.style.cssText = 'display:none!important;height:0;min-height:0;overflow:hidden;pointer-events:none';
-          }
-        }catch(eHide){}
-        // Prefer dedicated bar host if present
-        const barHost = document.getElementById('recaptcha-container-desktop-bar');
-        if(barHost) return barHost;
-        // Fall through to create/use body host hidden
-        if(!el){
-          el = document.createElement('div');
-          el.id = containerId;
-          document.body.appendChild(el);
-        }
-        el.style.cssText = 'display:none!important;height:0;min-height:0;overflow:hidden;pointer-events:none';
-        return el;
-      }
-      // Allowed: the dedicated desktop-bar host
-      if(!el || el.parentElement !== bar){
-        if(el && el.parentElement) try{ el.parentElement.removeChild(el); }catch(e){}
-        el = document.createElement('div');
-        el.id = containerId;
-        bar.appendChild(el);
-      }
-      el.className = 'rc-visible';
-      el.innerHTML = '';
-      el.style.cssText = [
-        'min-width:304px','width:304px','min-height:78px','height:78px',
-        'display:block','opacity:1','pointer-events:auto',
-        'background:#fff','border-radius:8px','padding:4px',
-        'overflow:visible','flex-shrink:0','box-sizing:border-box',
-        'position:relative','left:auto','bottom:auto','transform:none','z-index:5'
-      ].join(';');
-      return el;
-    }
-  }
-
-  // Prefer in-form host for visible checkbox so user can complete the check
-  if(visible){
-    const inline = document.getElementById('recaptcha-inline');
-    if(inline){
-      // Clear and use the visible slot inside the login card
-      try{ inline.querySelectorAll('.rc-hint').forEach(function(h){ /* keep hints */ }); }catch(e){}
-      // Do not wipe hints — only ensure host child
-      inline.style.cssText = 'margin:10px 0 12px;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:78px;width:100%';
-      if(!el || el.parentElement !== inline){
-        if(el && el.parentElement) try{ el.parentElement.removeChild(el); }catch(e){}
-        el = document.createElement('div');
-        el.id = containerId;
-        inline.appendChild(el);
-      }
-      el.className = 'rc-visible';
-      el.innerHTML = '';
-      el.style.cssText = 'display:block;position:relative;left:auto;bottom:auto;transform:none;z-index:5;width:auto;height:auto;min-width:304px;min-height:78px;opacity:1;pointer-events:auto;overflow:visible;background:#fff;border-radius:8px;padding:4px';
-      return el;
-    }
-  }
-  if(!el){
-    el = document.createElement('div');
-    el.id = containerId;
-    document.body.appendChild(el);
-  }
-  el.innerHTML = '';
-  if(visible){
-    el.className = 'rc-visible';
-    el.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:100000;min-width:304px;min-height:78px;opacity:1;pointer-events:auto;overflow:visible;background:#fff;padding:10px;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.5)';
-  } else {
-    el.className = 'rc-invisible';
-    el.style.cssText = 'position:fixed;left:-9999px;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;z-index:-1';
-  }
-  return el;
-}
-
 function _fbClearRecaptcha(storeKey){
   try{
     if(window[storeKey]){
@@ -1052,107 +963,6 @@ function _fbClearRecaptcha(storeKey){
     }
   }catch(e){}
 }
-
-/**
- * Create RecaptchaVerifier. size: 'invisible' | 'normal'
- * Always clears previous instance first.
- */
-async function _fbMakeRecaptcha(containerId, storeKey, size){
-  // Always create a fresh verifier — Firebase Phone Auth invalidates after each send
-  _fbClearRecaptcha(storeKey);
-  const wantSize = size || 'invisible';
-  const isVisible = (wantSize === 'normal');
-  _fbEnsureRecaptchaHost(containerId, isVisible);
-  // Firebase requires the container element to be EMPTY
-  try{
-    const el = document.getElementById(containerId);
-    if(el) el.innerHTML = '';
-  }catch(eClr){}
-  const params = {
-    size: wantSize,
-    callback: ()=>{},
-    'expired-callback': ()=>{ try{ window[storeKey]=null; }catch(e){} }
-  };
-  const verifier = new window._fbRecaptchaVerifierClass(window._fbAuth, containerId, params);
-  window[storeKey] = verifier;
-  try{
-    if(typeof verifier.render === 'function'){
-      await verifier.render();
-    }
-  }catch(e){
-    console.warn('[recaptcha render]', e);
-  }
-  return verifier;
-}
-
-/**
- * Send OTP to E.164 phone. Visible reCAPTCHA first (Mentor-style reliability), invisible last resort on mobile.
- * Clears any existing Firebase Auth session first (avoids auth/internal-error).
- */
-
-function _isDesktopLoginUA(){
-  try{
-    if(typeof navigator==='undefined') return true;
-    return !(/Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry/i.test(navigator.userAgent||''));
-  }catch(e){ return true; }
-}
-
-/** Show visible reCAPTCHA host immediately (laptop) — call early so user can tick while typing */
-function _fbShowRecaptchaSlotNow(containerId){
-  try{
-    const cid = containerId || 'recaptcha-container';
-    const inline = document.getElementById('recaptcha-inline');
-    if(inline){
-      inline.style.display = 'flex';
-      inline.style.minHeight = '78px';
-      if(!inline.querySelector('.rc-hint')){
-        const hint = document.createElement('div');
-        hint.className = 'rc-hint';
-        hint.style.cssText = 'width:100%;text-align:center;font-size:12px;font-weight:700;color:#fbbf24;margin-bottom:6px';
-        hint.textContent = '🔐 Security check (required on laptop) — tick below, then Send OTP';
-        inline.insertBefore(hint, inline.firstChild);
-      }
-    }
-    _fbEnsureRecaptchaHost(cid, true);
-  }catch(e){}
-}
-
-/**
- * Pre-render visible reCAPTCHA as soon as login is shown on desktop.
- * Speeds up Send OTP: widget already loaded when user clicks.
- */
-async function _fbWarmDesktopRecaptcha(containerId, storeKey){
-  // Disabled: pre-warming a visible widget races with the desktop bottom-bar captcha
-  // and produced two "I'm not a robot" checkboxes. Desktop OTP uses the bar only.
-  if(true) return null;
-  if(!_isDesktopLoginUA()) return null;
-  if(!_fbPhoneAuthReady()){
-    for(let i=0;i<15 && !_fbPhoneAuthReady();i++) await new Promise(r=>setTimeout(r,150));
-  }
-  if(!_fbPhoneAuthReady()) return null;
-  const cid = containerId || 'recaptcha-container';
-  const key = storeKey || '_fbRecaptchaWarm';
-  try{
-    _fbShowRecaptchaSlotNow(cid);
-    // Reuse warm verifier if still valid
-    if(window[key] && window._fbRecaptchaWarmReady) return window[key];
-    _fbClearRecaptcha(key);
-    _fbEnsureRecaptchaHost(cid, true);
-    const verifier = new window._fbRecaptchaVerifierClass(window._fbAuth, cid, {
-      size: 'normal',
-      callback: ()=>{ try{ window._fbRecaptchaWarmSolved = true; }catch(e){} },
-      'expired-callback': ()=>{ try{ window._fbRecaptchaWarmSolved = false; window[key]=null; window._fbRecaptchaWarmReady=false; }catch(e){} }
-    });
-    window[key] = verifier;
-    if(typeof verifier.render === 'function') await verifier.render();
-    window._fbRecaptchaWarmReady = true;
-    return verifier;
-  }catch(e){
-    console.warn('[otp] warm recaptcha', e);
-    return null;
-  }
-}
-try{ window._fbWarmDesktopRecaptcha = _fbWarmDesktopRecaptcha; window._fbShowRecaptchaSlotNow = _fbShowRecaptchaSlotNow; }catch(e){}
 
 async function _fbSendPhoneOtp(e164Phone, containerId, storeKey){
   // Wait briefly if Firebase module still loading
@@ -1169,356 +979,32 @@ async function _fbSendPhoneOtp(e164Phone, containerId, storeKey){
 
   const cid = containerId || 'recaptcha-container';
   const key = storeKey || '_fbRecaptchaNew';
-  if (window.MP_FIREBASE_EMULATORS === true && window._fbAuth?.config?.emulator &&
-      ['127.0.0.1','localhost'].includes(location.hostname)) {
-    window._fbAuth.settings.appVerificationDisabledForTesting = true;
-    const host = document.getElementById(cid);
-    if (!host) throw new Error('Missing Firebase verification container');
-    if (window[key]) window[key].clear();
-    host.replaceChildren();
-    const verifier = new window._fbRecaptchaVerifierClass(window._fbAuth, host, {size:'invisible'});
+  if (window[key]) throw new Error(L('सत्यापन जारी है।','Verification is already in progress.'));
+  const inline = cid === 'recaptcha-container' && document.getElementById('recaptcha-inline');
+  const host = document.createElement('div');
+  if (inline) {
+    inline.style.display = 'flex';
+    inline.appendChild(host);
+  } else {
+    host.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:2147483647';
+    document.body.appendChild(host);
+  }
+  let verifier;
+  try {
+    const emulator = window.MP_FIREBASE_EMULATORS === true && window._fbAuth.config?.emulator &&
+      ['127.0.0.1','localhost'].includes(location.hostname);
+    if (emulator) window._fbAuth.settings.appVerificationDisabledForTesting = true;
+    verifier = new window._fbRecaptchaVerifierClass(window._fbAuth, host, {size: emulator ? 'invisible' : 'normal'});
     window[key] = verifier;
-    return window._fbSignInWithPhoneNumber(window._fbAuth, phone, verifier);
-  }
-  const isDesktop = _isDesktopLoginUA();
-
-  const withTimeout = (p, ms, label) => Promise.race([
-    p,
-    new Promise((_, rej) => setTimeout(() => rej(Object.assign(
-      new Error(label||'OTP timed out'), { code: 'auth/timeout' })), ms))
-  ]);
-
-  // ── DESKTOP: visible checkbox FIRST (invisible was hanging on "Sending…" for many browsers).
-  // Never reuse warm one-shot verifiers.
-  if(isDesktop){
-    const hideDesktopRc = ()=>{
-      try{
-        const host = document.getElementById(cid);
-        if(host){ host.innerHTML=''; host.style.cssText='display:none'; }
-        const barHost = document.getElementById('recaptcha-container-desktop-bar');
-        if(barHost){ try{ barHost.innerHTML=''; barHost.remove(); }catch(e){} }
-        const inline = document.getElementById('recaptcha-inline');
-        if(inline){
-          inline.querySelectorAll('.rc-hint').forEach(h=>h.remove());
-          inline.style.minHeight = '0';
-        }
-        const bar = document.getElementById('rcDesktopBar');
-        if(bar) bar.remove();
-        try{ _fbClearRecaptcha((key||'_fbRecaptchaNew')+'_visibleBar'); }catch(e){}
-      }catch(e){}
-    };
-
-    // Clear any stale warm/visible widgets (re-using causes captcha-check-failed on desktop)
-    try{
-      _fbClearRecaptcha(key);
-      _fbClearRecaptcha('_fbRecaptchaWarm');
-      window._fbRecaptchaWarm = null;
-      window._fbRecaptchaWarmReady = false;
-      window._fbRecaptchaWarmSolved = false;
-    }catch(e){}
-
-    // Visible checkbox — fixed bottom bar (primary path on laptop)
-    // (was step 2; invisible-first caused endless Sending… when Google challenge delayed)
-    // z-index below Google's challenge (~2e9). Unique host id avoids conflict with
-    // body #recaptcha-container and stops _fbEnsureRecaptchaHost moving widget to inline.
-    toast(typeof L==='function'
-      ? L('🔐 नीचे सुरक्षा चेकबॉक्स ✓ करें — टिक के बाद OTP भेजेगा','🔐 Tick the security checkbox below — then OTP will send')
-      : '🔐 Tick the security checkbox below — then OTP will send');
-    try{ if(typeof window._mpSetOtpBtnCaptchaWait==='function') window._mpSetOtpBtnCaptchaWait(); }catch(eBtn){}
-    try{
-      var barCid = 'recaptcha-container-desktop-bar';
-      var barKey = key + '_visibleBar';
-
-      // Tear down any previous bar / host AND every other recaptcha host
-      // so only ONE "I'm not a robot" widget can appear.
-      try{
-        var _prevBar = document.getElementById('rcDesktopBar');
-        if(_prevBar) _prevBar.remove();
-        var _prevH = document.getElementById(barCid);
-        if(_prevH && _prevH.parentElement) _prevH.parentElement.removeChild(_prevH);
-        _fbClearRecaptcha(barKey);
-        // Clear warm + default verifiers
-        try{ _fbClearRecaptcha(key); }catch(eK){}
-        try{ _fbClearRecaptcha('_fbRecaptchaWarm'); }catch(eW){}
-        try{ window._fbRecaptchaWarm = null; window._fbRecaptchaWarmReady = false; window._fbRecaptchaWarmSolved = false; }catch(eW2){}
-        // Wipe body/inline hosts so they cannot render a second checkbox
-        ['recaptcha-container','recaptcha-inline','recaptcha-container-device'].forEach(function(id){
-          try{
-            var n = document.getElementById(id);
-            if(!n) return;
-            // remove any google iframes / g-recaptcha children
-            try{ n.querySelectorAll('iframe, .g-recaptcha, div').forEach(function(c){ try{ c.remove(); }catch(e){} }); }catch(eQ){}
-            n.innerHTML = '';
-            if(id !== 'recaptcha-inline'){
-              n.style.cssText = 'display:none!important;height:0;min-height:0;overflow:hidden;pointer-events:none';
-            } else {
-              n.style.minHeight = '0';
-              n.style.display = 'none';
-            }
-          }catch(eN){}
-        });
-        // Remove stray google recaptcha badges/widgets left in body (not the challenge iframe)
-        try{
-          document.querySelectorAll('div.g-recaptcha').forEach(function(g){
-            try{
-              if(g.closest && g.closest('#rcDesktopBar')) return;
-              g.innerHTML = '';
-              g.style.display = 'none';
-            }catch(eG){}
-          });
-        }catch(eStray){}
-      }catch(eRm){}
-
-      var bar = document.createElement('div');
-      bar.id = 'rcDesktopBar';
-      document.body.appendChild(bar);
-      bar.style.cssText = [
-        'position:fixed','left:50%','bottom:20px','transform:translateX(-50%)',
-        'z-index:100000','background:#0f172a','border:1px solid #334155',
-        'border-radius:14px','padding:12px 14px 14px','box-shadow:0 16px 48px rgba(0,0,0,.55)',
-        'display:flex','flex-direction:column','align-items:center','gap:10px',
-        'max-width:96vw','min-width:320px','min-height:120px','box-sizing:border-box',
-        'opacity:1','visibility:visible','pointer-events:auto'
-      ].join(';');
-      var _secTitle = (typeof L==='function')
-        ? L('🔐 सुरक्षा जाँच — टिक के बाद OTP','🔐 Security check — tick the box, then wait for OTP')
-        : '🔐 Security check — tick the box, then wait for OTP';
-      bar.innerHTML = '<div class="rc-bar-title" style="color:#fbbf24;font-size:13px;font-weight:800;text-align:center;line-height:1.35;flex-shrink:0">'+_secTitle+'</div>';
-
-      // Loading label OUTSIDE the Firebase host (container MUST be empty)
-      var loadLbl = document.createElement('div');
-      loadLbl.id = 'rcDesktopBarLoad';
-      loadLbl.style.cssText = 'color:#94a3b8;font-size:12px;text-align:center;font-weight:600;min-height:20px';
-      loadLbl.textContent = 'Loading security check…';
-      bar.appendChild(loadLbl);
-
-      // Dedicated EMPTY host only for this bar (Firebase RecaptchaVerifier requires empty div)
-      var host = document.createElement('div');
-      host.id = barCid;
-      host.className = 'rc-visible';
-      host.setAttribute('data-mp-rc','desktop-bar');
-      host.style.cssText = [
-        'min-width:304px','width:304px','min-height:78px','height:78px',
-        'display:block','opacity:1','visibility:visible','pointer-events:auto',
-        'background:#ffffff','border-radius:8px','padding:4px',
-        'overflow:visible','flex-shrink:0','box-sizing:border-box',
-        'position:relative','left:auto','bottom:auto','transform:none','z-index:5'
-      ].join(';');
-      // IMPORTANT: do NOT put placeholder HTML inside host — causes auth/argument-error
-      bar.appendChild(host);
-      // Safety: only one captcha host may live inside the bar
-      try{
-        Array.prototype.slice.call(bar.querySelectorAll('[id^="recaptcha-container"]')).forEach(function(node){
-          if(node.id !== barCid){
-            try{ node.innerHTML=''; node.remove(); }catch(eX){}
-          }
-        });
-      }catch(eOne){}
-
-      // Create verifier directly on bar host — do NOT call _fbEnsureRecaptchaHost
-      _fbClearRecaptcha(barKey);
-      var _captchaSolved = false;
-      var _captchaResolve = null;
-      var _captchaPromise = new Promise(function(res){ _captchaResolve = res; });
-      var params = {
-        size: 'normal',
-        callback: function(){
-          _captchaSolved = true;
-          try{ if(_captchaResolve) _captchaResolve(true); }catch(e){}
-          try{
-            var lb = document.getElementById('rcDesktopBarLoad');
-            if(lb){ lb.style.color='#22c55e'; lb.textContent = '✓ Verified — sending OTP…'; }
-          }catch(e2){}
-        },
-        'expired-callback': function(){
-          _captchaSolved = false;
-          try{ window[barKey]=null; }catch(e){}
-          try{
-            var lb = document.getElementById('rcDesktopBarLoad');
-            if(lb){ lb.style.color='#fbbf24'; lb.textContent = 'Expired — tick the box again'; }
-          }catch(e3){}
-        }
-      };
-      if(!window._fbRecaptchaVerifierClass){
-        throw new Error('reCAPTCHA not ready — reload page');
-      }
-      var verifier = new window._fbRecaptchaVerifierClass(window._fbAuth, barCid, params);
-      window[barKey] = verifier;
-      try{
-        if(typeof verifier.render === 'function'){
-          await Promise.race([
-            verifier.render(),
-            new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('reCAPTCHA render timeout')); }, 15000); })
-          ]);
-        }
-        try{
-          var lbOk = document.getElementById('rcDesktopBarLoad');
-          if(lbOk){ lbOk.textContent = 'Tick “I’m not a robot”, then wait for OTP'; lbOk.style.color='#fbbf24'; }
-        }catch(eL){}
-      }catch(eRender){
-        console.warn('[recaptcha desktop bar render]', eRender);
-        try{
-          var hFail = document.getElementById(barCid);
-          var lbF = document.getElementById('rcDesktopBarLoad');
-          if(lbF) lbF.innerHTML = '<span style="color:#f87171">Security check failed to load. Refresh page, allow google.com cookies, confirm domain in Firebase → Authentication → Settings → Authorized domains.</span>';
-          if(hFail) hFail.innerHTML = '';
-        }catch(eH){}
-        throw Object.assign(new Error('reCAPTCHA did not load — refresh page / check authorized domains'), { code: 'auth/captcha-render-failed' });
-      }
-
-      // Reinforce visibility after render (never reparent — that kills the widget)
-      function _forceRcVisibleInBar(){
-        try{
-          var h2 = document.getElementById(barCid);
-          var b2 = document.getElementById('rcDesktopBar');
-          if(b2){
-            b2.style.display = 'flex';
-            b2.style.minHeight = '120px';
-            b2.style.opacity = '1';
-            b2.style.visibility = 'visible';
-            b2.style.pointerEvents = 'auto';
-          }
-          if(h2){
-            h2.style.setProperty('display','block','important');
-            h2.style.setProperty('opacity','1','important');
-            h2.style.setProperty('visibility','visible','important');
-            h2.style.setProperty('pointer-events','auto','important');
-            h2.style.setProperty('min-width','304px','important');
-            h2.style.setProperty('width','304px','important');
-            h2.style.setProperty('min-height','78px','important');
-            h2.style.setProperty('height','78px','important');
-            h2.style.setProperty('background','#ffffff','important');
-            h2.style.setProperty('overflow','visible','important');
-            var ifr = h2.querySelector && h2.querySelector('iframe');
-            if(ifr){
-              // Remove loading placeholder once iframe is present
-              try{
-                var ph = h2.querySelector('[data-mp-rc-ph]');
-                if(ph) ph.remove();
-              }catch(ePh){}
-              ifr.style.setProperty('display','block','important');
-              ifr.style.setProperty('opacity','1','important');
-              ifr.style.setProperty('visibility','visible','important');
-              ifr.style.setProperty('width','304px','important');
-              ifr.style.setProperty('height','78px','important');
-              ifr.style.setProperty('min-height','78px','important');
-              ifr.style.setProperty('border','0','important');
-            }
-          }
-        }catch(eF){}
-      }
-      _forceRcVisibleInBar();
-      setTimeout(_forceRcVisibleInBar, 200);
-      setTimeout(_forceRcVisibleInBar, 600);
-      setTimeout(_forceRcVisibleInBar, 1200);
-      setTimeout(_forceRcVisibleInBar, 2500);
-
-      // Wait until user ticks the box (Firebase visible captcha) — prevents auth/argument-error
-      if(!_captchaSolved){
-        try{
-          await Promise.race([
-            _captchaPromise,
-            new Promise(function(_, rej){
-              setTimeout(function(){ rej(Object.assign(new Error('Tick the security checkbox at the bottom'), {code:'auth/captcha-timeout'})); }, 90000);
-            })
-          ]);
-        }catch(eWait){
-          throw eWait;
-        }
-      }
-      const confVis = await withTimeout(
-        window._fbSignInWithPhoneNumber(window._fbAuth, phone, verifier),
-        30000,
-        'Sending OTP…'
-      );
-      hideDesktopRc();
-      try{ _fbClearRecaptcha(barKey); }catch(e){}
-      return confVis;
-    }catch(errVis){
-      console.warn('[otp] desktop visible failed', errVis && (errVis.code||errVis.message||errVis));
-      _fbClearRecaptcha(key);
-      // 3) One more invisible attempt (fresh)
-      try{
-        const v3 = await _fbMakeRecaptcha(cid, key, 'invisible');
-        const conf3 = await withTimeout(
-          window._fbSignInWithPhoneNumber(window._fbAuth, phone, v3),
-          20000,
-          'OTP timed out'
-        );
-        hideDesktopRc();
-        return conf3;
-      }catch(err3){
-        _fbClearRecaptcha(key);
-        hideDesktopRc();
-        // Prefer the more informative visible error
-        throw errVis;
-      }
-    }
-  }
-
-  // ── MOBILE: visible reCAPTCHA first (Mentor-style — more reliable on Android/Chrome) ──
-  // Invisible often hangs or fails on WebViews / TWA / strict browsers; visible checkbox is tappable.
-  try{
-    toast(typeof L==='function' ? L('🔐 नीचे सुरक्षा चेकबॉक्स ✓ करें','🔐 Complete the security check below') : '🔐 Complete the security check below');
-    _fbShowRecaptchaSlotNow(cid);
-    // Mentor-style fixed bottom host for easy tapping on small screens
-    try{
-      const host = document.getElementById(cid);
-      if(host && window.innerWidth < 640){
-        host.style.cssText = [
-          'position:fixed','left:50%','bottom:24px','transform:translateX(-50%)',
-          'z-index:100000','min-width:304px','min-height:78px','opacity:1',
-          'pointer-events:auto','overflow:visible','background:#fff','padding:10px',
-          'border-radius:12px','box-shadow:0 12px 40px rgba(0,0,0,.25)','width:auto','max-width:95vw'
-        ].join(';');
-      }
-    }catch(eStyle){}
-    const verifier = await _fbMakeRecaptcha(cid, key, 'normal');
-    const confirmation = await withTimeout(
-      window._fbSignInWithPhoneNumber(window._fbAuth, phone, verifier),
-      90000,
-      'Tick the security checkbox if shown — OTP timed out'
-    );
-    // Hide host after success
-    try{
-      const host = document.getElementById(cid);
-      if(host){ host.innerHTML=''; host.style.minHeight='0'; host.style.display='none'; }
-      const inline = document.getElementById('recaptcha-inline');
-      if(inline){ inline.querySelectorAll('.rc-hint').forEach(h=>h.remove()); inline.style.minHeight='0'; }
-    }catch(eHide){}
-    return confirmation;
-  }catch(err1){
-    console.warn('[otp] mobile visible failed', err1 && (err1.code||err1.message));
-    _fbClearRecaptcha(key);
-    // Fallback: one more visible attempt, then invisible last resort
-    try{
-      toast(typeof L==='function' ? L('🔐 सुरक्षा जाँच फिर से…','🔐 Security check again…') : '🔐 Security check again…');
-      _fbShowRecaptchaSlotNow(cid);
-      const verifier2 = await _fbMakeRecaptcha(cid, key, 'normal');
-      return await withTimeout(
-        window._fbSignInWithPhoneNumber(window._fbAuth, phone, verifier2),
-        90000,
-        'OTP timed out — tick checkbox if shown'
-      );
-    }catch(err2){
-      console.warn('[otp] mobile visible retry failed, trying invisible', err2);
-      _fbClearRecaptcha(key);
-      try{
-        const verifier3 = await _fbMakeRecaptcha(cid, key, 'invisible');
-        return await withTimeout(
-          window._fbSignInWithPhoneNumber(window._fbAuth, phone, verifier3),
-          20000,
-          'OTP timed out'
-        );
-      }catch(err3){
-        _fbClearRecaptcha(key);
-        throw err2;
-      }
-    }
+    const result = await window._fbSignInWithPhoneNumber(window._fbAuth, phone, verifier);
+    if (!result?.verificationId || typeof result.confirm !== 'function')
+      throw new Error(L('सत्यापन शुरू नहीं हुआ।','Phone verification did not start.'));
+    return result;
+  } finally {
+    if (verifier && window[key] === verifier) _fbClearRecaptcha(key);
+    host.remove();
   }
 }
-
-
 
 async function _fbVerifyPhoneOtp(confirmationResult, code){
   const otp = String(code||'').replace(/\D/g,'').slice(0,6);
@@ -1532,6 +1018,8 @@ async function _fbVerifyPhoneOtp(confirmationResult, code){
 function _fbOtpErrorMessage(err){
   const code = (err && err.code) || '';
   const raw = String((err && err.message) || err || '');
+  if (code === 'auth/unauthorized-domain' || /hostname match not found/i.test(raw))
+    return L('इस होस्ट पर फ़ोन सत्यापन उपलब्ध नहीं है।','Phone verification is unavailable on this hostname.');
   if(code === 'auth/captcha-check-failed' || /captcha/i.test(raw))
     return (typeof L==='function')
       ? L('सुरक्षा जाँच failed — page reload करें, checkbox ✓ करें, फिर Send OTP','Security check failed — reload page, tick checkbox, then Send OTP')
@@ -1827,7 +1315,7 @@ function showNewEmpRegistrationForm(code){
                cursor:pointer;margin-bottom:10px;opacity:.4;pointer-events:none;font-family:inherit">
         ${typeof L==='function'?L('📲 Submit → WhatsApp से Admin को जाएगी','📲 Submit → WhatsApp to Admin'):'📲 Submit → WhatsApp to Admin'}
       </button>
-      <button onclick="document.getElementById('newRegOverlay').style.display='none';showStep(2);"
+      <button onclick="document.getElementById('newRegOverlay').style.display='none';showStep(_loginConfirmResult ? 2 : 1);"
         style="width:100%;padding:13px;background:none;border:1px solid #334155;
                border-radius:12px;color:#64748b;font-size:14px;cursor:pointer;font-family:inherit">
         &larr; Back
