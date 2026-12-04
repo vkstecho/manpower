@@ -62,7 +62,7 @@ setTimeout(installLeaveReasonHook, 5000);
   document.addEventListener('click', function(){ setTimeout(fix, 400); });
 })();
 
-/* OTP step UI: hide learn/install chrome (safe, no MutationObserver) */
+/* OTP step UI: hide secondary login chrome (safe, no MutationObserver) */
 (function(){
   function markOtp(on){
     try{

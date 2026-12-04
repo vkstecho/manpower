@@ -1,0 +1,8 @@
+/dist/
+/js/config/firebase.local.js
+/node_modules/
+**/node_modules/
+**/playwright-report/
+**/test-results/
+.env*
+firebase-debug.log

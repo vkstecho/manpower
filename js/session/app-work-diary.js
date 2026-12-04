@@ -54,6 +54,7 @@
   let day = null;
   let editorLoads = null;
   let draftDb;
+  const drawingCanvases=new Set();
   const loading = new Map();
   const pending = new Map();
   const writes = new Map();
@@ -102,6 +103,7 @@
   }
 
   function setWorkspace(on) {
+    if(!on) disposeDrawingOverlays();
     if (active === on) return;
     active = on;
     document.body.classList.toggle('wd-active', on);
@@ -184,6 +186,14 @@
 
   const textHistories=new Map();
   const drawingHistories=new Map();
+  let expandedDrawing=null;
+  function disposeDrawingOverlays(root){
+    for(const canvas of [...drawingCanvases]){
+      if(!root || root===canvas || root.contains?.(canvas)) canvas._wdDispose?.();
+    }
+    if(expandedDrawing && (!expandedDrawing.isConnected || !drawingCanvases.has(expandedDrawing))) expandedDrawing=null;
+    document.body.classList.toggle('wd-draw-expanded',!!expandedDrawing);
+  }
   let focusedDiaryText=null;
   let selectedText=null;
   function updateTextCommands() {
@@ -323,6 +333,7 @@
 
   function fillSlots(row) {
     const slots = Array.isArray(row?.slots) ? row.slots : [];
+    disposeDrawingOverlays(el('wdSlots'));
     el('wdSlots').replaceChildren();
     if (!slots.length) {
       addSlot({id:'slot-0',notes:row?.notes,notesHtml:row?.notesHtml});
@@ -384,6 +395,7 @@
           block.querySelector('.wd-slot-label').textContent,tx('इस खंड का टेक्स्ट और चित्र हट जाएगा।',
             'This deletes the text and drawing in this slot.'))) return;
       if (day!==targetDay || !block.isConnected) return;
+      canvas._wdDispose?.();
       block.remove();
       if (!el('wdSlots').children.length) addSlot();
       renumberSlots();
@@ -392,22 +404,71 @@
     const wrap = block.querySelector('.wd-draw-wrap');
     const toggle = block.querySelector('.wd-draw-toggle');
     const canvas = block.querySelector('canvas');
+    const inkControls=wrap.querySelector('.wd-ink-controls');
+    const controlGroups=[
+      ['wd-ink-color-group','रेखांकन रंग','Drawing colours',['.wd-ink-colors','.wd-ink-custom']],
+      ['wd-ink-tool-group','रेखांकन उपकरण','Drawing tools',['.wd-ink-width','.wd-ink-eraser','.wd-ink-highlight']],
+      ['wd-ink-history-group','रेखांकन इतिहास','Drawing history',['.wd-ink-undo','.wd-ink-redo','.wd-draw-clear']],
+      ['wd-ink-action-group','रेखांकन कार्य','Drawing actions',['.wd-ink-hide','.wd-ink-expand','.wd-ink-collapse','.wd-ink-save']]
+    ];
+    for(const [className,hi,en,selectors] of controlGroups){
+      const group=document.createElement('div');group.className='wd-ink-group '+className;group.setAttribute('role','group');group.dataset.wdHiLabel=hi;group.dataset.wdEnLabel=en;group.setAttribute('aria-label',language().startsWith('hi')?hi:en);
+      for(const selector of selectors){const control=inkControls.querySelector(selector);if(control)group.append(control);}
+      inkControls.append(group);
+    }
+    let restoreScroll=null,overlayResize=null;
+    const updateOverlayInsets=()=>{
+      const rectHeight=node=>{if(!node||getComputedStyle(node).display==='none')return 0;const rect=node.getBoundingClientRect();return rect.height>0?Math.ceil(rect.height):0;};
+      const mobile=window.innerWidth<900,header=rectHeight(document.getElementById('mainHdr'));
+      const sidebar=document.getElementById('pcSidebar');
+      const sidebarWidth=!mobile&&sidebar&&getComputedStyle(sidebar).display!=='none'?Math.ceil(sidebar.getBoundingClientRect().right):0;
+      const nav=mobile?rectHeight(document.getElementById('mainNav')):0;
+      wrap.style.setProperty('--wd-ink-top',Math.max(8,header+8)+'px');
+      wrap.style.setProperty('--wd-ink-left',Math.max(8,sidebarWidth+8)+'px');
+      wrap.style.setProperty('--wd-ink-bottom',Math.max(8,nav+8)+'px');
+      wrap.style.setProperty('--wd-ink-right','8px');
+    };
     const setDrawing=state=>{
+      if(state===2 && expandedDrawing && expandedDrawing!==canvas) expandedDrawing._wdSetDrawing?.(1);
+      if(state===2) expandedDrawing=canvas;
+      else if(expandedDrawing===canvas) expandedDrawing=null;
       wrap.hidden=state===0;
       wrap.classList.toggle('wd-ink-expanded',state===2);
+      document.body.classList.toggle('wd-draw-expanded',!!expandedDrawing);
       toggle.setAttribute('aria-expanded',state!==0);
       wrap.querySelector('.wd-ink-expand').hidden=state===2;
       wrap.querySelector('.wd-ink-collapse').hidden=state!==2;
       if(state===2) {
+        updateOverlayInsets();
+        if(!restoreScroll){restoreScroll={html:document.documentElement.style.overflow,body:document.body.style.overflow};document.documentElement.style.overflow='hidden';document.body.style.overflow='hidden';}
+        if(!overlayResize){overlayResize=()=>updateOverlayInsets();window.addEventListener('resize',overlayResize);window.visualViewport?.addEventListener('resize',overlayResize);window.addEventListener('orientationchange',overlayResize);}
         canvas._wdExpand?.();
         wrap.querySelector('.wd-ink-collapse').focus({preventScroll:true});
+      } else {
+        if(overlayResize){window.removeEventListener('resize',overlayResize);window.visualViewport?.removeEventListener('resize',overlayResize);window.removeEventListener('orientationchange',overlayResize);overlayResize=null;}
+        if(restoreScroll){document.documentElement.style.overflow=restoreScroll.html;document.body.style.overflow=restoreScroll.body;restoreScroll=null;}
+        wrap.style.removeProperty('--wd-ink-top');wrap.style.removeProperty('--wd-ink-right');wrap.style.removeProperty('--wd-ink-bottom');wrap.style.removeProperty('--wd-ink-left');
       }
       if(state!==2 && wrap.contains(document.activeElement) && document.activeElement?.hidden)
         toggle.focus({preventScroll:true});
     };
+    const dispose=()=>{
+      setDrawing(0);
+      canvas._wdFinish?.();
+      canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;
+      wrap.onkeydown=null;
+      canvas._wdSetDrawing=null;
+      canvas._wdDispose=null;
+      drawingCanvases.delete(canvas);
+      if(expandedDrawing===canvas) expandedDrawing=null;
+      document.body.classList.toggle('wd-draw-expanded',!!expandedDrawing);
+    };
+    canvas._wdDispose=dispose;
+    canvas._wdSetDrawing=setDrawing;
+    drawingCanvases.add(canvas);
     bindDrawing(canvas,slot.drawing,'day/'+day?.date+'/'+block.dataset.slotId);
     if(canvas._wdDrawing) setDrawing(1);
-    toggle.onclick=()=>setDrawing(wrap.hidden?1:2);
+    toggle.onclick=()=>setDrawing(wrap.hidden?1:0);
     wrap.querySelector('.wd-ink-expand').onclick=()=>setDrawing(2);
     wrap.querySelector('.wd-ink-hide').onclick=()=>{setDrawing(0);toggle.focus();};
     wrap.querySelector('.wd-ink-save').onclick=()=>void flushDay(true);
@@ -664,6 +725,7 @@
     const user = owner;
     if (day?.date === date && (!refresh || day.dirty || pending.has(date) || writes.has(user+'/'+date))) return;
     if (day?.date !== date) {
+      disposeDrawingOverlays(el('wdSlots'));
       void flushDay();
       day = {date,base:'',needsReview:false,dirty:false,loaded:false};
       fillSlots(null);
@@ -1174,6 +1236,7 @@
   }
 
   function reset(discard = false) {
+    disposeDrawingOverlays();
     const previous = owner || window._fbAuth?.currentUser?.uid;
     const cleared = discard && previous ? draftStorage('clear','',null,previous) : Promise.resolve();
     owner = '';

@@ -74,7 +74,17 @@ function _teamMsModalIsOpen(){
   const overlay=document.getElementById('overlay');
   return !!(overlay && overlay.classList && overlay.classList.contains('open'));
 }
+let _teamMsOverlayObserver=null;
+function _watchTeamMsOverlay(){
+  const overlay=document.getElementById('overlay');
+  if(!overlay || typeof MutationObserver!=='function' || _teamMsOverlayObserver) return;
+  _teamMsOverlayObserver=new MutationObserver(()=>{
+    if(_teamMsMode) _renderTeamMsBar();
+  });
+  _teamMsOverlayObserver.observe(overlay,{attributes:true,attributeFilter:['class','style','aria-hidden']});
+}
 function _renderTeamMsBar(){
+  _watchTeamMsOverlay();
   let bar = document.getElementById('teamMultiSelectBar');
   if(!_teamMsMode){
     if(bar){bar.style.display='none';bar.setAttribute('aria-hidden','true');bar.removeAttribute('inert');}
@@ -83,7 +93,7 @@ function _renderTeamMsBar(){
   if(!bar){
     bar = document.createElement('div');
     bar.id = 'teamMultiSelectBar';
-    bar.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:1200;display:none;padding:10px 12px;border-radius:14px;background:#0f172a !important;border:1px solid rgba(249,115,22,.55);box-shadow:0 8px 28px rgba(0,0,0,.5);color:#ffffff !important;';
+    bar.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:800;display:none;padding:10px 12px;border-radius:14px;background:#0f172a !important;border:1px solid rgba(249,115,22,.55);box-shadow:0 8px 28px rgba(0,0,0,.5);color:#ffffff !important;';
     document.body.appendChild(bar);
   }
   if(_teamMsModalIsOpen()){
@@ -161,7 +171,7 @@ function _renderTeamImpl(search=''){
       </div>
       ${isAdmin()?`<div id="adminMgrBanner" style="margin-bottom:12px"></div>
       <button type="button" onclick="openAppLicenseAdmin()" style="width:100%;margin-bottom:14px;padding:12px;border-radius:12px;border:1px solid rgba(124,58,237,.45);background:rgba(124,58,237,.1);color:#7c3aed;font-weight:900;font-size:13px;cursor:pointer">🔑 ${L('App License / Expiry Date','App License / Expiry Date')}</button>`:''}
-      ${SESSION.role==='manager'?`<button class="action-primary team-btn-delete" style="width:100%;margin-bottom:14px;background:linear-gradient(135deg,#e11d48,#be123c);color:#fff;border:none;font-weight:900;font-size:14px;padding:14px 12px;border-radius:12px;box-shadow:0 2px 8px rgba(225,29,72,.3)" onclick="startDeleteAllMembersFlow()">${L('🗑️ सभी सदस्य हटाएँ (ओटीपी सत्यापन)','🗑️ Delete All Members (OTP verify)')}</button>`:''}` : '';
+      ${SESSION.role==='manager'?`<button class="action-primary team-btn-delete" style="width:100%;margin-bottom:14px;background:linear-gradient(135deg,#e11d48,#be123c);color:#fff;border:none;font-weight:900;font-size:14px;padding:14px 12px;border-radius:12px;box-shadow:0 2px 8px rgba(225,29,72,.3)" onclick="startDeleteAllMembersFlow()">${L('🗑️ सभी सदस्य सक्रिय roster से हटाएँ (ओटीपी)','🗑️ Remove All Members from Active Roster (OTP)')}</button>`:''}` : '';
 
   // Active employees (not resigned/left). When searching, do NOT require ms[] so name/mobile/code matches still show.
   const q = String(search||'').trim().toLowerCase();

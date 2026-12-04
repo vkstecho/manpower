@@ -199,7 +199,7 @@ test('registration, import and schedule hooks are located after successful backe
   assert.ok(managerCall >= 0 && managerVerify > managerCall && managerEvent > managerVerify);
 
   const individualCall = login.indexOf("_fbCall('registerIndependent'");
-  const individualVerify = login.indexOf('launchVerifiedRosterSession(_loginMobile, profile.empObjId)', individualCall);
+  const individualVerify = login.indexOf('launchVerifiedRosterSession(_loginMobile,profile?.empObjId || profile?.employeeId)', individualCall);
   const individualEvent = login.indexOf("trackOnce('individual_registration_success'", individualVerify);
   assert.ok(individualCall >= 0 && individualVerify > individualCall && individualEvent > individualVerify);
 
@@ -222,7 +222,7 @@ test('Manager registration events require backend success and verified roster se
 
   async function submit({ callFails = false, verified = true, trialStarted = true } = {}) {
     const events = [];
-    const error = { textContent: '', classList: { add() {} } };
+    const error = { textContent: '', classList: { add() {}, remove() {} } };
     const values = { mgrName: 'Synthetic Manager', mgrCompany: 'Synthetic Co', mgrDesignation: 'Supervisor', mgrDepartment: 'Production' };
     const window = {
       _fbAuth: { currentUser: { uid: 'synthetic-uid' } },
@@ -235,10 +235,12 @@ test('Manager registration events require backend success and verified roster se
     };
     const context = {
       window,
-      document: { getElementById(id) { return id === 'mgrRegErr' ? error : { value: values[id] || '' }; } },
+      document: { getElementById(id) { return id === 'mgrRegErr' ? error : id === 'mgr-reg-submit' ? null : { value: values[id] || '' }; } },
       _loginMobile: '9000000000',
       launchVerifiedRosterSession: async () => verified,
       L: (_hi, en) => en,
+      _newRegistrationRequestId: () => 'a'.repeat(32),
+      console: { error() {} },
       Error
     };
     vm.runInNewContext(match[0] + '\nwindow.submitManager = _submitManagerReg;', context);

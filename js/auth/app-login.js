@@ -61,6 +61,7 @@ function showStep(n){
       // Full cssText so previous display:none!important / empty styles cannot leave a blank page
       ls.style.cssText = 'display:flex!important;position:fixed;inset:0;z-index:500;flex-direction:column;align-items:center;justify-content:flex-start;padding:32px 20px 40px;overflow:auto;background:linear-gradient(160deg,#070c15 0%,#0d1623 45%,#130a24 100%);visibility:visible;opacity:1;pointer-events:auto;';
       ls.classList.add('show');
+      ls.dataset.loginStep=String(n);
     }
     const pb = document.getElementById('pendingBox');
     if(pb && n !== 'pendingBox') pb.style.display = 'none';
@@ -85,6 +86,10 @@ function showStep(n){
   }catch(e){ console.warn('showStep shell', e); }
   const el=document.getElementById(map[n]);
   if(n==='mgrReg' || n==='memReg') void refreshRegistrationTrial();
+  if(n==='mgrReg'){
+    const error=document.getElementById('mgrRegErr');
+    if(error){error.textContent='';error.classList.remove('show');}
+  }
   if(el){
     el.style.display='flex';
     el.style.visibility='visible';
@@ -420,7 +425,7 @@ async function _sendOTP(isResend){
         otpEl.setAttribute('name','one-time-code');
         otpEl.setAttribute('inputmode','numeric');
         otpEl.setAttribute('type','text');
-        // Mentor: focus so system can show tappable OTP chip above keyboard
+        // Android-friendly: focus so system can show tappable OTP chip above keyboard
         setTimeout(function(){ try{ otpEl.focus(); }catch(e){} }, 100);
         setTimeout(function(){ try{ otpEl.focus(); }catch(e){} }, 500);
       }catch(e){}
@@ -769,6 +774,13 @@ async function launchVerifiedRosterSession(mobile, expectedEmployeeId = null, re
   return true;
 }
 
+function _newRegistrationRequestId(){
+  const bytes=new Uint8Array(16);
+  if(window.crypto?.getRandomValues) window.crypto.getRandomValues(bytes);
+  else for(let i=0;i<bytes.length;i++) bytes[i]=Math.floor(Math.random()*256);
+  return Array.from(bytes,value=>value.toString(16).padStart(2,'0')).join('');
+}
+
 async function _checkUserAfterOTP(){
   let message;
   try {
@@ -786,21 +798,35 @@ async function _checkUserAfterOTP(){
       _watchApprovalStatus(key);
       return;
     }
-    const existing = Object.values(profiles).some(profile =>
-      profile && !(profile.status === 'cancelled' && profile.accountUid === user.uid));
-    if (!existing) {
-      const identity = await window._fbCall('getMyRosterIdentity', {checkRegistration:true});
-      if (identity?.uid !== user.uid || typeof identity.registrationAllowed !== 'boolean') {
-        throw new Error('Registration eligibility could not be confirmed');
-      }
-      if (identity.registrationAllowed === true) return showStep(3);
+    const identity = await window._fbCall('getMyRosterIdentity', {checkRegistration:true});
+    if (identity?.uid !== user.uid || typeof identity.registrationAllowed !== 'boolean') {
+      throw new Error('Registration eligibility could not be confirmed');
     }
-    message = L('इस मोबाइल नंबर से जुड़ा रिकॉर्ड जाँच के लिए लंबित है। अपने खाते की पहुँच बहाल करने के लिए व्यवस्थापक से संपर्क करें।',
-      'This mobile number needs an account review. Contact your administrator to restore access to your account.');
+    if (identity.registrationAllowed === true) {
+      // No active account was found for this verified UID. A prior uncertain
+      // registration key must not be replayed after an Admin removal/re-register.
+      window._managerRegistrationRequestId=null;
+      window._individualRegistrationRequestId=null;
+      return showStep(3);
+    }
+    if (identity.removalPending === true) {
+      message = L('आपके पिछले खाते को हटाने की प्रक्रिया अभी पूरी हो रही है। Admin से हटाने की प्रक्रिया पूरी करवाएँ, फिर OTP से दोबारा लॉगिन करें।',
+        'Your previous account removal is still being finalized. Ask the Admin to complete it, then sign in again with OTP.');
+    } else {
+      message = L('इस मोबाइल नंबर से जुड़ा रिकॉर्ड जाँच के लिए लंबित है। अपने खाते की पहुँच बहाल करने के लिए व्यवस्थापक से संपर्क करें।',
+        'This mobile number needs an account review. Contact your administrator to restore access to your account.');
+    }
+    showStep(2);
+    document.getElementById('loginErr2').textContent = message;
+    toast(message);
+    return;
   } catch (error) {
     console.warn('[roster identity]', error?.code || error?.message);
-    message = L('खाते की जाँच पूरी नहीं हो सकी। फिर कोशिश करें या व्यवस्थापक से संपर्क करें।',
-      'We could not check your account. Try again or contact your administrator.');
+    message = String(error?.code||'').toLowerCase().includes('permission-denied')
+      ? L('पिछले खाते को हटाने की प्रक्रिया अभी पूरी हो रही हो सकती है। Admin से स्थिति जाँच करवाएँ और फिर OTP से लॉगिन करें।',
+          'A previous account removal may still be finishing. Ask the Admin to check its status, then sign in again with OTP.')
+      : L('खाते की जाँच पूरी नहीं हो सकी। फिर कोशिश करें या व्यवस्थापक से संपर्क करें।',
+          'We could not check your account. Try again or contact your administrator.');
   }
   showStep(2);
   document.getElementById('loginErr2').textContent = message;
@@ -956,54 +982,102 @@ try{
 }catch(e){}
 
 async function _submitManagerReg(){
+  if(window._managerRegistrationSubmitting) return;
+  window._managerRegistrationSubmitting=true;
   const field = id => document.getElementById(id)?.value.trim() || '';
   const designation = field('mgrDesignation');
   const section = field('mgrDepartment');
   const errorEl = document.getElementById('mgrRegErr');
+  const submitButton=document.getElementById('mgr-reg-submit');
+  if(errorEl){errorEl.textContent='';errorEl.classList.remove('show');}
+  if(submitButton){submitButton.disabled=true;submitButton.setAttribute('aria-busy','true');}
   try {
+    if(!window._managerRegistrationRequestId) window._managerRegistrationRequestId=_newRegistrationRequestId();
     const result = await window._fbCall('registerManagerCompany', {
       name: field('mgrName'), displayName: field('mgrCompany'),
       designation: designation === 'Others' ? field('mgrDesignationOther') : designation,
-      section: section === 'Others' ? field('mgrDepartmentOther') : section
+      section: section === 'Others' ? field('mgrDepartmentOther') : section,
+      requestId:window._managerRegistrationRequestId
     });
     if (!await launchVerifiedRosterSession(_loginMobile, result.employeeId)) {
-      throw Error(L('फिर से मोबाइल सत्यापित करें।', 'Verify your phone again to sign in.'));
+      if(errorEl){
+        errorEl.textContent=L('पंजीकरण सुरक्षित है, लेकिन कार्यस्थान लोड नहीं हुआ। इसी बटन से दोबारा कोशिश करें; OTP फिर से नहीं चाहिए।',
+          'Registration is saved, but the workspace did not load. Retry this button; you do not need another OTP.');
+        errorEl.classList.add('show');
+      }
+      return;
     }
     const analyticsUid=window._fbAuth?.currentUser?.uid;
     if(analyticsUid){
       void window.MP_LAUNCH_ANALYTICS?.trackOnce('manager_registration_success',analyticsUid);
       if(result.trialStarted===true) void window.MP_LAUNCH_ANALYTICS?.trackOnce('trial_started',analyticsUid);
     }
+    window._managerRegistrationRequestId=null;
     window.MP_LAUNCH_ONBOARDING?.start({trial:result.trialStarted===true});
   } catch (error) {
-    errorEl.textContent = error.message;
-    errorEl.classList.add('show');
+    if(errorEl){
+      const code=String(error?.code||'').toLowerCase();
+      const serverReference=String(error?.details?.reference || '').toUpperCase();
+      const reference=/^MP-[A-Z0-9]{8}$/.test(serverReference) ? serverReference :
+        'MP-'+(window.crypto?.randomUUID?.().slice(0,8)||Date.now().toString(36).slice(-8)).toUpperCase();
+      console.error('[manager registration failure]',{reference,code:code||'unknown'});
+      const message=code.includes('failed-precondition')
+        ? L('इस खाते या मोबाइल के लिए Admin जाँच ज़रूरी है। यदि अभी खाता हटाया गया है, Admin से हटाने की प्रक्रिया पूरी करवाएँ।',
+          'Admin review is required for this account or mobile. If the account was just removed, ask the Admin to finish that process.')
+        : code.includes('permission-denied')
+          ? L('पंजीकरण की अनुमति की पुष्टि नहीं हुई। OTP से दोबारा लॉगिन करें या Admin से संपर्क करें।',
+            'Registration permission could not be confirmed. Sign in again with OTP or contact the Admin.')
+          : code.includes('unauthenticated')
+            ? L('सत्यापित सत्र समाप्त हो गया। मोबाइल को दोबारा सत्यापित करके कोशिश करें।',
+              'Your verified session expired. Verify the mobile again and retry.')
+            : L('पंजीकरण पूरा नहीं हो सका। फिर कोशिश करें। सहायता से संपर्क करते समय यह संदर्भ दें: ',
+              'Registration could not be completed. Retry, and share this support reference if it continues: ')+reference;
+      errorEl.textContent=message;
+      errorEl.classList.add('show');
+    }
+  } finally {
+    window._managerRegistrationSubmitting=false;
+    if(submitButton){submitButton.disabled=false;submitButton.removeAttribute('aria-busy');}
   }
 }
 
 async function _submitMemberReg(){
+  if(window._memberRegistrationSubmitting) return;
+  window._memberRegistrationSubmitting=true;
+  const submitButton=document.getElementById('mem-reg-submit');
+  if(submitButton){submitButton.disabled=true;submitButton.setAttribute('aria-busy','true');}
+  const errorBox=document.getElementById('memRegErr');
+  if(errorBox){errorBox.textContent='';errorBox.classList.remove('show');}
+  try{
   const name=(document.getElementById('memName')?.value||'').trim();
   const comp=(document.getElementById('memCompany')?.value||'').trim();
   const managerId = (document.getElementById('memManagerPhone')?.value || '').trim();
   const errEl = document.getElementById('memRegErr');
   const mobile = _registrationPhoneKey(_loginMobile);
   if (!name || !mobile) {
-    errEl.textContent = L('नाम और सत्यापित मोबाइल ज़रूरी हैं।', 'Name and verified mobile are required.');
-    errEl.classList.add('show');
+    if(errEl){errEl.textContent = L('नाम और सत्यापित मोबाइल ज़रूरी हैं।', 'Name and verified mobile are required.');errEl.classList.add('show');}
     return;
   }
   const _memCode=(document.getElementById('memEmpCode')?.value||'').trim();
   if (!managerId) {
     try {
-      const profile = await window._fbCall('registerIndependent', {name, company: comp, code: _memCode});
-      if (await launchVerifiedRosterSession(_loginMobile, profile.empObjId)) {
-        const analyticsUid=window._fbAuth?.currentUser?.uid;
-        if(analyticsUid){
-          void window.MP_LAUNCH_ANALYTICS?.trackOnce('individual_registration_success',analyticsUid);
-          if(profile.paymentTrialGranted===true) void window.MP_LAUNCH_ANALYTICS?.trackOnce('trial_started',analyticsUid);
-        }
-        window.MP_LAUNCH_ONBOARDING?.start({trial:profile.paymentTrialGranted===true});
+      if(!window._individualRegistrationRequestId) window._individualRegistrationRequestId=_newRegistrationRequestId();
+      const result=await window._fbCall('registerIndependent',
+        {name,company:comp,code:_memCode,requestId:window._individualRegistrationRequestId});
+      const profile=result?.profile || result;
+      const trialStarted=result?.trialStarted===true || profile?.paymentTrialGranted===true;
+      if(!await launchVerifiedRosterSession(_loginMobile,profile?.empObjId || profile?.employeeId)){
+        if(errEl){errEl.textContent=L('पंजीकरण सुरक्षित है, लेकिन कार्यस्थान लोड नहीं हुआ। इसी बटन से दोबारा कोशिश करें; OTP फिर से नहीं चाहिए।',
+          'Registration is saved, but the workspace did not load. Retry this button; you do not need another OTP.');errEl.classList.add('show');}
+        return;
       }
+      const analyticsUid=window._fbAuth?.currentUser?.uid;
+      if(analyticsUid){
+        void window.MP_LAUNCH_ANALYTICS?.trackOnce('individual_registration_success',analyticsUid);
+        if(trialStarted) void window.MP_LAUNCH_ANALYTICS?.trackOnce('trial_started',analyticsUid);
+      }
+      window._individualRegistrationRequestId=null;
+      window.MP_LAUNCH_ONBOARDING?.start({trial:trialStarted});
     } catch (error) {
       if (errEl) { errEl.textContent = error.message; errEl.classList.add('show'); }
     }
@@ -1019,6 +1093,10 @@ async function _submitMemberReg(){
     setTimeout(() => { try { _watchApprovalStatus(mobile); } catch (error) {} }, 800);
   } catch (error) {
     if (errEl) { errEl.textContent = error.message; errEl.classList.add('show'); }
+  }
+  }finally{
+    window._memberRegistrationSubmitting=false;
+    if(submitButton){submitButton.disabled=false;submitButton.removeAttribute('aria-busy');}
   }
 }
 
@@ -1508,4 +1586,3 @@ try{
   
   
 }catch(e){}
-

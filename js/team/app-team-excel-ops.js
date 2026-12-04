@@ -671,9 +671,65 @@ async function viewSecurityLog(){
 // ════════════════════════════════════════
 // MODAL
 // ════════════════════════════════════════
+let _mpModalAccessibility=null;
+function _mpModalFocusable(root){
+  return [...root.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+    .filter(node=>!node.closest('[hidden],[inert],[aria-hidden="true"]') && node.getClientRects().length>0);
+}
+function _mpTrapModalTab(event){
+  if(event.key!=='Tab' || !_mpModalAccessibility) return;
+  const dialog=document.querySelector('#modalBody [role="dialog"]');
+  if(!dialog) return;
+  const items=_mpModalFocusable(dialog);
+  if(!items.length){event.preventDefault();dialog.focus();return;}
+  const first=items[0],last=items[items.length-1],active=document.activeElement;
+  if(event.shiftKey && (active===first || !dialog.contains(active))){event.preventDefault();last.focus();}
+  else if(!event.shiftKey && (active===last || !dialog.contains(active))){event.preventDefault();first.focus();}
+}
+function _mpRestoreModalBackground(){
+  if(!_mpModalAccessibility) return;
+  document.removeEventListener('keydown',_mpModalAccessibility.onKeydown,true);
+  for(const saved of _mpModalAccessibility.background){
+    if(!saved.node.isConnected) continue;
+    if('inert' in saved.node) saved.node.inert=saved.inert;
+    if(saved.hadInert) saved.node.setAttribute('inert','');
+    else if(!saved.inert) saved.node.removeAttribute('inert');
+    if(saved.ariaHidden===null) saved.node.removeAttribute('aria-hidden');
+    else saved.node.setAttribute('aria-hidden',saved.ariaHidden);
+  }
+  const focus=_mpModalAccessibility.previousFocus;
+  _mpModalAccessibility=null;
+  if(focus?.isConnected && typeof focus.focus==='function') focus.focus({preventScroll:true});
+}
+function _mpPrepareModalAccessibility(overlay){
+  if(!_mpModalAccessibility){
+    const previousFocus=document.activeElement;
+    const background=[...document.body.children].filter(node=>node!==overlay).map(node=>({
+      node,inert:!!node.inert,hadInert:node.hasAttribute('inert'),ariaHidden:node.getAttribute('aria-hidden')
+    }));
+    for(const saved of background){saved.node.inert=true;saved.node.setAttribute('aria-hidden','true');}
+    const onKeydown=event=>_mpTrapModalTab(event);
+    _mpModalAccessibility={previousFocus,background,onKeydown};
+    document.addEventListener('keydown',onKeydown,true);
+  }
+  overlay.setAttribute('aria-hidden','false');
+  const dialog=document.querySelector('#modalBody .modal');
+  if(!dialog) return;
+  dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');
+  if(!dialog.hasAttribute('tabindex')) dialog.setAttribute('tabindex','-1');
+  const title=dialog.querySelector('.modal-title,h1,h2');
+  if(title){
+    if(!title.id) title.id='mp-active-modal-title';
+    dialog.setAttribute('aria-labelledby',title.id);
+  }else dialog.setAttribute('aria-label','Dialog');
+  const first=_mpModalFocusable(dialog)[0];
+  (first||dialog).focus({preventScroll:true});
+}
 function openModal(html){
   document.getElementById('modalBody').innerHTML=`<div class="modal">${html}</div>`;
-  document.getElementById('overlay').classList.add('open');
+  const overlay=document.getElementById('overlay');
+  overlay.classList.add('open');
+  _mpPrepareModalAccessibility(overlay);
   try{ if(typeof window._renderTeamMsBar==='function') window._renderTeamMsBar(); }catch(e){}
   try{ history.pushState({ mp:true, tab:_currentTab, kind:'modal' }, ''); }catch(e){}
   // Translate all modal text when English is active
@@ -699,7 +755,8 @@ function openModal(html){
   }
 }
 function closeModal(){
-  try{ document.getElementById('overlay').classList.remove('open'); }catch(e){}
+  try{const overlay=document.getElementById('overlay');overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');}catch(e){}
+  _mpRestoreModalBackground();
   try{ if(document.body.classList.contains('sb-builder-open')) _sbLockLandscape(false); }catch(e){}
   try{ if(typeof window._renderTeamMsBar==='function') window._renderTeamMsBar(); }catch(e){}
 }

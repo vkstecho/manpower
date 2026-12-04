@@ -743,270 +743,170 @@ async function restoreEmployee(id, name){
 }
 
 // ── Manager: delete ALL team members (OTP verified) ──
-let _deleteAllConfirmResult = null;
 let _deleteAllInProgress = false;
-let _deleteAllMobile = ''; // mobile used for this OTP session
+let _deleteAllPending = null;
 
-/** Resolve a 10-digit manager mobile from SESSION / emp / known contacts */
 function _resolveManagerMobile(){
-  // Always last-10 digits. SESSION.mobile is often "+91XXXXXXXXXX" (12 digits) —
-  // old length===10 check failed and wrongly fell through to support UPI number.
-  const dig10 = (v) => {
-    const d = String(v||'').replace(/\D/g,'');
-    return d.length >= 10 ? d.slice(-10) : '';
-  };
-  let m = dig10(SESSION.mobile) || dig10(SESSION.phone);
-  if(m) return m;
-  // Login-time phone (most reliable for who is actually signed in)
-  try{ m = dig10(localStorage.getItem('mp_device_phone')); if(m) return m; }catch(e){}
-  try{ m = dig10(localStorage.getItem('mp_login_mobile')); if(m) return m; }catch(e){}
-  try{
-    const emp = (typeof myEmp==='function') ? myEmp() : null;
-    if(emp){
-      m = dig10(emp.phone || emp.mobile);
-      if(m) return m;
-    }
-  }catch(e){}
-  // NEVER use CFG.contactVivek / support UPI for security OTP
-  return '';
+  const user=window._fbAuth?.currentUser;
+  const phone=/^\+91([0-9]{10})$/.exec(user?.phoneNumber || '');
+  return user?.uid===SESSION.authUid && phone ? phone[1] : '';
+}
+
+function _deleteAllOperationKey(fingerprint){return 'mp-team-removal:'+SESSION.authUid+':'+fingerprint;}
+function _deleteAllPendingStorageKey(){return 'mp-team-removal-pending:'+SESSION.authUid;}
+function _deleteAllOperationId(fingerprint){
+  const key=_deleteAllOperationKey(fingerprint);
+  try{const existing=localStorage.getItem(key);if(/^[a-f0-9]{32}$/.test(existing||''))return existing;}catch(e){}
+  const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);
+  const id=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+  try{localStorage.setItem(key,id);}catch(e){}
+  return id;
+}
+function _saveDeleteAllPending(pending){try{localStorage.setItem(_deleteAllPendingStorageKey(),JSON.stringify({fingerprint:pending.fingerprint,memberCount:pending.memberCount,operation:pending.operation}));}catch(e){}}
+function _restoreDeleteAllPending(){try{const saved=JSON.parse(localStorage.getItem(_deleteAllPendingStorageKey())||sessionStorage.getItem(_deleteAllPendingStorageKey())||'null');return saved&&/^[a-f0-9]{64}$/.test(saved.fingerprint||'')&&/^[a-f0-9]{32}$/.test(saved.operation||'')&&Number(saved.memberCount)>0?saved:null;}catch(e){return null;}}
+function _clearDeleteAllPending(){try{localStorage.removeItem(_deleteAllPendingStorageKey());}catch(e){}try{sessionStorage.removeItem(_deleteAllPendingStorageKey());}catch(e){}}
+
+function _deleteAllModal(title,message,actions=''){
+  openModal('<div class="modal-handle"></div><div class="modal-title">'+escHtml(title)+'</div><div role="status" aria-live="polite" style="font-size:14px;color:var(--muted2);line-height:1.6;margin:12px 0">'+message+'</div>'+actions);
+}
+function _boundedDeleteAllCall(payload,timeoutMs=10000){
+  let timer;
+  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Object.assign(Error('The request timed out. Check its status before retrying.'),{code:'client-timeout'})),timeoutMs);});
+  return Promise.race([Promise.resolve().then(()=>window._fbCall('removeTeamMembers',payload)),timeout]).finally(()=>clearTimeout(timer));
 }
 
 async function startDeleteAllMembersFlow(){
-  if(SESSION.role !== 'manager' && !isMgr()){ toast(L('⚠️ यह केवल प्रबंधक कर सकते हैं','⚠️ Only Manager can do this')); return; }
-  const team = getEmps().filter(e => e.status !== 'left' && e.status !== 'resigned');
-  if(!team.length){ toast(L('ℹ️ हटाने हेतु कोई टीम सदस्य नहीं','ℹ️ No team members to delete')); return; }
-
-  let mobile = _resolveManagerMobile();
-
-  // If still no mobile — ask manager to enter it
-  if(mobile.length !== 10){
-    openModal(`<div class="modal-handle"></div>
-      <div class="modal-title">📱 Mobile Required for OTP</div>
-      <div style="font-size:13px;color:var(--muted2);margin-bottom:14px;line-height:1.5">
-        Profile पर mobile number नहीं मिला। OTP भेजने के लिए अपना 10-digit mobile डालें।
-        यह number session में save हो जाएगा।
-      </div>
-      <div class="field">
-        <label>Manager Mobile (10 digits)</label>
-        <input type="tel" id="delAllMobileInput" maxlength="10" inputmode="numeric" placeholder="10 digit mobile"
-          style="width:100%;font-size:18px;font-weight:800;letter-spacing:2px;text-align:center"
-          oninput="this.value=this.value.replace(/\\D/g,'').slice(0,10)">
-      </div>
-      <button class="submit-btn" style="margin-top:12px;background:#e11d48" onclick="_proceedDeleteAllWithEnteredMobile()">📲 Continue — Send OTP</button>
-      <button class="cancel-btn" style="margin-top:8px" onclick="closeModal()">Cancel</button>`);
-    return;
-  }
-
-  const ok = await confirmModal(
-    '⚠️ Delete entire team?',
-    `This will permanently remove <b style="color:#f43f5e">${team.length} members</b> from your team and clear their data from Team list.<br><br>
-     <b>Next step:</b> OTP will be sent to your registered mobile <b>+91-${mobile}</b>.`,
-    '📲 Continue — Send OTP',
-    'Cancel',
-    'big-btn red'
-  );
-  if(!ok) return;
-
-  mobile = String(mobile||'').replace(/\D/g,'').slice(-10);
-  _deleteAllMobile = mobile;
-  // Always keep session mobile as 10-digit login identity
-  SESSION.mobile = mobile;
-  try{ saveSession(); }catch(e){}
-  try{ localStorage.setItem('mp_login_mobile', mobile); }catch(e){}
-  await _openDeleteAllOtpModal(team.length, mobile);
-}
-
-async function _proceedDeleteAllWithEnteredMobile(){
-  const mobile = String(document.getElementById('delAllMobileInput')?.value||'').replace(/\D/g,'');
-  if(mobile.length !== 10){ toast(L('⚠️ 10 अंकों का valid mobile डालें','⚠️ Enter a valid 10-digit mobile')); return; }
-  const team = getEmps().filter(e => e.status !== 'left' && e.status !== 'resigned');
-  _deleteAllMobile = mobile;
-  SESSION.mobile = mobile;
-  try{ saveSession(); }catch(e){}
-  // Best-effort: update employee record phone
+  if(_deleteAllInProgress)return;
+  if((SESSION.role!=='manager'&&!(typeof isMgr==='function'&&isMgr()))||!SESSION.authUid){toast(L('यह सुविधा केवल Manager के लिए है','Only the signed-in Manager can do this'));return;}
+  _deleteAllInProgress=true;
+  const trigger=document.querySelector('.team-btn-delete'),triggerHtml=trigger?.innerHTML,triggerDisabled=!!trigger?.disabled;
+  if(trigger){trigger.disabled=true;trigger.setAttribute('aria-busy','true');trigger.textContent=L('टीम जाँची जा रही है…','Checking team…');}
   try{
-    if(SESSION.empObjId){
-      await fbUpdate('employees/'+SESSION.empObjId, { phone: mobile, mobile: mobile });
+    if(!_deleteAllPending)_deleteAllPending=_restoreDeleteAllPending();
+    const pendingStatus=await _boundedDeleteAllCall({action:'status',...(_deleteAllPending?.operation?{operation:_deleteAllPending.operation}:{})},10000);
+    if(_deleteAllPending && pendingStatus?.status==='not_found'){
+      try{localStorage.removeItem(_deleteAllOperationKey(_deleteAllPending.fingerprint));}catch(e){}
+      _deleteAllPending=null;_clearDeleteAllPending();
+    }else if(_deleteAllPending && pendingStatus?.status==='complete'){
+      await _completeDeleteAllRemoval(pendingStatus);return;
+    }else if(!_deleteAllPending && pendingStatus?.status==='complete'){
+      // A completed prior operation does not block a new, separately confirmed review.
+    }else if(pendingStatus?.status && pendingStatus.status!=='not_found' && !(pendingStatus.status==='stale'&&!_deleteAllPending)){
+      if(pendingStatus.operation){
+        _deleteAllPending={fingerprint:pendingStatus.fingerprint||_deleteAllPending?.fingerprint||'',memberCount:Number(pendingStatus.memberCount)||0,operation:pendingStatus.operation};
+        if(/^[a-f0-9]{64}$/.test(_deleteAllPending.fingerprint)&&_deleteAllPending.memberCount>0)_saveDeleteAllPending(_deleteAllPending);
+      }
+      _showDeleteAllStatus(pendingStatus);return;
     }
-  }catch(e){ console.warn('Could not save mobile to emp profile', e); }
-  closeModal();
-  await _openDeleteAllOtpModal(team.length, mobile);
+    const preview=await _boundedDeleteAllCall({action:'preview'},15000);
+    const count=Number(preview?.memberCount)||0;
+    if(!count){toast(L('हटाने के लिए सक्रिय सदस्य नहीं हैं','There are no active team members to remove'));return;}
+    _deleteAllPending={fingerprint:preview.fingerprint,memberCount:count,operation:_deleteAllOperationId(preview.fingerprint)};
+    _saveDeleteAllPending(_deleteAllPending);
+    _deleteAllModal(L('टीम के सदस्य हटाएँ','Remove team members'),
+      L('यह '+count+' सदस्यों को सक्रिय टीम roster से हटाएगा। ऐतिहासिक shifts, employee IDs और leave records सुरक्षित रहेंगे। पहले Manager phone OTP से फिर से verify किया जाएगा。','This will remove '+count+' members from the active team roster. Historical shifts, employee IDs and leave records will be preserved. Manager phone OTP re-verification is required.'),
+      '<button type="button" class="submit-btn" id="confirmDeleteAllMembers" onclick="_confirmDeleteAllWithOtp()">'+L('समीक्षा करें और जारी रखें','Review and continue')+'</button><button type="button" class="cancel-btn" onclick="_cancelDeleteAllFlow()">'+L('रद्द करें','Cancel')+'</button>');
+  }catch(error){console.error('[team removal preview]',error);toast(L('टीम की जाँच नहीं हो सकी। कनेक्शन जाँचकर फिर प्रयास करें।','Could not check the team. Check your connection and try again.'));}
+  finally{_deleteAllInProgress=false;if(trigger?.isConnected){trigger.disabled=triggerDisabled;trigger.removeAttribute('aria-busy');trigger.innerHTML=triggerHtml;}}
 }
 
-async function _openDeleteAllOtpModal(teamCount, mobile){
-  openModal(`<div class="modal-handle"></div>
-    <div class="modal-title">🔐 OTP Verify — Delete All Members</div>
-    <div style="font-size:12px;color:var(--muted2);margin-bottom:12px;line-height:1.5">
-      OTP will be sent to <b style="color:var(--text)">+91-${mobile}</b>. Enter it below to confirm deletion of <b style="color:#f43f5e">${teamCount}</b> members.
-    </div>
-    <div id="delAllStatus" style="font-size:12px;color:#f59e0b;margin-bottom:10px">⏳ Sending OTP…</div>
-    <div class="field">
-      <label>OTP (6 digits)</label>
-      <input type="text" id="delAllOtpInput" maxlength="6" inputmode="numeric" autocomplete="one-time-code" name="one-time-code" placeholder="••••••"
-        style="width:100%;letter-spacing:6px;font-size:20px;font-weight:900;text-align:center"
-        oninput="this.value=this.value.replace(/\\D/g,'').slice(0,6)">
-    </div>
-    <div id="recaptcha-container-delall"></div>
-    <button class="submit-btn" style="margin-top:12px;background:#e11d48" onclick="_confirmDeleteAllWithOtp()">🗑️ Verify OTP & Delete All</button>
-    <button class="cancel-btn" style="margin-top:8px" onclick="_resendDeleteAllOtp()">🔄 Resend OTP</button>
-    <button class="cancel-btn" style="margin-top:8px" onclick="_cancelDeleteAllFlow()">Cancel</button>`);
+function _cancelDeleteAllFlow(){if(_deleteAllInProgress)return;_deleteAllPending=null;_clearDeleteAllPending();closeModal();}
 
-  try{
-    _deleteAllConfirmResult = await _fbSendPhoneOtp('+91'+mobile, 'recaptcha-container-delall', '_fbRecaptchaDelAll');
-    const st = document.getElementById('delAllStatus');
-    if(st) st.innerHTML = '✅ OTP sent to +91-'+mobile;
-    toast(L('✅ ओटीपी भेजा गया','✅ OTP sent'));
-  }catch(err){
-    console.error('Delete-all OTP error', err);
-    const st = document.getElementById('delAllStatus');
-    if(st) st.innerHTML = '❌ '+_fbOtpErrorMessage(err);
-    toast(L('❌ ','❌ ')+_fbOtpErrorMessage(err));
-  }
+async function _refreshTeamAfterRemoval(){
+  const refresh=Promise.allSettled([typeof renderTeam==='function'?renderTeam():Promise.resolve(),typeof renderLeftMembers==='function'?renderLeftMembers():Promise.resolve(),typeof refreshAll==='function'?refreshAll():Promise.resolve(),typeof renderSchedule==='function'?renderSchedule():Promise.resolve()]);
+  let timer;
+  try{await Promise.race([refresh,new Promise(resolve=>{timer=setTimeout(resolve,12000);})]);}catch(error){console.warn('[team removal refresh]',error);}finally{clearTimeout(timer);}
 }
 
-async function _resendDeleteAllOtp(){
-  const mobile = _deleteAllMobile || _resolveManagerMobile();
-  if(mobile.length!==10){ toast(L('⚠️ प्रबंधक मोबाइल अनुपलब्ध','⚠️ Manager mobile missing')); return; }
-  const st = document.getElementById('delAllStatus');
-  if(st) st.textContent = '⏳ Resending OTP…';
-  try{
-    _deleteAllConfirmResult = await _fbSendPhoneOtp('+91'+mobile, 'recaptcha-container-delall', '_fbRecaptchaDelAll');
-    if(st) st.innerHTML = '✅ OTP resent to +91-'+mobile;
-    toast(L('✅ ओटीपी पुनः भेजा','✅ OTP resent'));
-  }catch(err){
-    if(st) st.innerHTML = '❌ '+_fbOtpErrorMessage(err);
-    toast(L('❌ ','❌ ')+_fbOtpErrorMessage(err));
-  }
+async function _completeDeleteAllRemoval(result){
+  const operation=result?.operation||_deleteAllPending?.operation;
+  if(!operation){_showDeleteAllStatus({status:'reconciliation_required',removedCount:result?.removedCount,memberCount:result?.memberCount});return false;}
+  let verified;
+  try{verified=await _boundedDeleteAllCall({action:'status',operation},12000);}catch(error){console.error('[team removal completion readback]',error);_showDeleteAllStatus({status:'processing',retryAvailable:false,removedCount:result?.removedCount,memberCount:result?.memberCount});return false;}
+  if(verified?.status!=='complete'||Number(verified.memberCount)!==Number(verified.removedCount)){_showDeleteAllStatus(verified?.status?verified:{status:'reconciliation_required'});return false;}
+  result=verified;
+  const pending=_deleteAllPending;
+  if(pending){try{localStorage.removeItem(_deleteAllOperationKey(pending.fingerprint));}catch(e){}}
+  _deleteAllPending=null;_clearDeleteAllPending();closeModal();await _refreshTeamAfterRemoval();
+  const count=Number(result?.removedCount)||0;toast(L(count+' सदस्य सक्रिय roster से हटाए गए। इतिहास सुरक्षित है।',count+' members were removed from the active roster. History was preserved.'));
 }
 
-function _cancelDeleteAllFlow(){
-  _deleteAllConfirmResult = null;
-  _deleteAllMobile = '';
-  try{ if(window._fbRecaptchaDelAll){ window._fbRecaptchaDelAll.clear(); window._fbRecaptchaDelAll=null; } }catch(e){}
-  closeModal();
+function _restartDeleteAllReview(){if(_deleteAllInProgress)return;_deleteAllPending=null;_clearDeleteAllPending();closeModal();void startDeleteAllMembersFlow();}
+function _deleteAllProgressMarkup(done,total){
+  const safeTotal=Math.max(0,Math.floor(Number(total)||0)),safeDone=Math.max(0,Math.min(safeTotal,Math.floor(Number(done)||0)));
+  if(!safeTotal)return '';
+  return '<progress id="deleteAllProgressBar" max="'+safeTotal+'" value="'+safeDone+'" aria-label="'+L('सदस्य हटाने की प्रगति','Member removal progress')+'" style="display:block;width:100%;height:10px;margin:12px 0 5px;accent-color:var(--m1)"></progress><div id="deleteAllProgressLabel" style="font-size:12px;font-weight:750;color:var(--muted2)">'+L(safeDone+' / '+safeTotal+' सदस्य अपडेट','Updating '+safeDone+' of '+safeTotal+' members')+'</div>';
+}
+function _updateDeleteAllProgress(status){
+  const bar=document.getElementById('deleteAllProgressBar'),label=document.getElementById('deleteAllProgressLabel');
+  if(!bar&&!label)return;
+  const total=Math.max(0,Math.floor(Number(status?.memberCount)||Number(bar?.max)||0)),done=Math.max(0,Math.min(total,Math.floor(Number(status?.removedCount)||0)));
+  if(bar&&total){bar.max=total;bar.value=done;bar.setAttribute('aria-valuenow',String(done));}
+  if(label)label.textContent=L(done+' / '+total+' सदस्य अपडेट','Updating '+done+' of '+total+' members');
+}
+function _showDeleteAllStatus(status){
+  if(status?.status==='complete'){void _completeDeleteAllRemoval(status);return;}
+  const busy=status?.status==='processing'&&!status.retryAvailable,stale=status?.status==='stale',changed=Number(status?.removedCount)||0;
+  const title=busy?L('सदस्य हटाए जा रहे हैं','Removal is processing'):L('हटाने की स्थिति','Removal status');
+  const text=busy?L('सर्वर सुरक्षित रूप से काम कर रहा है। कृपया कुछ क्षण बाद स्थिति जाँचें।','The server is processing safely. Check status again shortly.'):
+    stale?L(changed+' सदस्य पहले ही सक्रिय roster से हटाए गए; बाकी नहीं बदले। नई roster जाँच से पहले कुछ भी फिर से नहीं हटेगा।',changed+' members were already removed from the active roster; the remaining records were not changed. Review the roster before starting again.'):
+    L(changed+' सदस्यों की पुष्टि हो चुकी है। स्थिति जाँचें या उसी सुरक्षित operation को retry करें।',changed+' member updates are confirmed. Check status or retry the same safe operation.');
+  const actions='<button type="button" class="submit-btn" onclick="_checkDeleteAllRemovalStatus()">'+L('स्थिति जाँचें','Check status')+'</button>'+
+    (status?.retryAvailable?'<button type="button" class="submit-btn" onclick="_confirmDeleteAllWithOtp()">'+L('OTP verify करके इसी operation को retry करें','Verify OTP and retry this operation')+'</button>':'')+
+    (stale?'<button type="button" class="submit-btn" onclick="_restartDeleteAllReview()">'+L('Roster की नई जाँच','Review roster again')+'</button>':'')+
+    '<button type="button" class="cancel-btn" onclick="closeModal()">'+L('बंद करें','Close')+'</button>';
+  _deleteAllModal(title,text+_deleteAllProgressMarkup(status?.removedCount,status?.memberCount),actions);
+}
+
+async function _checkDeleteAllRemovalStatus(){
+  const pending=_deleteAllPending;if(!pending||_deleteAllInProgress)return;
+  _deleteAllInProgress=true;
+  try{const status=await _boundedDeleteAllCall({action:'status',operation:pending.operation},10000);_showDeleteAllStatus(status);}
+  catch(error){console.error('[team removal status]',error);_deleteAllModal(L('स्थिति उपलब्ध नहीं','Status unavailable'),L('कनेक्शन विफल हुआ। डेटा बदलने की पुष्टि नहीं हुई है। फिर से स्थिति जाँचें।','The connection failed. No data change has been confirmed. Check the status again.'));
+  }finally{_deleteAllInProgress=false;}
 }
 
 async function _confirmDeleteAllWithOtp(){
-  if(_deleteAllInProgress) return;
-  const otp = (document.getElementById('delAllOtpInput')?.value||'').trim();
-  if(otp.length !== 6){ toast(L('⚠️ 6 अंकों का ओटीपी दर्ज करें','⚠️ Enter 6-digit OTP')); return; }
-  if(!_deleteAllConfirmResult){ toast(L('⚠️ ओटीपी सत्र समाप्त — फिर शुरू करें','⚠️ OTP session expired — start again')); return; }
-
-  _deleteAllInProgress = true;
-  const st = document.getElementById('delAllStatus');
-  if(st) st.textContent = '⏳ Verifying OTP…';
-
+  const pending=_deleteAllPending;if(!pending||_deleteAllInProgress)return;
+  _deleteAllInProgress=true;
+  let stopStatusPolling=false,pollTimer=null,pollRunning=false;
+  const button=document.getElementById('confirmDeleteAllMembers');if(button){button.disabled=true;button.textContent=L('जाँच और सुरक्षित processing जारी है…','Verifying and processing safely…');}
   try{
-    await _fbVerifyPhoneOtp(_deleteAllConfirmResult, otp);
-  }catch(err){
-    _deleteAllInProgress = false;
-    console.error(err);
-    const msg = _fbOtpErrorMessage(err);
-    toast(L('❌ ','❌ ')+msg);
-    if(st) st.textContent = '❌ '+msg;
-    return;
-  }
-
-  // OTP OK — delete all team members owned by this manager
-  if(st) st.textContent = '⏳ Deleting members…';
-  const team = getEmps();
-  let removed = 0, failed = 0;
-  const mgrKey = (_deleteAllMobile || SESSION.mobile) ? _normMobileKey(_deleteAllMobile || SESSION.mobile) : '';
-  try{
-    if(typeof backupBeforeAccountDelete==='function'){
-      await backupBeforeAccountDelete({
-        mobile: mgrKey || (SESSION.mobile||''),
-        deletedBy: SESSION.name || 'manager',
-        reason: 'delete_all_members',
-        company: SESSION.company || SESSION.companyId || '',
-        managerName: SESSION.name || '',
-        employees: team.slice()
-      });
-    }
-  }catch(_bak){ console.warn('[deleteAll] backup', _bak); }
-
-  const removedIds = new Set();
-  const removedCodes = new Set();
-  for(const emp of team){
-    try{
-      // safety: only own team
-      if(mgrKey && emp.managerId && emp.managerId !== mgrKey) continue;
+    const mobile=_resolveManagerMobile();
+    if(!/^\d{10}$/.test(mobile))throw Error(L('Manager profile में verified mobile number उपलब्ध नहीं है।','A verified mobile number is not available in the Manager profile.'));
+    closeModal();
+    const verified=await window._openQuickPhoneReauth?.(mobile);
+    if(!verified)throw Error(L('Phone verification पूरी नहीं हुई। कोई बदलाव नहीं किया गया।','Phone verification was not completed. No change was made.'));
+    _deleteAllModal(L('सदस्य सुरक्षित रूप से हटाए जा रहे हैं','Removing members safely'),L('OTP सत्यापित है। सक्रिय roster अपडेट हो रहा है; historical shifts और balances सुरक्षित रहेंगे।','OTP is verified. Updating the active roster; historical shifts and balances remain preserved.')+_deleteAllProgressMarkup(0,pending.memberCount));
+    const pollStatus=async()=>{
+      if(stopStatusPolling||pollRunning)return;
+      pollRunning=true;
       try{
-        if(typeof fbRemove === 'function') await fbRemove('employees/'+emp.id);
-        else await fbSet('employees/'+emp.id, null);
-      }catch(rmErr){
-        // fallback null write
-        try{ await fbSet('employees/'+emp.id, null); }catch(e2){ throw rmErr; }
-      }
-      removedIds.add(String(emp.id));
-      if(emp.empId) removedCodes.add(String(emp.empId).trim().toUpperCase());
-      removed++;
-    }catch(e){
-      failed++;
-      console.error('delete member', emp.id, e);
+        const status=await _boundedDeleteAllCall({action:'status',operation:pending.operation},8000);
+        _updateDeleteAllProgress(status);
+        if(!stopStatusPolling&&(status?.status==='processing'||status?.status==='not_found'))pollTimer=setTimeout(pollStatus,3000);
+      }catch(error){if(!stopStatusPolling)pollTimer=setTimeout(pollStatus,5000);}
+      finally{pollRunning=false;}
+    };
+    pollTimer=setTimeout(pollStatus,2000);
+    let result;
+    try{result=await _boundedDeleteAllCall({action:'execute',operation:pending.operation,fingerprint:pending.fingerprint},25000);}
+    catch(error){
+      if(error?.code==='functions/failed-precondition'&&/team changed|roster changed/i.test(error.message||''))throw error;
+      const status=await _boundedDeleteAllCall({action:'status',operation:pending.operation},10000).catch(()=>null);
+      if(status?.status==='complete'){result=status;}
+      else{_showDeleteAllStatus(status||{status:'processing',retryAvailable:false});return;}
     }
-  }
-  // _cache.employees is an ARRAY — must filter, not delete by id key
-  try{
-    if(_cache && Array.isArray(_cache.employees)){
-      _cache.employees = _cache.employees.filter(e => {
-        if(!e) return false;
-        if(removedIds.has(String(e.id))) return false;
-        if(e.empId && removedCodes.has(String(e.empId).trim().toUpperCase())) return false;
-        // also drop any remaining roster under this manager
-        if(mgrKey && e.managerId && String(e.managerId) === String(mgrKey) && !removedIds.has(String(e.id))){
-          // keep only if delete failed for this one
-          return true;
-        }
-        return true;
-      });
-      // Second pass: drop all that we successfully removed by manager scope
-      if(removed > 0 && failed === 0 && mgrKey){
-        _cache.employees = _cache.employees.filter(e => {
-          if(!e) return false;
-          if(removedIds.has(String(e.id))) return false;
-          if(e.empId && removedCodes.has(String(e.empId).trim().toUpperCase())) return false;
-          const mid = (typeof _normMobileKey==='function'?_normMobileKey(e.managerId||''):String(e.managerId||''));
-          if(mid && mid === mgrKey) return false; // full wipe of this manager's roster on total success
-          return true;
-        });
-      }
-    } else if(_cache && _cache.employees && typeof _cache.employees === 'object'){
-      removedIds.forEach(id => { try{ delete _cache.employees[id]; }catch(e){} });
-    }
-  }catch(e){ console.warn('[deleteAll] cache cleanup', e); }
-
-  // Optional: strip schedule entries for deleted emp ids (best-effort)
-  try{
-    const schedules = getSchedules() || {};
-    for(const mk of Object.keys(schedules)){
-      const month = schedules[mk];
-      if(!month || typeof month !== 'object') continue;
-      let changed = false;
-      const copy = { ...month };
-      team.forEach(emp=>{
-        if(copy[emp.id]){ delete copy[emp.id]; changed = true; }
-        if(emp.empId && copy[emp.empId]){ delete copy[emp.empId]; changed = true; }
-      });
-      if(changed){
-        await fbSet('schedules/'+mk, copy);
-        if(_cache && _cache.schedules) _cache.schedules[mk] = copy;
-      }
-    }
-  }catch(e){ console.warn('schedule cleanup', e); }
-
-  _deleteAllConfirmResult = null;
-  _deleteAllInProgress = false;
-  _deleteAllMobile = '';
-  try{ if(window._fbRecaptchaDelAll){ window._fbRecaptchaDelAll.clear(); window._fbRecaptchaDelAll=null; } }catch(e){}
-  closeModal();
-  toast(L('🗑️ ','🗑️ ')+removed+L(' सदस्य हटाए',' members deleted') + (failed ? L(', ',' , ')+failed+L(' विफल',' failed') : ''));
-  try{ renderTeam(); }catch(e){}
-  try{ refreshAll(); }catch(e){}
-  try{ if(typeof renderSchedule==='function') renderSchedule(); }catch(e){}
+    if(result?.status==='complete')await _completeDeleteAllRemoval(result);
+    else _showDeleteAllStatus(result||{status:'processing',retryAvailable:false});
+  }catch(error){
+    console.error('[team removal]',error);
+    const status=await _boundedDeleteAllCall({action:'status',operation:pending.operation},10000).catch(()=>null);
+    if(status?.status==='complete'){await _completeDeleteAllRemoval(status);return;}
+    if(status&&status.status!=='not_found'){_showDeleteAllStatus(status);return;}
+    _deleteAllModal(L('सदस्य नहीं हटाए गए','Members were not removed'),escHtml(String(error?.message||error)),'<button type="button" class="cancel-btn" onclick="closeModal()">'+L('बंद करें','Close')+'</button>');
+  }finally{stopStatusPolling=true;clearTimeout(pollTimer);_deleteAllInProgress=false;}
 }
-
-
 
 /** Normalize Excel header cell for matching */
 function _normHeaderCell(h){
@@ -1608,8 +1508,9 @@ function confirmBulkDeleteTeamMs(){
       </select>
     </div>
     <button class="big-btn red" id="bulkDelBtn" onclick="bulkArchiveTeamMs()">✅ ${en?'Yes, remove selected':'हाँ, चयनित हटाएँ'}</button>
-    <button class="cancel-btn" onclick="closeModal()">${en?'Cancel':'रद्द करें'}</button>
+    <button class="cancel-btn" onclick="closeModal();_renderTeamMsBar()">${en?'Cancel':'रद्द करें'}</button>
   </div>`);
+  try{ if(typeof _renderTeamMsBar==='function') _renderTeamMsBar(); }catch(e){}
 }
 
 async function bulkArchiveTeamMs(){
@@ -1622,34 +1523,54 @@ async function bulkArchiveTeamMs(){
   const reason = reasonSel ? reasonSel.value : 'terminated';
   const all = (typeof getEmps==='function'?getEmps():[]) || (_cache.employees||[]);
   let ok = 0, fail = 0;
+  const failedIds = new Set();
+  const succeededIds = new Set();
   for(const id of ids){
     try{
       const emp = all.find(e=>e && String(e.id)===String(id));
-      if(!emp){ fail++; continue; }
+      if(!emp){ fail++; failedIds.add(String(id)); continue; }
       // Managers may only remove their own team members
       if(!isAdmin() && isMgr()){
         const myKey = (typeof _normMobileKey==='function'?_normMobileKey(SESSION.mobile||''):String(SESSION.mobile||'').replace(/\D/g,'').slice(-10));
         const mid = (typeof _normMobileKey==='function'?_normMobileKey(emp.managerId||''):String(emp.managerId||'').replace(/\D/g,'').slice(-10));
-        if(mid && myKey && mid !== myKey){ fail++; continue; }
+        if(mid && myKey && mid !== myKey){ fail++; failedIds.add(String(id)); continue; }
         // Don't let manager delete themselves / other managers via bulk
         const al = String(emp.accessLevel||emp.role||'').toLowerCase();
-        if(al==='manager' || emp.isTeamManager){ fail++; continue; }
+        if(al==='manager' || emp.isTeamManager){ fail++; failedIds.add(String(id)); continue; }
       }
       await _archiveOneEmployeeSilent(emp, reason);
       ok++;
+      succeededIds.add(String(id));
     }catch(err){
       console.warn('[bulkArchive]', id, err);
       fail++;
+      failedIds.add(String(id));
     }
   }
-  try{ if(typeof _teamMsSelected!=='undefined') _teamMsSelected.clear(); }catch(e){}
-  try{ if(typeof _teamMsMode!=='undefined') _teamMsMode = false; }catch(e){}
-  try{ if(typeof loadEmployees==='function') await loadEmployees(); }catch(e){}
+  let rosterReadback=false,activeIds=new Set();
+  try{
+    if(typeof getEmps==='function'){
+      if(typeof refreshAll==='function') refreshAll();
+      activeIds=new Set((getEmps()||[]).filter(e=>e&&e.id).map(e=>String(e.id)));
+      rosterReadback=true;
+      for(const id of ids) if(activeIds.has(String(id))) failedIds.add(String(id));
+    }
+  }catch(e){ console.warn('[bulkArchive readback]',e); }
+  if(!rosterReadback) ids.forEach(id=>failedIds.add(String(id)));
+  const unresolved=ids.filter(id=>failedIds.has(String(id))||!succeededIds.has(String(id)));
+  const verifiedComplete=rosterReadback&&unresolved.length===0&&fail===0&&succeededIds.size===ids.length;
+  if(verifiedComplete){
+    try{ if(typeof _teamMsSelected!=='undefined') _teamMsSelected.clear(); }catch(e){}
+    try{ if(typeof _teamMsMode!=='undefined') _teamMsMode = false; }catch(e){}
+  }else{
+    try{ _teamMsSelected=new Set(unresolved.length?unresolved:ids); }catch(e){}
+    try{ _teamMsMode = true; }catch(e){}
+  }
   try{ if(typeof invalidateShiftCache==='function') invalidateShiftCache(); }catch(e){}
   try{ closeModal(); }catch(e){}
   try{ if(typeof renderTeam==='function') renderTeam(); }catch(e){}
   try{ if(typeof _renderTeamMsBar==='function') _renderTeamMsBar(); }catch(e){}
-  if(fail) toast(L('⚠️ ','⚠️ ')+ok+L(' हटाए, ',' removed, ')+fail+L(' विफल',' failed'));
+  if(!verifiedComplete) toast(L('⚠️ ','⚠️ ')+ok+L(' हटाए, ',' removed, ')+fail+L(' विफल। बाकी सदस्य चयनित हैं।',' failed. Remaining members stay selected.'));
   else toast('✅ '+ok+L(' सदस्य हटाए गए',' member(s) removed'));
 }
 
@@ -1672,9 +1593,8 @@ async function _archiveOneEmployeeSilent(emp, reason){
     const leftKey = id;
     await fbUpdate('leftEmployees/'+leftKey, leftRec).catch(()=>fbSet('leftEmployees/'+leftKey, leftRec));
   }catch(e){ console.warn('[archive silent] leftEmployees', e); }
-  // Mark / remove employee row — clear phone so OTP cannot match this roster row
-  try{
-    await fbUpdate('employees/'+id, {
+  // Archive the roster row in place so historical references remain valid.
+  await fbUpdate('employees/'+id, {
       status: 'left_team',
       leftAt,
       leftReason: reason || 'terminated',
@@ -1684,10 +1604,7 @@ async function _archiveOneEmployeeSilent(emp, reason){
       mobile: null,
       previousPhone: phone || null,
       forceFreshLogin: true
-    });
-  }catch(e){
-    try{ if(typeof fbRemove==='function') await fbRemove('employees/'+id); }catch(e2){ throw e; }
-  }
+  });
   // mobileUsers: free the number (strong tombstone) so next OTP requires registration
   try{
     if(typeof _unlinkMobileUserOnLeave==='function'){

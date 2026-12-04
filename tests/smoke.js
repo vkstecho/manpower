@@ -38,18 +38,25 @@ for (const f of files) {
   ok(f + ' brace balance', Math.abs(opens - closes) <= 2);
 }
 
-console.log('2) Rules: no hard-coded admin phone');
-const rules = fs.readFileSync(path.join(root, 'database.rules.json'), 'utf8');
-ok('rules JSON parse', !!JSON.parse(rules));
-ok('no 8929397949 in rules', !rules.includes('8929397949'));
-ok('claims admin still present', rules.includes('auth.token.admin'));
-ok('claims manager still present', rules.includes('auth.token.manager'));
+console.log('2) Candidate RTDB Rules require scoped access');
+const rulesPath = process.env.MP_DATABASE_RULES || path.join(root, '..', 'backend', 'database.rules.json');
+const rulesText = fs.readFileSync(rulesPath, 'utf8');
+const { rules } = JSON.parse(rulesText);
+ok('unauthenticated root access denied', rules['.read'] === false && rules['.write'] === false);
+ok('rules contain no hard-coded mobile identifier', !/['"][6-9][0-9]{9}['"]/.test(rulesText));
+ok('employee access checks account session and stored roles', ['accountSecurity', 'admins', 'managers'].every(role => JSON.stringify(rules.employees).includes(role)));
+ok('employee writes are not granted collection-wide', rules.employees['.write'] === false);
+ok('manager roster lookup is indexed', rules.employees['.indexOn'].includes('managerUid'));
+ok('payment verification receipts reject collection-wide writes', rules.verifiedPaymentReceipts['.write'] === false);
 
 console.log('3) Version alignment');
+const version = fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim();
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
 const cfg = fs.readFileSync(path.join(root, 'js/config/config.js'), 'utf8');
 const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-ok('APP_VERSION 5.1.0', cfg.includes('APP_VERSION:"5.1.0"'));
-ok('SW_VERSION 5.1.0', sw.includes("SW_VERSION = '5.1.0'"));
+ok('frontend config matches VERSION', cfg.includes(`APP_VERSION:"${version}"`));
+ok('worker matches VERSION', sw.includes(`SW_VERSION = '${version}'`));
+ok('manifest matches VERSION and opens the app route', manifest.version === version && manifest.start_url === '/app.html');
 
 console.log('4) app.html loads new modules');
 const html = fs.readFileSync(path.join(root, 'app.html'), 'utf8');

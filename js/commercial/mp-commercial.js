@@ -295,7 +295,7 @@
     const term = period === 'annual' ? 'annual' : 'monthly';
     const plans = cat.plans.filter(plan => (plan.id !== 'individual') === isTeamPayer());
     // Fail closed for live ManPower payments until merchant SaaS authorization is recorded.
-    const merchantAuthorized=cfg.manpowerMerchantAuthorized===true;
+    const merchantAuthorized=MP_CFG.PAYMENT_COLLECTION_ENABLED===true && cfg.manpowerMerchantAuthorized===true;
     const paymentMode=cfg.paymentMode;
     const automatic=merchantAuthorized && paymentMode==='dynamic_api' && SESSION.role==='manager' && cfg.activationMode==='automatic' && ['included','none'].includes(cat.taxMode);
     const hostedManual=merchantAuthorized && paymentMode==='hosted_manual';
@@ -315,7 +315,7 @@
       +(isTeamPayer()?'<p>'+L('मैनेजर की एक सदस्यता में खरीदी गई सीमा के भीतर अधिकृत टीम सदस्य शामिल हैं। सदस्यों को उनकी भूमिका के अनुसार पहुँच मिलती है।',
         'One Manager subscription covers authorized team members within the purchased plan limit. Members receive access according to their role.')+'</p>':'')
       +'<p>'+L('Home और My Shift मुफ़्त हैं।','Home and My Shift remain free.')+'</p><p data-mp-trial-info hidden></p>'
-      +(SESSION.role==='manager'?'<button type="button" class="cancel-btn" data-mp-check-payment>'+L('भुगतान स्थिति जाँचें','Check payment status')+'</button><p aria-live="polite" data-mp-payment-notice></p>':'')+support+'</section>');
+      +(automatic?'<button type="button" class="cancel-btn" data-mp-check-payment>'+L('भुगतान स्थिति जाँचें','Check payment status')+'</button><p aria-live="polite" data-mp-payment-notice></p>':'')+support+'</section>');
     for (const button of document.querySelectorAll('.mp-plan-dialog [data-plan-period]')) {
       button.onclick=()=>openMemberPayPlans(button.dataset.planPeriod,cfg);
     }

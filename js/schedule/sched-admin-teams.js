@@ -177,6 +177,90 @@ async function routeProtectedManagerRemoval(phone,name){
   return false;
 }
 
+const adminMemberRemovalKey='mp_pending_admin_member_removal_636';
+async function routeProtectedMemberRemoval(mobileKey,name){
+  if(!isAdmin()) return true;
+  try{
+    const pending=JSON.parse(localStorage.getItem(adminMemberRemovalKey)||'null');
+    if(pending){
+      toast(pending.adminUid===SESSION.authUid
+        ? L('An earlier Member removal is pending. Retry it from the Admin Roster first.',
+            'An earlier Member removal is pending. Retry it from the Admin Roster first.')
+        : L('A Member removal is pending under another Admin session. Resume it with that account first.',
+            'A Member removal is pending under another Admin session. Resume it with that account first.'));
+      return true;
+    }
+  }catch(error){
+    toast(L('Could not read safe removal recovery state. No records were changed.',
+      'Could not read safe removal recovery state. No records were changed.'));
+    return true;
+  }
+  const normalize=value=>String(value||'').replace(/[^0-9]/g,'').replace(/^91(?=[0-9]{10}$)/,'');
+  const phone=normalize(mobileKey), profiles=await fbGet('mobileUsers') || {};
+  if(phone.length!==10){
+    toast(L('The mobile number could not be verified. No records were changed.',
+      'The mobile number could not be verified. No records were changed.'));
+    return true;
+  }
+  const matching=Object.entries(profiles).filter(([key,row])=>normalize(key)===phone || normalize(row?.mobile)===phone);
+  const linked=matching.filter(([,row])=>row?.accountUid || row?.empObjId || row?.employeeId);
+  if(linked.length){
+    const uids=[...new Set(linked.map(([,row])=>row.accountUid).filter(Boolean))];
+    const valid=linked.filter(([,row])=>typeof row.accountUid==='string' && row.accountUid &&
+      String(row.role||'').toLowerCase()==='member');
+    if(uids.length!==1 || valid.length!==linked.length){
+      toast(L('Review this account in Admin Roster before deletion.','Review this account in Admin Roster before deletion.'));
+      return true;
+    }
+    const uid=uids[0];
+    try{
+      const plan=await window._fbCall('removeAdminMemberAccount',{action:'preview',uid});
+      const label=name || valid[0][1].name || uid;
+      const confirmed=await confirmModal(L('Remove Member account','Remove Member account'),
+        escHtml(label)+' · '+L('employee identity and historical schedule data will be retained.',
+          'employee identity and historical schedule data will be retained.'),
+        L('Remove Member','Remove Member'),L('Cancel','Cancel'));
+      if(!confirmed) return true;
+      const request={action:'execute',uid,fingerprint:plan.fingerprint,
+        operation:crypto.randomUUID().replace(/-/g,''),adminUid:SESSION.authUid};
+      try{localStorage.setItem(adminMemberRemovalKey,JSON.stringify(request));}
+      catch(error){toast(L('Could not save recovery state. Nothing was removed.','Could not save recovery state. Nothing was removed.'));return true;}
+      await reconcileAdminMemberRemoval(request,label);
+    }catch(error){toast(error?.message||L('Member removal could not be verified.','Member removal could not be verified.'));}
+    return true;
+  }
+  const employees=await fbGet('employees');
+  const matches=Object.entries(employees||{}).filter(([,row])=>row && normalize(row.phone||row.mobile)===phone &&
+    !['removed','left_team','left','resigned','archived'].includes(row.status));
+  if(matches.length){
+    toast(L('An employee identity exists without a verified mobile profile. Review Admin Roster; no records were changed.',
+      'An employee identity exists without a verified mobile profile. Review Admin Roster; no records were changed.'));
+    return true;
+  }
+  return false;
+}
+
+async function reconcileAdminMemberRemoval(request,label){
+  if(!isAdmin() || (request?.adminUid && request.adminUid!==SESSION.authUid)) return;
+  try{
+    const result=await window._fbCall('removeAdminMemberAccount',request);
+    if(result.status==='complete'){
+      const pending=JSON.parse(localStorage.getItem(adminMemberRemovalKey)||'null');
+      if(pending?.operation===request.operation) localStorage.removeItem(adminMemberRemovalKey);
+      toast(L('Member removed. Historical records and identity were retained.',
+        'Member removed. Historical records and identity were retained.'));
+      await renderAdminTeamHierarchy();
+    }else{
+      toast(L('Removal is recorded but session revocation is pending. Retry this operation.',
+        'Removal is recorded but session revocation is pending. Retry this operation.'));
+      void renderAdminTeamHierarchy();
+    }
+  }catch(error){
+    toast((label?label+': ':'')+(error?.message||L('Removal is pending. Retry the same operation.',
+      'Removal is pending. Retry the same operation.')));
+  }
+}
+
 async function deleteManagerWithTeam(uid,name,scope){
   if(!isAdmin()) return;
   try{
@@ -249,12 +333,20 @@ async function renderAdminTeamHierarchy(){
     const pendingRemovals=new Map((result.pendingRemovals || []).map(entry=>[entry.operation,{action:'execute',...entry}]));
     const localRequest=JSON.parse(sessionStorage.getItem(managerRemovalKey) || 'null');
     if(localRequest) pendingRemovals.set(localRequest.operation,localRequest);
+    let pendingMemberRequest=null;
+    try{pendingMemberRequest=JSON.parse(localStorage.getItem(adminMemberRemovalKey)||'null');}catch(e){}
     host.innerHTML='<p><button type="button" data-roster-op="refresh">'+L('रोस्टर रीफ़्रेश करें','Refresh roster')+'</button>'+
       [...pendingRemovals.keys()].map(operation=>' <button type="button" data-roster-op="retry" data-removal="'+escHtml(operation)+'">'+
         L('सत्र हटाना फिर आज़माएँ','Retry session removal')+' · '+escHtml(operation.slice(0,8))+'</button>').join('')+'</p>'+
       (groups || '<p>'+L('कोई सत्यापित मैनेजर नहीं','No verified Managers')+'</p>')+
       (others.length?'<details class="card"><summary>'+L('स्वतंत्र / असत्यापित टीम लिंक','Independent / unverified team links')+
         ' · '+others.length+'</summary>'+others.map(rosterRow).join('')+'</details>':'');
+    if(pendingMemberRequest && pendingMemberRequest.adminUid===SESSION.authUid){
+      const retryMember=document.createElement('button');
+      retryMember.type='button';retryMember.dataset.rosterOp='retry-member-removal';
+      retryMember.textContent=L('Retry Member removal','Retry Member removal');
+      host.insertBefore(retryMember,host.firstChild);
+    }
     host.onclick=event=>{
       if(!isAdmin() || SESSION.authUid!==uid) return;
       const button=event.target.closest('[data-roster-op]');
@@ -272,6 +364,9 @@ async function renderAdminTeamHierarchy(){
       if(button.dataset.rosterOp==='retry'){
         const pending=pendingRemovals.get(button.dataset.removal);
         if(pending) void reconcileManagerRemoval(pending);
+      }
+      if(button.dataset.rosterOp==='retry-member-removal' && pendingMemberRequest){
+        void reconcileAdminMemberRemoval(pendingMemberRequest);
       }
     };
   }catch(error){
@@ -368,33 +463,18 @@ try{
   const ts=parseInt(rec&&(rec.teamSize!=null?rec.teamSize:(rec.maxMembers!=null?rec.maxMembers:rec.planMaxMembers)),10)||0;
   if(ts>0)_tsShow=" · "+ts;
 }catch(_e){}
-const delBtn=`<button type="button" onclick="event.stopPropagation();confirmDeleteMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(244,63,94,.45);background:rgba(244,63,94,.12);color:#f43f5e;font-weight:800;cursor:pointer;white-space:nowrap">🗑️ Delete</button>`;return"revoked"===status?`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">\n      <button onclick="adminRestoreMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(34,197,94,.3);background:rgba(34,197,94,.08);color:#22c55e;font-weight:700;cursor:pointer;white-space:nowrap">↺ Restore</button>\n      ${delBtn}\n    </div>`:"approved"===status||"pending"===status?`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">\n      <button onclick="openAdminSetExpiryModal('${safeKey}','${safeName}',false)" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(96,165,250,.3);background:rgba(96,165,250,.08);color:#60a5fa;font-weight:700;cursor:pointer;white-space:nowrap">📅 Expiry</button>\n      <button type="button" onclick="event.stopPropagation();if(typeof openAdminTeamSizeModal==='function')openAdminTeamSizeModal('${safeKey}','${safeName}');else toast(L('टीम आकार लोड…','Team Size loading...'));" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(99,102,241,.4);background:rgba(99,102,241,.1);color:#4f46e5;font-weight:700;cursor:pointer;white-space:nowrap">👥 Team Size${_tsShow}</button>\n      <button onclick="adminExtendMobileValidity('${safeKey}','${safeName}',30)" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);color:#38bdf8;font-weight:700;cursor:pointer;white-space:nowrap">+30d</button>\n      <button onclick="adminSetAsManager('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(34,197,94,.35);background:rgba(34,197,94,.1);color:#16a34a;font-weight:700;cursor:pointer;white-space:nowrap">👑 Manager</button>\n      <button onclick="adminRevokeMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(244,63,94,.3);background:rgba(244,63,94,.08);color:#f43f5e;font-weight:700;cursor:pointer;white-space:nowrap">🚫 Revoke</button>\n      ${delBtn}\n    </div>`:`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">${delBtn}</div>`}function confirmDeleteMobileUser(mobileKey,name){if(!isAdmin())return void toast(L("❌ Admin only","❌ Admin only"));const title=L("🗑️ User Delete","🗑️ Delete user"),msg=L((name||mobileKey||"")+" की मोबाइल प्रोफ़ाइल हटाएँ?","Remove the mobile profile for "+(name||mobileKey||"")+"?");"function"!=typeof confirmModal?confirm(String(msg).replace(/<[^>]+>/g," "))&&deleteMobileUserCompletely(mobileKey,name):confirmModal(title,msg,L("🗑️ हाँ, Delete","🗑️ Yes, Delete"),L("रद्द करें","Cancel")).then(ok=>{ok&&deleteMobileUserCompletely(mobileKey,name)})}async function deleteMobileUserCompletely(mobileKey,name){if(isAdmin())try{if(await routeProtectedManagerRemoval(mobileKey,name))return;if(toast(L("⏳ Deleting…","⏳ Deleting…")),"function"==typeof _ensureWriteAuth&&!await _ensureWriteAuth())return void toast(L("❌ Phone ओटीपी सत्यापन करें — फिर Delete दबाएँ","❌ Verify phone OTP — then press Delete"));try{"function"==typeof _syncAuthRoleNodes&&await _syncAuthRoleNodes()}catch(e){}const data=await fbGet("mobileUsers")||{},mk="function"==typeof _normMobileKey?_normMobileKey(mobileKey):String(mobileKey||"").replace(/\D/g,"").slice(-10),toDelete=new Set;Object.keys(data).forEach(k=>{const keyN="function"==typeof _normMobileKey?_normMobileKey(k):String(k||"").replace(/\D/g,"").slice(-10);k!==mobileKey&&keyN!==mk||toDelete.add(k)}),!toDelete.size&&mobileKey&&toDelete.add(mobileKey);const empKeys=[];try{const emps=await fbGet("employees")||{};Object.entries(emps).forEach(([id,e])=>{if(!e)return;const em="function"==typeof _normMobileKey?_normMobileKey(e.phone||e.mobile||""):String(e.phone||e.mobile||"").replace(/\D/g,"").slice(-10);em&&em===mk&&empKeys.push(id)})}catch(e){}
-// Keep shift history: mark roster rows left_team (do not delete schedule data)
-try{
-  for(const eid of empKeys){
-    try{
-      const eRow = (_cache.employees||[]).find(x=>x&&x.id===eid) || {id:eid};
-      await fbUpdate('employees/'+eid, {
-        status: 'left_team',
-        active: false,
-        leftAt: new Date().toISOString(),
-        leftReason: 'profile_deleted',
-        role: 'member',
-        accessLevel: 'worker',
-        updatedAt: new Date().toISOString()
-      });
-      await fbSet('leftEmployees/'+eid, {
-        ...eRow,
-        status: 'left_team',
-        leftAt: new Date().toISOString(),
-        leftReason: 'profile_deleted',
-        archivedAt: Date.now(),
-        removedBy: (SESSION&&SESSION.name)||'admin'
-      }).catch(()=>{});
-    }catch(ex){}
+const delBtn=`<button type="button" onclick="event.stopPropagation();confirmDeleteMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(244,63,94,.45);background:rgba(244,63,94,.12);color:#f43f5e;font-weight:800;cursor:pointer;white-space:nowrap">🗑️ Delete</button>`;return"revoked"===status?`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">\n      <button onclick="adminRestoreMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(34,197,94,.3);background:rgba(34,197,94,.08);color:#22c55e;font-weight:700;cursor:pointer;white-space:nowrap">↺ Restore</button>\n      ${delBtn}\n    </div>`:"approved"===status||"pending"===status?`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">\n      <button onclick="openAdminSetExpiryModal('${safeKey}','${safeName}',false)" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(96,165,250,.3);background:rgba(96,165,250,.08);color:#60a5fa;font-weight:700;cursor:pointer;white-space:nowrap">📅 Expiry</button>\n      <button type="button" onclick="event.stopPropagation();if(typeof openAdminTeamSizeModal==='function')openAdminTeamSizeModal('${safeKey}','${safeName}');else toast(L('टीम आकार लोड…','Team Size loading...'));" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(99,102,241,.4);background:rgba(99,102,241,.1);color:#4f46e5;font-weight:700;cursor:pointer;white-space:nowrap">👥 Team Size${_tsShow}</button>\n      <button onclick="adminExtendMobileValidity('${safeKey}','${safeName}',30)" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);color:#38bdf8;font-weight:700;cursor:pointer;white-space:nowrap">+30d</button>\n      <button onclick="adminSetAsManager('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(34,197,94,.35);background:rgba(34,197,94,.1);color:#16a34a;font-weight:700;cursor:pointer;white-space:nowrap">👑 Manager</button>\n      <button onclick="adminRevokeMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(244,63,94,.3);background:rgba(244,63,94,.08);color:#f43f5e;font-weight:700;cursor:pointer;white-space:nowrap">🚫 Revoke</button>\n      ${delBtn}\n    </div>`:`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">${delBtn}</div>`}function confirmDeleteMobileUser(mobileKey,name){if(!isAdmin())return void toast(L("❌ Admin only","❌ Admin only"));const title=L("🗑️ User Delete","🗑️ Delete user"),msg=L((name||mobileKey||"")+" की मोबाइल प्रोफ़ाइल हटाएँ?","Remove the mobile profile for "+(name||mobileKey||"")+"?");"function"!=typeof confirmModal?confirm(String(msg).replace(/<[^>]+>/g," "))&&deleteMobileUserCompletely(mobileKey,name):confirmModal(title,msg,L("🗑️ हाँ, Delete","🗑️ Yes, Delete"),L("रद्द करें","Cancel")).then(ok=>{ok&&deleteMobileUserCompletely(mobileKey,name)})}async function deleteMobileUserCompletely(mobileKey,name){
+  if(!isAdmin()) return;
+  try {
+    if(await routeProtectedManagerRemoval(mobileKey,name)) return;
+    if(await routeProtectedMemberRemoval(mobileKey,name)) return;
+    toast(L('इस प्रोफ़ाइल की पहचान की पुष्टि नहीं हुई। एडमिन रोस्टर में समीक्षा करें।',
+      'This profile has no verified identity. Review it in the Admin Roster.'));
+  } catch(error) {
+    console.warn('[roster removal]',error?.code || error?.name);
+    toast(L('यह प्रोफ़ाइल सुरक्षित तरीके से नहीं हटाई जा सकी।','This profile could not be removed safely.'));
   }
-}catch(e){}
-const extraPaths=[];for(const k of toDelete){const n="function"==typeof _normMobileKey?_normMobileKey(k):String(k||"").replace(/\D/g,"").slice(-10);n&&10===n.length&&(extraPaths.push("deviceApprovals/"+n),extraPaths.push("pendingMembers/"+n),extraPaths.push("userNotifications/"+n),extraPaths.push("mobileUsers/"+n)),extraPaths.push("mobileUsers/"+k)}let ok=0,fail=0;try{if("function"!=typeof fbUpdate)throw new Error("no multipath");{const patch={};toDelete.forEach(k=>{patch["mobileUsers/"+k]=null}),empKeys.forEach(id=>{patch["employees/"+id]=null}),extraPaths.forEach(path=>{patch[path]=null}),await fbUpdate("/",patch),ok=toDelete.size||1}}catch(multiErr){for(const k of toDelete)try{"function"==typeof fbRemove?await fbRemove("mobileUsers/"+k):await fbSet("mobileUsers/"+k,null),ok++}catch(e){try{await fbUpdate("mobileUsers/"+k,{status:"removed",role:"removed",removedAt:(new Date).toISOString(),removedBy:SESSION.name||"admin",forceFreshLogin:!0}),ok++}catch(e2){fail++}}for(const id of empKeys)try{"function"==typeof fbRemove?await fbRemove("employees/"+id):await fbSet("employees/"+id,null)}catch(e){}for(const path of extraPaths)try{"function"==typeof fbRemove?await fbRemove(path):await fbSet(path,null)}catch(e){}}try{_cache&&_cache.mobileUsers&&toDelete.forEach(k=>{try{delete _cache.mobileUsers[k]}catch(e){}})}catch(e){}ok&&!fail?toast(L("✅ ","✅ ")+(name||mk||"User")+L(" हटाया — अगली बार fresh login"," removed — next login is fresh")):ok?toast(L("⚠️ आंशिक delete","⚠️ Partial delete")):toast(L("❌ Delete failed — Admin phone ओटीपी से लॉगिन करें / rules deploy करें","❌ Delete failed — use Admin phone OTP / deploy rules"));try{renderAdminTeamHierarchy()}catch(e){}}catch(err){console.error(err),toast(L("❌ Delete failed: ","❌ Delete failed: ")+(err.message||err))}else toast(L("❌ Admin only","❌ Admin only"))}async function adminRevokeMobileUser(mobile,name){if(await confirmModal("Access Revoke करें?",`<b>${name}</b> की App access revoke होगी। वो login नहीं कर पाएंगे।`,L("🚫 हाँ, Revoke करें","🚫 Yes, Revoke"),L("रद्द करें","Cancel")))try{await fbUpdate("mobileUsers/"+mobile,{status:"revoked",revokedBy:SESSION.name,revokedAt:(new Date).toISOString()}),toast("🚫 "+name+L(" की पहुँच रद्द कर दी"," access revoked")),renderAdminTeamHierarchy()}catch(e){toast(L("❌ त्रुटि: ","❌ Error: ")+(e.message||e))}}async function adminRestoreMobileUser(mobile,name){try{await fbUpdate("mobileUsers/"+mobile,{status:"approved",restoredBy:SESSION.name,restoredAt:(new Date).toISOString()}),toast("✅ "+name+L(" की access restore हो गई"," access restored")),renderAdminTeamHierarchy()}catch(e){toast(L("❌ त्रुटि: ","❌ Error: ")+(e.message||e))}}async function adminExtendMobileValidity(mobile,name,days){try{const rec=await fbGet("mobileUsers/"+mobile).catch(()=>null),base=rec&&rec.validTill&&new Date(rec.validTill)>new Date?new Date(rec.validTill):new Date,newExp=new Date(base.getTime()+864e5*days);await fbUpdate("mobileUsers/"+mobile,{validTill:newExp.toISOString(),extendedBy:SESSION.name,extendedAt:(new Date).toISOString()});try{const empObjId=rec&&rec.empObjId||"";empObjId&&await fbUpdate("deviceApprovals/"+empObjId,{validTill:newExp.toISOString(),extendedBy:SESSION.name,extendedAt:(new Date).toISOString()})}catch(e2){}toast("✅ "+name+L(" की expiry "," expiry extended by ")+days+L(" दिन बढ़ाई → "," days → ")+newExp.toLocaleDateString("en-IN")),renderAdminTeamHierarchy()}catch(e){toast(L("❌ त्रुटि: ","❌ Error: ")+(e.message||e))}}function openAdminSetExpiryModal(key,name,bulkForManager){if(!isAdmin())return void toast(L('❌ केवल व्यवस्थापक','❌ Admin only'));const safeKey=String(key||""),defaultDate=new Date(Date.now()+31536e6).toISOString().slice(0,10),sub=bulkForManager?"This Manager की पूरी team के members की app expiry date एक साथ बदलें।":"इस user की app access expiry date set करें।";openModal(`<div class="modal-handle"></div>\n  <div class="modal-title">${escHtml(bulkForManager?"📅 All members under "+name+" — set Expiry":"📅 Set Expiry — "+name)}</div>\n  <div style="font-size:12px;color:var(--muted2);margin-bottom:12px">${sub}</div>\n  <div class="field"><label>Expiry date</label>\n    <input type="date" class="inp-field" id="adm_exp_date" value="${defaultDate}">\n  </div>\n  <div class="field"><label>या days जोड़ें (optional quick)</label>\n    <select class="inp-field" id="adm_exp_days" onchange="(function(s){var d=new Date();d.setDate(d.getDate()+parseInt(s.value||365,10));var el=document.getElementById('adm_exp_date');if(el)el.value=d.toISOString().slice(0,10);})(this)">\n      <option value="30">+30 days</option>\n      <option value="90">+90 days</option>\n      <option value="180">+180 days</option>\n      <option value="365" selected>+365 days (1 year)</option>\n      <option value="730">+730 days (2 years)</option>\n    </select>\n  </div>\n  <button class="submit-btn" onclick="adminApplyExpiryDate('${safeKey.replace(/'/g,"'")}','${String(name||"").replace(/'/g,"'")}',${bulkForManager?"true":"false"})">💾 Save Expiry</button>\n  <button class="cancel-btn" onclick="closeModal()">Cancel</button>`)}async function adminApplyExpiryDate(key,name,bulkForManager){if(!isAdmin())return void toast(L('❌ केवल व्यवस्थापक','❌ Admin only'));const dateStr=(document.getElementById("adm_exp_date")||{}).value;if(!dateStr)return void toast(L("⚠️ Date चुनें","⚠️ Select date"));const d=new Date(dateStr);if(isNaN(d.getTime()))return void toast(L('⚠️ अमान्य तिथि','⚠️ Invalid date'));d.setHours(23,59,59,999);const validTill=d.toISOString();try{if("function"==typeof _ensureWriteAuth&&!await _ensureWriteAuth())return void toast(L("❌ Phone/auth verify करें","❌ Verify phone/auth"))}catch(e){}if(bulkForManager)try{const allMu=await fbGet("mobileUsers")||{},mk=_normMobileKey(key),targets=Object.entries(allMu).filter(([k,v])=>!(!v||"member"!==v.role)&&("rejected"!==v.status&&"left_team"!==v.status&&(_normMobileKey(v.managerId||"")===mk||v.managerId===key)));if(!targets.length)return void toast(L("⚠️ इस Manager के under कोई member नहीं","⚠️ No members under this Manager"));let okN=0,failN=0;for(const[memKey,mem]of targets)try{await fbUpdate("mobileUsers/"+memKey,{validTill:validTill,extendedBy:SESSION.name||"admin",extendedAt:(new Date).toISOString(),bulkExpiryFromManager:key});const empObjId=mem.empObjId||"";empObjId&&await fbUpdate("deviceApprovals/"+empObjId,{validTill:validTill,extendedBy:SESSION.name||"admin",extendedAt:(new Date).toISOString()});try{const emp=(getEmps()||[]).find(e=>_normMobileKey(e.phone||e.mobile||"")===_normMobileKey(memKey));emp&&emp.id&&await fbUpdate("deviceApprovals/"+emp.id,{validTill:validTill,extendedBy:SESSION.name||"admin",extendedAt:(new Date).toISOString()})}catch(e2){}okN++}catch(e){failN++}closeModal(),toast(L("✅ ","✅ ")+okN+L(" सदस्यों की समाप्ति → "," members expiry → ")+d.toLocaleDateString("en-IN")+(failN?L(" · ❌ "," · ❌ ")+failN+L(" विफल"," failed"):""));try{renderAdminTeamHierarchy()}catch(e){}try{"function"==typeof renderTeam&&renderTeam()}catch(e){}}catch(err){toast(L("❌ बल्क विफल: ","❌ Bulk failed: ")+(err.message||err))}else try{await fbUpdate("mobileUsers/"+key,{validTill:validTill,extendedBy:SESSION.name||"admin",extendedAt:(new Date).toISOString()});const rec=await fbGet("mobileUsers/"+key).catch(()=>null),empObjId=rec&&rec.empObjId||"";empObjId&&await fbUpdate("deviceApprovals/"+empObjId,{validTill:validTill,extendedBy:SESSION.name||"admin",extendedAt:(new Date).toISOString()});try{const emp=(getEmps()||[]).find(e=>_normMobileKey(e.phone||e.mobile||"")===_normMobileKey(key));emp&&emp.id&&await fbUpdate("deviceApprovals/"+emp.id,{validTill:validTill,extendedBy:SESSION.name||"admin",extendedAt:(new Date).toISOString()})}catch(e2){}closeModal(),toast("✅ "+name+L(" समाप्ति → "," expiry → ")+d.toLocaleDateString("en-IN"));try{renderAdminTeamHierarchy()}catch(e){}try{"function"==typeof renderTeam&&renderTeam()}catch(e){}}catch(err){toast(L("❌ ","❌ ")+(err.message||err))}}function openTeamMemberExpiryModal(empId,empName){if(!isAdmin())return void toast(L('❌ केवल व्यवस्थापक','❌ Admin only'));const emp=(getEmps()||[]).find(e=>e.id===empId),mob=emp?_normMobileKey(emp.phone||emp.mobile||""):"";if(mob)return void openAdminSetExpiryModal(mob,empName||emp?.name||"",!1);const defaultDate=new Date(Date.now()+31536e6).toISOString().slice(0,10);openModal(`<div class="modal-handle"></div>\n  <div class="modal-title">📅 Set Expiry — ${escHtml(empName||"")}</div>\n  <div class="field"><label>Expiry date</label>\n    <input type="date" class="inp-field" id="adm_exp_date" value="${defaultDate}">\n  </div>\n  <button class="submit-btn" onclick="(async()=>{const ds=(document.getElementById('adm_exp_date')||{}).value;if(!ds){toast(L('Date चुनें','Select date'));return;}const ok=await extendUserExpiry('${empId}',ds);if(ok){closeModal();try{renderTeam();}catch(e){}}})()">💾 Save</button>\n  <button class="cancel-btn" onclick="closeModal()">Cancel</button>`)}async function approveLoginRequest(reqKey,empObjId,deviceId,empName){try{if("function"==typeof _ensureWriteAuth&&!await _ensureWriteAuth())return void toast(L('❌ लॉगिन/प्रमाणीकरण आवश्यक — पुनः प्रयास करें','❌ Login/auth required — try again'));let selfieUrl="",phone="";try{const req=await fbGet("loginRequests/"+reqKey);selfieUrl=req?.selfieUrl||"",phone=req?.phone||""}catch(e2){}if(await fbUpdate("loginRequests/"+reqKey,{status:"approved",approvedBy:SESSION.name,approvedAt:(new Date).toISOString()}),empObjId&&deviceId&&await fbUpdate("deviceApprovals/"+empObjId,{approvedDeviceId:deviceId,approvedAt:(new Date).toISOString(),validTill:new Date(Date.now()+31536e6).toISOString(),empName:empName,approvedBy:SESSION.name}),empObjId&&selfieUrl)try{await fbUpdate("employees/"+empObjId,{photo:selfieUrl})}catch(e2){}if(empObjId&&phone&&10===phone.length)try{await fbUpdate("employees/"+empObjId,{phone:phone})}catch(e2){}toast("✅ "+empName+L(" का लॉगिन स्वीकृत!"," — login approved!")),renderPending()}catch(e){toast(L("❌ त्रुटि: ","❌ Error: ")+(e.message||e))}}async function rejectLoginRequest(reqKey,empName){try{if("function"==typeof _ensureWriteAuth&&!await _ensureWriteAuth())return void toast(L('❌ प्रमाणीकरण आवश्यक','❌ Auth required'));await fbUpdate("loginRequests/"+reqKey,{status:"rejected",rejectedBy:SESSION.name,rejectedAt:(new Date).toISOString()}),toast("❌ "+empName+L(" का लॉगिन अस्वीकृत"," — login rejected")),renderPending()}catch(e){toast(L("❌ त्रुटि: ","❌ Error: ")+(e.message||e))}}function renderPending(){try{const _tt=document.getElementById("myTeamPendingTitle");if(_tt)_tt.textContent=L("मेरी TEAM — PENDING MEMBERS","My TEAM — PENDING MEMBERS")}catch(e){}try{"function"==typeof renderDeviceTransferRequests&&renderDeviceTransferRequests()}catch(e){}try{const adminBlock=document.getElementById("adminOnlyPendingBlock");adminBlock&&(adminBlock.style.display=isAdmin()||isMgr()?"block":"none")}catch(e){}try{const mgrRegs=document.getElementById("adminMgrRegsBlock");mgrRegs&&(mgrRegs.style.display=isAdmin()?"block":"none")}catch(e){}try{const regTitle=document.querySelector("#pendingRegs");if(regTitle){const wrap=regTitle.previousElementSibling;wrap&&wrap.classList&&wrap.classList.contains("pending-group-title")&&(wrap.style.display=isAdmin()?"":"none"),regTitle.style.display=isAdmin()?"":"none"}}catch(e){}try{const teamBlock=document.getElementById("myTeamApprovalsBlock");teamBlock&&(teamBlock.style.display=isMgr()&&!isAdmin()?"block":"none")}catch(e){}if(isAdmin())try{renderManagerApprovals()}catch(e){}if(isAdminOrMgr()){const lrEl=document.getElementById("pendingLoginRequests");fbGet("loginRequests").then(data=>{let reqs=data?Object.entries(data).filter(([k,v])=>v&&"pending"===v.status):[];isMgr()&&!isAdmin()&&(reqs=reqs.filter(([k,v])=>"manager_login_approval"===v.type?_isMyTeamLoginRequest(v):(v.type,!1))),lrEl&&(reqs.length?lrEl.innerHTML=reqs.map(([k,v])=>{const isMgrAppr="manager_login_approval"===v.type;return`\n        <div class="card" style="border-left:3px solid #f97316">\n          <div class="card-row">\n            <div class="card-ico" style="background:rgba(249,115,22,.15)">&#128241;</div>\n            <div class="card-body">\n              <div class="card-name">${escHtml(v.empName||v.phone||"Member")}</div>\n              <div class="card-sub">${escHtml(isMgrAppr?"Manager login approval":"Code: "+(v.empId||"—"))}${escHtml(v.phone?" · 📱 "+v.phone:"")}</div>\n              <div class="card-meta">${v.requestedAt?new Date(v.requestedAt).toLocaleString("function"==typeof mpLocale?mpLocale():"en-IN"):""}</div>\n              ${isMgrAppr?'<div style="font-size:11px;color:#38bdf8;font-weight:700">Registered member — approve to login without OTP</div>':""}\n              ${v.isNewReg?'<div style="font-size:11px;color:#f97316;font-weight:700">&#128100; Newly Registered Employee</div>':""}\n              ${v.selfieUrl?`<div style="margin-top:8px;display:flex;align-items:center;gap:8px"><img ${mpMediaAttr(v.selfieUrl)} style="width:72px;height:72px;border-radius:10px;object-fit:cover;border:2px solid rgba(249,115,22,.5);cursor:pointer"><span style="font-size:11px;color:#94a3b8">📸 Selfie</span></div>`:""}\n            </div>\n          </div>\n          <div class="action-row">\n            <button class="act-btn approve" onclick="${isMgrAppr?`approveManagerLoginRequest('${k}')`:`approveLoginRequest('${k}','${v.empObjId||""}','${v.deviceId||""}','${escHtml((v.empName||"").replace(/'/g,"'"))}')`}">&#9989; Approve</button>\n            <button class="act-btn reject"  onclick="${isMgrAppr?`rejectManagerLoginRequest('${k}')`:`rejectLoginRequest('${k}','${escHtml((v.empName||"").replace(/'/g,"'"))}')`}">&#10060; Reject</button>\n          </div>\n        </div>`}).join(""):`<div class="empty" style="padding:16px"><div class="empty-text" style="font-size:12px">${L("👤 कोई Login Request नहीं","👤 No Login Requests")}</div></div>`)}).catch(()=>{lrEl&&(lrEl.innerHTML="")})}try{_renderPendingShiftChangeRequests()}catch(e){}renderPendingDevices();const regs=getRegs().filter(r=>"pending"===r.status);document.getElementById("pendingRegs").innerHTML=regs.length?regs.map(r=>`\n    <div class="card">\n      <div class="card-row">\n        <div class="card-ico" style="background:${r.isExternal?"rgba(56,189,248,.12)":"var(--daybg)"}">${escHtml(r.isExternal?r.companyIco||"🏢":"👤")}</div>\n        <div class="card-body">\n          <div class="card-name">${escHtml(r.name||r.empId)}</div>\n          <div class="card-sub">Code: ${escHtml(r.empId)} · ${secName(r.sec)||r.dept||""} ${escHtml(r.phone?"· 📱 "+r.phone:"")}</div>\n          <div class="card-meta">${new Date(r.requestedAt).toLocaleString("function"==typeof mpLocale?mpLocale():"en-IN")}</div>\n          ${r.selfieUrl?`<div style="margin-top:8px;display:flex;align-items:center;gap:8px"><img ${mpMediaAttr(r.selfieUrl)} style="width:72px;height:72px;border-radius:10px;object-fit:cover;border:2px solid rgba(249,115,22,.5);cursor:pointer"><span style="font-size:11px;color:#94a3b8">📸 Selfie<br><span style="font-size:10px;color:#64748b">Tap to zoom</span></span></div>`:`<div style="margin-top:6px;font-size:11px;color:#f43f5e">${L("⚠️ कोई Selfie नहीं","⚠️ No Selfie")}</div>`}\n        </div>\n      </div>\n      <div class="action-row">\n        <button class="act-btn approve" onclick="actReg('${r._key||r.id}','approved')">✅ मंजूर करें</button>\n        <button class="act-btn reject"  onclick="actReg('${r._key||r.id}','rejected')">❌ ${L('अस्वीकार','Reject')}</button>\n      </div>\n    </div>`).join(""):`<div class="empty"><div class="empty-icon">👤</div><div class="empty-text">${L("कोई नया रजिस्ट्रेशन नहीं","No new registrations")}</div></div>`;const leaves=getLeaves().filter(l=>"pending"===l.status),_pgLeave=document.getElementById("pendingLeaves");if(_pgLeave&&!_pgLeave.previousElementSibling?.classList?.contains("pending-group-title")){const h=document.createElement("div");h.className="pending-group-title",h.textContent="Leave requests",_pgLeave.parentNode.insertBefore(h,_pgLeave)}document.getElementById("pendingLeaves").innerHTML=leaves.length?leaves.map(l=>`\n    <div class="card">\n      <div class="card-row">\n        <div class="card-ico" style="background:var(--daybg)">📅</div>\n        <div class="card-body">\n          <div class="card-name">${escHtml(l.empName)}${(()=>{const c=l.empCode||l.empNo||"";if(c)return` <span style="font-size:12px;font-weight:700;color:var(--muted2)">· #${escHtml(String(c))}</span>`;const emp=(getEmps()||[]).find(e=>e.id===l.empId||e.empId===l.empId),code=emp&&emp.empId?emp.empId:"";return code?` <span style="font-size:12px;font-weight:700;color:var(--muted2)">· #${escHtml(String(code))}</span>`:""})()}</div>\n          <div class="card-sub">${l.leaveType} · ${l.days} दिन${l.coffDate?` · <span style="color:#f97316">📅 Shift था: ${l.coffDate}</span>`:""}</div>\n          <div class="card-meta">${fmtDate(l.from)}${l.from!==l.to?" → "+fmtDate(l.to):""}</div>\n          ${l.reason?`<div style="margin-top:6px;padding:7px 10px;background:var(--card2);border-left:3px solid var(--day);border-radius:0 8px 8px 0;font-size:12px;color:var(--text);font-weight:600">📝 ${escHtml(l.reason)}</div>`:'<div style="margin-top:4px;font-size:11px;color:var(--lv);font-weight:600">⚠️ कारण नहीं दिया गया</div>'}\n        </div>\n      </div>\n      <div class="action-row">\n        <button type="button" class="act-btn approve" data-leave-key="${l._key||l.id||""}" onclick="event.stopPropagation();actLeave(this.getAttribute('data-leave-key')||'','approved')">✅ Approve</button>\n        <button type="button" class="act-btn reject"  data-leave-key="${l._key||l.id||""}" onclick="event.stopPropagation();actLeave(this.getAttribute('data-leave-key')||'','rejected')">❌ Reject</button>\n        <button type="button" class="act-btn edit" data-leave-key="${l._key||l.id||""}" onclick="event.stopPropagation();openEditLeaveForm(this.getAttribute('data-leave-key')||'')">✏️ Edit</button>\n        <button type="button" class="act-btn reject" data-leave-key="${l._key||l.id||""}" onclick="event.stopPropagation();deleteLeaveRecord(this.getAttribute('data-leave-key')||'')">🗑️ Delete</button>\n      </div>\n    </div>`).join(""):`<div class="empty"><div class="empty-icon">🌴</div><div class="empty-text">${L("कोई छुट्टी पेंडिंग नहीं","No pending leaves")}</div></div>`;const reports=getReports().filter(r=>"pending"===r.status);document.getElementById("pendingReports").innerHTML=reports.length?reports.map(r=>{const rt=REPORT_TYPES[r.type]||REPORT_TYPES.ncr;return`<div class="card">\n      <div class="card-row">\n        <div class="card-ico" style="background:${rt.bg}">${rt.ico}</div>\n        <div class="card-body">\n          <div class="card-name">${r.aboutName}</div>\n          <div class="card-sub">${escHtml(rt.label)} · ${fmtDate(r.date)}</div>\n          <div class="card-meta">${r.description}</div>\n          <div class="card-meta">${L('रिपोर्ट','Report')}: ${r.reportedByName}</div>\n        </div>\n      </div>\n      <div class="action-row">\n        <button class="act-btn approve" onclick="actReport('${r._key}','approved')">✅ ${L('मंजूर','Approve')}</button>\n        <button class="act-btn reject"  onclick="actReport('${r._key}','rejected')">❌ ${L('अस्वीकार','Reject')}</button>\n      </div>\n    </div>`}).join(""):`<div class="empty"><div class="empty-icon">📋</div><div class="empty-text">${L("कोई रिपोर्ट पेंडिंग नहीं","No reports pending")}</div></div>`,updatePendingBadge()}async function actReg(key,status){let reg=getRegs().find(r=>r._key===key||r.id===key);if(!reg)try{const snap=await fbGet("regRequests/"+key);snap&&(reg={...snap,_key:key})}catch(e){}if("approved"===status){if(!reg)return void toast(L("❌ Data नहीं मिला — page refresh करें","❌ Data not found — refresh the page"));const displayName=reg.name&&reg.name!==reg.empId?reg.name:reg.empId,newId="e"+Date.now().toString(36),newEmp={id:newId,name:displayName,empId:reg.empId,sec:reg.sec||reg.dept||"MET",mc:reg.mc||"—",resp:"Operation",woff:"SUN",status:"active",phone:reg.phone||"",ms:Array(31).fill("D")};try{await fbUpdate("employees/"+newId,newEmp)}catch(e){return void toast(L("❌ Employee add नहीं हुआ: ","❌ Could not add employee: ")+e.message)}if(reg.passHash)try{await fbSet("workerPasswords/"+newId,reg.passHash)}catch(e){}await fbUpdate("regRequests/"+key,{status:"approved",actionAt:(new Date).toISOString(),linkedEmpId:newId,approvedBy:SESSION.name||"admin"});try{await fbPush("userNotifications/"+newId,{title:"✅ Registration Approved!",body:"आपका registration approve हो गया। अब login करें।",read:!1,at:(new Date).toISOString()})}catch(e){}toast("✅ "+displayName+" ("+reg.empId+") "+L("approved! Team में add हो गए।","approved! Added to team."))}else await fbUpdate("regRequests/"+key,{status:status,actionAt:(new Date).toISOString(),actionBy:SESSION.name||"admin"}),toast(L("❌ रजिस्ट्रेशन अस्वीकार किया","❌ Registration rejected"));renderPending()}
+}
 
 /** Admin: set this mobile user as the active Manager; demote other managers in same company */
 async function adminSetAsManager(phone, name){
@@ -449,293 +529,22 @@ async function adminSetAsManager(phone, name){
 
 
 
-/** Admin: set payment paid-until date for one user (or all members under a manager)
- * Prefills last saved paid-until date + amount so reopening is not confusing.
- */
-async function openAdminSetPaymentModal(key, name, bulkForManager){
-  if(typeof isAdmin!=='function' || !isAdmin()){ toast(L('❌ केवल व्यवस्थापक','❌ Admin only')); return; }
-  const safeKey = String(key||'');
-  const safeName = String(name||'').replace(/</g,'');
-  const norm = (p)=> (typeof _normMobileKey==='function'?_normMobileKey(p):String(p||'').replace(/\D/g,'').slice(-10));
-  const ph = norm(safeKey);
-
-  // Load last saved paid-until + amount for this account (manager self for bulk)
-  let existingDate = '';
-  let existingAmt = null;
-  try{
-    let rec = null;
-    if(ph && _cache && _cache.mobileUsers){
-      const mu = _cache.mobileUsers;
-      rec = mu[ph] || mu[safeKey] || null;
-      if(!rec){
-        for(const [k,v] of Object.entries(mu)){
-          if(norm(k)===ph || norm(v&&(v.mobile||v.phone))===ph){ rec = v; break; }
-        }
-      }
-    }
-    if(!rec && ph && typeof fbGet==='function'){
-      rec = await fbGet('mobileUsers/'+ph).catch(()=>null);
-    }
-    // paymentStatus path (works even when mobileUsers write is denied)
-    if(ph && typeof fbGet==='function'){
-      try{
-        const ps = await fbGet('paymentStatus/'+ph).catch(()=>null);
-        if(ps && typeof ps==='object'){
-          if(!rec) rec = {};
-          // prefer explicit paymentStatus dates if mobileUsers empty
-          if(!rec.paymentPaidUntilDate && !rec.paymentPaidUntil && !rec.paidUntil){
-            rec = Object.assign({}, rec, ps);
-          } else {
-            // merge amount if missing
-            if(!rec.paymentAmount && ps.paymentAmount) rec.paymentAmount = ps.paymentAmount;
-          }
-        }
-      }catch(_ps){}
-    }
-    if(rec && typeof rec==='object'){
-      const raw = rec.paymentPaidUntilDate || rec.paymentPaidUntil || rec.paidUntil || '';
-      if(raw){
-        const s = String(raw);
-        // Accept YYYY-MM-DD or ISO datetime
-        const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
-        if(m) existingDate = m[1];
-        else {
-          const d = new Date(s);
-          if(!isNaN(d.getTime())) existingDate = d.toISOString().slice(0,10);
-        }
-      }
-      const a = parseInt(rec.paymentAmount, 10);
-      if(a > 0) existingAmt = a;
-    }
-  }catch(e){}
-
-  const fallbackDate = new Date(Date.now()+30*86400000).toISOString().slice(0,10);
-  const defaultDate = existingDate || fallbackDate;
-  const payCfg = await _loadPaymentSettings(true);
-  const planRows = (window._getSubscriptionPlans?.(payCfg) || []).flatMap(plan =>
-    MP_CATALOG.periods.map(period=>({label:plan.name,amount:plan[period],period,
-      periodLabel:period==='annual'?'Annual':'Monthly',maxMembers:plan.limit})));
-  const defAmt = existingAmt || planRows[0]?.amount || 0;
-  if (!defAmt) {
-    toast(L('पहले मौजूदा मूल्य सूची प्रकाशित करें।','Publish the current catalogue first.'));
-    return;
-  }
-
-  // Ensure current amount is in the list
-  if(defAmt && !planRows.some(function(r){ return r.amount === defAmt; })){
-    const meta = (typeof _planLabelFromAmount === 'function') ? _planLabelFromAmount(defAmt, payCfg) : null;
-    planRows.unshift({
-      label: meta ? meta.label : ('₹' + defAmt),
-      amount: defAmt,
-      period: meta ? meta.period : 'monthly',
-      periodLabel: meta ? meta.periodLabel : 'Monthly',
-      maxMembers: meta ? meta.maxMembers : 0
-    });
-  }
-
-  const currentPlan = (defAmt && typeof _planLabelFromAmount === 'function')
-    ? _planLabelFromAmount(defAmt, payCfg)
-    : null;
-
-  const planChipsHtml = planRows.map(function(r){
-    const selected = r.amount === defAmt;
-    const border = selected ? '2px solid #059669' : '1px solid #cbd5e1';
-    const bg = selected ? 'rgba(16,185,129,.12)' : '#fff';
-    const badge = selected
-      ? '<span style="font-size:9px;font-weight:800;color:#059669;background:rgba(16,185,129,.15);padding:2px 6px;border-radius:4px;margin-left:4px">Current</span>'
-      : '';
-    return '<button type="button" data-amt="'+r.amount+'" onclick="(function(b){var sel=document.getElementById(\'adm_pay_amount\');if(sel){sel.value=b.getAttribute(\'data-amt\');}document.querySelectorAll(\'[data-amt]\').forEach(function(x){x.style.border=\'1px solid #cbd5e1\';x.style.background=\'#fff\';var c=x.querySelector(\'.cur-badge\');if(c)c.style.display=\'none\';});b.style.border=\'2px solid #059669\';b.style.background=\'rgba(16,185,129,.12)\';var c2=b.querySelector(\'.cur-badge\');if(c2)c2.style.display=\'inline\';})(this)" style="text-align:left;padding:10px 12px;border-radius:10px;border:'+border+';background:'+bg+';cursor:pointer;font-family:inherit;display:flex;flex-direction:column;gap:2px;min-width:140px;flex:1 1 140px">'
-      + '<div style="font-size:12px;font-weight:800;color:#0f172a">'+String(r.label||'').replace(/</g,'')+badge.replace('Current','Current').replace('<span','<span class="cur-badge"')+'</div>'
-      + '<div style="font-size:11px;color:#64748b">'+r.periodLabel+' · ₹'+r.amount+'</div>'
-      + '</button>';
-  }).join('');
-
-  // Hidden select kept for adminApplyPaymentDate
-  const amtOpts = planRows.map(function(r){
-    return '<option value="'+r.amount+'" '+(r.amount===defAmt?'selected':'')+'>₹'+r.amount+' · '+(r.periodLabel||'')+' · '+String(r.label||'').replace(/</g,'')+'</option>';
-  }).join('');
-
-  const sub = bulkForManager
-    ? (typeof L==='function'?L('इस Manager + team की subscription plan और paid-until date सेट करें।','Set subscription plan & paid-until for this Manager + team.'):'Set plan & paid-until for Manager + team')
-    : (typeof L==='function'?L('इस user का subscription plan और paid-until','Subscription plan & paid-until for this user'):'Plan & paid-until for this user');
-
-  const currentHint = currentPlan
-    ? '<div style="font-size:12px;color:#059669;margin:-4px 0 10px;font-weight:700;padding:8px 10px;border-radius:8px;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.25)">📌 Current plan: <b>'+String(currentPlan.label).replace(/</g,'')+'</b> (₹'+currentPlan.amount+')'+(existingDate?(' · until <b>'+existingDate+'</b>'):'')+'</div>'
-    : (existingDate
-      ? '<div style="font-size:11px;color:var(--ok,#16a34a);margin:-4px 0 10px;font-weight:600">📌 Currently set: <b>'+existingDate+'</b>'+(existingAmt!=null?(' · ₹'+existingAmt):'')+'</div>'
-      : '<div style="font-size:11px;color:var(--muted2);margin:-4px 0 10px">'+(typeof L==='function'?L('अभी कोई plan/paid-until सेव नहीं — नीचे चुनें','No plan/paid-until saved yet — pick below'):'No plan/paid-until saved yet — pick below')+'</div>');
-
-  openModal('<div class="modal-handle"></div>'
-  + '<div class="modal-title">💳 '+(bulkForManager?('Pay — team of '+safeName):('Pay — '+safeName))+'</div>'
-  + '<div style="font-size:12px;color:var(--muted2);margin-bottom:8px">'+sub+'</div>'
-  + currentHint
-  + '<div class="field"><label>Choose plan (same as user plans)</label>'
-  + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px">'+planChipsHtml+'</div>'
-  + '<select class="inp-field" id="adm_pay_amount" style="margin-top:4px">'+amtOpts+'</select>'
-  + '</div>'
-  + '<div class="field"><label>Paid until date</label>'
-  + '<input type="date" class="inp-field" id="adm_pay_until" value="'+defaultDate+'">'
-  + '</div>'
-  + '<div class="field"><label>Quick days</label>'
-  + '<select class="inp-field" id="adm_pay_days" onchange="(function(s){var d=new Date();d.setDate(d.getDate()+parseInt(s.value||30,10));var el=document.getElementById(\'adm_pay_until\');if(el)el.value=d.toISOString().slice(0,10);})(this)">'
-  + '<option value="30"'+(!existingDate?' selected':'')+'>30 days</option>'
-  + '<option value="90">90 days</option>'
-  + '<option value="180">180 days</option>'
-  + '<option value="365">365 days</option>'
-  + '</select>'
-  + '</div>'
-  + '<button class="submit-btn" onclick="adminApplyPaymentDate(\''+safeKey.replace(/'/g,"\\'")+'\',\''+safeName.replace(/'/g,"\\'")+'\','+(bulkForManager?'true':'false')+')">💾 Save legacy access date</button>'
-  + '<button class="cancel-btn" onclick="closeModal()">Cancel</button>');
+/** Route legacy access edits to the server-verified payment workflow. */
+async function openAdminSetPaymentModal(key,name,bulkForManager){
+  if(typeof isAdmin!=='function' || !isAdmin()){toast(L('केवल व्यवस्थापक','Admin only'));return;}
+  const account=String(name||key||'').replace(/[<>]/g,'').slice(0,120);
+  openModal('<div class="modal-handle"></div>'+
+    '<h2 class="modal-title">'+L('सत्यापित भुगतान आवश्यक','Verified payment required')+'</h2>'+
+    '<p>'+L('यह पुराना access-date तरीका बंद है। भुगतान संदर्भ, योजना और अवधि की जाँच के बाद ही सदस्यता सक्रिय करें।','This legacy access-date action is disabled. Activate access only after reviewing the payment reference, plan and period in Payment Settings.')+'</p>'+
+    '<p><strong>'+escHtml(account)+'</strong></p>'+
+    '<button type="button" class="submit-btn" onclick="closeModal();openPaymentSettingsAdmin()">'+L('भुगतान सत्यापन खोलें','Open payment verification')+'</button>'+
+    '<button type="button" class="cancel-btn" onclick="closeModal()">'+L('रद्द करें','Cancel')+'</button>');
 }
-
-async function adminApplyPaymentDate(key, name, bulkForManager){
-  if(typeof isAdmin!=='function' || !isAdmin()){ toast(L('❌ केवल व्यवस्थापक','❌ Admin only')); return; }
-  const ds = (document.getElementById('adm_pay_until')||{}).value || '';
-  const amt = parseInt(document.getElementById('adm_pay_amount')?.value,10);
-  if(!ds || !Number.isSafeInteger(amt) || amt<1){ toast(typeof L==='function'?L('Date चुनें','Select date'):'Select date'); return; }
-  // Local end-of-day so timezone does not push date back a day
-  const localEnd = new Date(ds + 'T23:59:59');
-  const iso = isNaN(localEnd.getTime()) ? new Date(ds+'T23:59:59.000Z').toISOString() : localEnd.toISOString();
-  const norm = (p)=> (typeof _normMobileKey==='function'?_normMobileKey(p):String(p||'').replace(/\D/g,'').slice(-10));
-  const mgrKey = norm(key);
-  if(!mgrKey || mgrKey.length!==10){
-    toast(L('⚠️ अमान्य प्रबंधक मोबाइल: ','⚠️ Invalid manager mobile: ')+String(key));
-    return;
-  }
-  // Resolve plan metadata for team list + Pay-until display
-  let planMeta = null;
-  try{
-    if(typeof _planLabelFromAmount === 'function'){
-      planMeta = _planLabelFromAmount(amt, window._paymentSettingsCache || {});
-    }
-  }catch(_pm){}
-  const payload = {
-    paymentAmount: amt,
-    paymentPaidUntil: iso,
-    paidUntil: iso,
-    paymentPaidUntilDate: ds,
-    updatedAt: new Date().toISOString(),
-    paymentUpdatedBy: (SESSION && (SESSION.name||SESSION.mobile)) || 'admin'
-  };
-  if(planMeta){
-    payload.planLabel = planMeta.label || '';
-    payload.planPeriod = planMeta.period || '';
-    payload.planMaxMembers = planMeta.maxMembers || 0;
-    // Also keep validTill in sync so Active · Xd left works on managers list
-    payload.validTill = iso;
-  } else {
-    payload.validTill = iso;
-  }
-
-  async function writeMu(phone){
-    const ph = norm(phone);
-    if(!ph || ph.length!==10) return {ok:false, ph, err:'bad phone'};
-    let payOk = false, muOk = false, lastErr = '';
-    // 1) paymentStatus/{phone} — dedicated path (rules allow admin / hard-admin)
-    try{
-      await fbSet('paymentStatus/'+ph, Object.assign({}, payload, {
-        mobile: ph, phone: ph, name: name || ph
-      }));
-      payOk = true;
-      try{
-        window._paymentStatusCache = window._paymentStatusCache || {};
-        window._paymentStatusCache[ph] = Object.assign({}, payload, { mobile: ph });
-      }catch(_c){}
-    }catch(ePay){
-      lastErr = (ePay && (ePay.message||ePay.code)) || 'paymentStatus write failed';
-    }
-    // 2) mobileUsers/{phone} — best-effort (same fields; may PERMISSION_DENIED)
-    try{
-      await fbUpdate('mobileUsers/'+ph, payload);
-      muOk = true;
-    }catch(e1){
-      try{
-        const prev = await fbGet('mobileUsers/'+ph).catch(()=>null) || {};
-        await fbSet('mobileUsers/'+ph, Object.assign({}, prev, payload, {
-          mobile: ph, phone: ph,
-          name: prev.name || name || ph
-        }));
-        muOk = true;
-      }catch(e2){
-        lastErr = (e2&&(e2.message||e2.code))||(e1&&(e1.message||e1.code))||lastErr||'write failed';
-      }
-    }
-    if(muOk || payOk){
-      try{
-        if(typeof _cache!=='undefined'){
-          _cache.mobileUsers = _cache.mobileUsers || {};
-          const prev = _cache.mobileUsers[ph] || {};
-          _cache.mobileUsers[ph] = Object.assign({}, prev, payload, { mobile: ph, phone: ph });
-        }
-      }catch(_c){}
-      return {ok:true, ph, payOk, muOk};
-    }
-    return {ok:false, ph, err: lastErr || 'PERMISSION_DENIED'};
-  }
-
-  try{
-    toast(L('⏳ भुगतान-अवधि सहेज रहे हैं…','⏳ Saving paid-until…'));
-    // Phone Auth must be active — rules only allow admin / hard-admin / managers(member-only)
-    if(typeof _ensureWriteAuth==='function'){
-      const authOk = await _ensureWriteAuth();
-      if(!authOk){
-        toast(L('❌ फ़ोन सत्यापन आवश्यक — इस डिवाइस पर व्यवस्थापक ओटीपी पूरा करें, फिर भुगतान-अवधि आज़माएँ','❌ Phone verify required — Admin must complete OTP on this device, then retry Pay until'));
-        return;
-      }
-    }
-    let okN = 0, failN = 0, fails = [];
-    // Always write manager self first
-    const r0 = await writeMu(mgrKey);
-    if(r0.ok) okN++; else { failN++; fails.push(r0.ph+': '+(r0.err||'')); }
-
-    if(bulkForManager){
-      const muAll = await fbGet('mobileUsers').catch(()=>null) || {};
-      const targets = new Set();
-      Object.entries(muAll).forEach(([k,u])=>{
-        if(!u) return;
-        const uk = norm(u.mobile||u.phone||k);
-        if(!uk || uk===mgrKey) return;
-        const mid = norm(u.managerId||u.managerMobile||'');
-        // Team under this manager OR same transferredFrom / previousManager
-        if(mid===mgrKey) targets.add(uk);
-        if(norm(u.transferredFrom||'')===mgrKey) targets.add(uk);
-      });
-      // Also employees with managerId = this manager → their phones
-      try{
-        const emps = (_cache.employees||[]);
-        emps.forEach(e=>{
-          if(!e) return;
-          if(norm(e.managerId||'')!==mgrKey) return;
-          const ep = norm(e.phone||e.mobile||'');
-          if(ep.length===10) targets.add(ep);
-        });
-      }catch(ex){}
-
-      for(const ph of targets){
-        const r = await writeMu(ph);
-        if(r.ok) okN++; else { failN++; fails.push(r.ph+': '+(r.err||'')); }
-      }
-    }
-
-    if(okN>0){
-      toast(L('✅ भुगतान-अवधि ','✅ Paid-until ')+ds+' · ₹'+amt+L('/माह सहेजा · ','/mo saved for ')+okN+L(' खाते',' account(s)')+(failN?L(' · ',' · ')+failN+L(' विफल',' failed'):''));
-    } else {
-      const hint = (typeof L==='function'
-        ? L('❌ सहेजना विफल (PERMISSION_DENIED).\n1) Firebase में rules deploy करें (paymentStatus)\n2) Admin OTP login: हार्ड-एडमिन phone या mobileUsers/{phone}/role=admin\n3) Logout → OTP फिर Save','❌ Save failed (PERMISSION_DENIED).\n1) Deploy RTDB rules (paymentStatus)\n2) Admin OTP login: hard-admin phone or role=admin\n3) Logout → OTP → Save again')
-        : '❌ PERMISSION_DENIED — deploy paymentStatus rules + Admin OTP login');
-      toast(hint+' '+(fails[0]||''));
-    }
-    try{ closeModal(); }catch(e){}
-    try{ if(typeof renderAdminTeamHierarchy==='function') renderAdminTeamHierarchy(); }catch(e){}
-  }catch(err){
-    console.error(err);
-    toast(L('❌ ','❌ ')+(err.message||err.code||L('विफल','failed')));
-  }
+async function adminApplyPaymentDate(){
+  if(typeof isAdmin!=='function' || !isAdmin()){toast(L('केवल व्यवस्थापक','Admin only'));return false;}
+  toast(L('कृपया Payment Settings में सत्यापित भुगतान workflow का उपयोग करें।','Use the verified payment workflow in Payment Settings.'));
+  return false;
 }
-
-
-
-
 /**
  * One-time / anytime repair for ALREADY transferred teams:
  * - Promote current employees with role/accessLevel manager into mobileUsers.manager
