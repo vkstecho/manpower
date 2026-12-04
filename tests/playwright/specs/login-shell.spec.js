@@ -110,3 +110,25 @@ for (const width of [360, 1280]) {
     expect(await page.evaluate(() => window.authCounts)).toEqual({requests:3, cleared:3});
   });
 }
+
+test('slow session restoration keeps the loader visible until login is ready', async ({page, context, baseURL}) => {
+  const origin = new URL(baseURL).origin;
+  await context.route(url => url.origin !== origin, route => route.abort());
+  await page.route('**/js/config/firebase-init.js*', route => route.fulfill({
+    contentType:'text/javascript',
+    body:`window._fbReady = true;
+      window._fbAuth = {currentUser:null};
+      const pending = new Promise(resolve => window.finishSessionLookup = resolve);
+      window._fbAuthStateReady = () => pending;
+      document.dispatchEvent(new Event('firebase-ready'));`
+  }));
+  await page.clock.install();
+  await page.goto('/app.html');
+  await page.waitForFunction(() => typeof finishSessionLookup === 'function');
+  await page.clock.runFor(11000);
+  await expect(page.locator('#loadingScreen')).toBeVisible();
+  await expect(page.locator('#sessionLoadStatus')).toBeVisible();
+  await page.evaluate(() => window.finishSessionLookup());
+  await expect(page.locator('#loginMobile')).toBeVisible();
+  await expect(page.locator('#loadingScreen')).toBeHidden();
+});
