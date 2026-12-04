@@ -1,28 +1,17 @@
-# Man Power — Playwright smoke tests (v3.2.6)
+# ManPower browser smoke tests
 
-## What these cover
-- Login shell renders (mobile field visible)
-- Accessibility attributes present on login
-- Offline schedule queue API available
-- Schedule-related globals load without crash
+At the frontend root, run a local static server.
 
-## What they do **not** cover (needs real Firebase + OTP)
-- Full OTP login
-- Live schedule save to RTDB
-- Manager approve flows
-
-## Run
-
-```bash
-cd tests/playwright
-npm install
-# Serve the app root (parent of js/, index.html):
-#   npx serve ../.. -p 4173
-# Or set MP_BASE_URL to a deployed host:
-#   MP_BASE_URL=https://manpower.example.com npm test
-npm test
+```sh
+python3 -m http.server 4173 --bind 127.0.0.1
 ```
 
-For authenticated flows, set env vars (future):
-- `MP_TEST_MOBILE`
-- `MP_TEST_OTP` (or use Firebase emulator)
+From `tests/playwright`, install the locked test dependencies and run the suite.
+
+```sh
+npm ci
+npx playwright install chromium
+MP_BASE_URL=http://127.0.0.1:4173 npm test
+```
+
+Set `MP_CHROMIUM_PATH` to an installed Chromium executable to use that browser build. Tests use synthetic data and cover the landing-to-login route, the schedule module and offline queue, year-boundary layout, modal focus and selection, Draw, and service worker cache recovery. The browser fixtures isolate app UI from live Firebase. Use the demo emulator tests for the actual backend and OTP APIs.

@@ -1,39 +1,134 @@
 const { test, expect } = require('@playwright/test');
 
-/**
- * Smoke: app shell + login UI render without Firebase (static host).
- * Full OTP cannot be automated without test credentials — we assert structure.
- */
-test.describe('Login shell', () => {
-  test('loads index and shows login mobile field', async ({ page }) => {
-    await page.goto('/');
-    // PWA install scripts may run; wait for login UI
-    const mobile = page.locator('#loginMobile, input[name="mobile"], input[inputmode="numeric"]').first();
-    await expect(mobile).toBeVisible({ timeout: 20000 });
-  });
+test('landing page links to the application login', async ({ page, context, baseURL }) => {
+  const origin = new URL(baseURL).origin;
+  await context.route(url => url.origin !== origin, route => route.abort());
+  // Isolate the UI from production Firebase. The app still runs its normal signed-out startup.
+  await page.route('**/js/config/firebase-init.js*', route => route.fulfill({
+    contentType: 'text/javascript',
+    body: `window._fbAuth = { currentUser: null };
+      window._fbReady = true;
+      document.dispatchEvent(new Event('firebase-ready'));`
+  }));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.locator('a.login[href="app.html"]').click();
+  await expect(page).toHaveURL(new URL('/app.html', baseURL).href);
+  const mobile = page.locator('#loginMobile');
+  await expect(mobile).toBeVisible();
+  await expect(mobile).toHaveAccessibleName(/mobile number/i);
+});
 
-  test('login screen has accessible labels or placeholders', async ({ page }) => {
-    await page.goto('/');
-    const mobile = page.locator('#loginMobile').first();
-    if (await mobile.count()) {
-      const label = await mobile.getAttribute('aria-label');
-      const ph = await mobile.getAttribute('placeholder');
-      expect(!!(label || ph)).toBeTruthy();
-    }
+test('worker replaces the previous cache and recovers a cached shell offline', async ({ page, context, baseURL }) => {
+  const origin = new URL(baseURL).origin;
+  await context.route(url => url.origin !== origin, route => route.abort());
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await caches.open('manpower-v637-r38');
+    await (await caches.open('mp-integrity')).put('/synthetic-integrity-check', new Response('preserve'));
   });
+  await page.goto('/app.html');
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  const state = await page.evaluate(async () => {
+    const { port1, port2 } = new MessageChannel();
+    const version = new Promise(resolve => { port1.onmessage = event => resolve(event.data); });
+    navigator.serviceWorker.controller.postMessage({ type: 'GET_VERSION' }, [port2]);
+    return { worker: await version, caches: await caches.keys(),
+      integrity: await (await caches.match('/synthetic-integrity-check')).text() };
+  });
+  const version = (await (await page.request.get('/VERSION')).text()).trim();
+  expect(state.worker.version).toBe(version);
+  expect(state.caches).toContain(state.worker.cache);
+  expect(state.caches).not.toContain('manpower-v637-r38');
+  expect(state.integrity).toBe('preserve');
+  await context.setOffline(true);
+  const response = await page.reload();
+  expect(response.ok()).toBe(true);
+  expect(response.fromServiceWorker()).toBe(true);
+  await expect(page.locator('#sessionLoadRetry')).toBeVisible();
+  await context.setOffline(false);
+  await expect(page).toHaveURL(new URL('/app.html', baseURL).href);
+});
 
-  test('service worker registers or fails gracefully', async ({ page }) => {
-    await page.goto('/');
-    const swOk = await page.evaluate(async () => {
-      if (!('serviceWorker' in navigator)) return true;
-      try {
-        // registration may already be in flight from app
-        await new Promise((r) => setTimeout(r, 1500));
-        return true;
-      } catch (e) {
-        return false;
-      }
+for (const width of [360, 1280]) {
+  test(`phone verification and language switching at ${width}px`, async ({ page, baseURL }) => {
+    await page.setViewportSize({width, height: 850});
+    await page.route(url => url.origin !== new URL(baseURL).origin, route => route.abort());
+    await page.route('**/js/config/firebase-init.js*', route => route.abort());
+    await page.goto('/app.html');
+    await page.waitForFunction(() => typeof _fbSendPhoneOtp === 'function');
+    await page.evaluate(() => {
+      showStep(1);
+      window.MP_LAUNCH_ANALYTICS.configure('G-TEST1234');
+      window._fbAuth = {};
+      const hosts = new Set();
+      window.authCounts = { requests: 0, cleared: 0 };
+      window._fbRecaptchaVerifierClass = class {
+        constructor(auth, host) {
+          if (hosts.has(host)) throw Error('reused captcha host');
+          hosts.add(host);
+        }
+        clear() { window.authCounts.cleared++; }
+      };
+      window._fbSignInWithPhoneNumber = () => {
+        window.authCounts.requests++;
+        return new Promise((resolve, reject) => {
+          window.acceptRequest = () => resolve({verificationId: 'synthetic', confirm() {}});
+          window.failRequest = () => reject(Object.assign(Error('Hostname match not found'), {code:'auth/captcha-check-failed'}));
+        });
+      };
     });
-    expect(swOk).toBeTruthy();
+    async function checkLabels(step) {
+      const card = page.locator('#loginStep' + step + ' .login-card');
+      for (const [language, privacy, settings] of [['hi','गोपनीयता','विश्लेषिकी सेटिंग'],['en','Privacy','Analytics settings']]) {
+        await page.evaluate(lang => { selectLang(lang); closeModal(); }, language);
+        await expect(card.locator('#app-privacy-link')).toHaveText(privacy);
+        await expect(card.locator('#app-analytics-choice')).toHaveText(settings);
+        const bounds = await card.boundingBox();
+        const links = await card.locator('#appAnalyticsPrivacyLinks').boundingBox();
+        expect(links.x).toBeGreaterThanOrEqual(bounds.x - 1);
+        expect(links.x + links.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
+      }
+    }
+    await checkLabels(1);
+    await page.locator('#loginMobile').fill('+12025550101');
+    await page.evaluate(() => { void _sendOTP(); void _sendOTP(); });
+    await page.waitForFunction(() => window.authCounts.requests === 1);
+    await expect(page.locator('#loginStep2')).toBeHidden();
+    await page.evaluate(() => window.failRequest());
+    await expect(page.locator('#loginErr')).toContainText(/security|hostname|domain/i);
+    await expect(page.locator('#loginStep2')).toBeHidden();
+    await page.evaluate(() => { void _sendOTP(); });
+    await page.waitForFunction(() => window.authCounts.requests === 2);
+    await page.evaluate(() => window.acceptRequest());
+    await expect(page.locator('#loginStep2')).toBeVisible();
+    await checkLabels(2);
+    await page.evaluate(() => { _otpResendAt = 0; void _sendOTP(true); });
+    await page.waitForFunction(() => window.authCounts.requests === 3);
+    await page.evaluate(() => window.failRequest());
+    await expect(page.locator('#loginErr2')).toContainText(/security|hostname|domain/i);
+    expect(await page.evaluate(() => window.authCounts)).toEqual({requests:3, cleared:3});
   });
+}
+
+test('slow session restoration keeps the loader visible until login is ready', async ({page, context, baseURL}) => {
+  const origin = new URL(baseURL).origin;
+  await context.route(url => url.origin !== origin, route => route.abort());
+  await page.route('**/js/config/firebase-init.js*', route => route.fulfill({
+    contentType:'text/javascript',
+    body:`window._fbReady = true;
+      window._fbAuth = {currentUser:null};
+      const pending = new Promise(resolve => window.finishSessionLookup = resolve);
+      window._fbAuthStateReady = () => pending;
+      document.dispatchEvent(new Event('firebase-ready'));`
+  }));
+  await page.clock.install();
+  await page.goto('/app.html');
+  await page.waitForFunction(() => typeof finishSessionLookup === 'function');
+  await page.clock.runFor(11000);
+  await expect(page.locator('#loadingScreen')).toBeVisible();
+  await expect(page.locator('#sessionLoadStatus')).toBeVisible();
+  await page.evaluate(() => window.finishSessionLookup());
+  await expect(page.locator('#loginMobile')).toBeVisible();
+  await expect(page.locator('#loadingScreen')).toBeHidden();
 });

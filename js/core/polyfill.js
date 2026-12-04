@@ -53,12 +53,6 @@ function _forceLogin(){
   }catch(e){}
 }
 
-// Hide loader quickly
-setTimeout(function(){
-  var ls=document.getElementById("loadingScreen");
-  ls&&(ls.style.cssText="display:none!important;opacity:0;pointer-events:none;visibility:hidden");
-},800);
-
 // Explicit logout URL only
 if(-1!==window.location.search.indexOf("logout=")){
   try{history.replaceState(null,"",window.location.pathname);}catch(e){}
@@ -72,30 +66,11 @@ if(-1!==window.location.search.indexOf("logout=")){
   setTimeout(_forceLogin,1200);
 }
 
-// Safety net at 10s: recover stuck black screen — but NEVER kick a logged-in user
+// Keep slow startup recoverable without switching away from a pending session.
 setTimeout(function(){
-  try{
-    var raw=null;
-    try{raw=localStorage.getItem("mp_session");}catch(e){}
-    if(raw){
-      try{
-        var p=JSON.parse(raw);
-        if(p&&p.role){
-          // Has session — ensure app visible, login hidden
-          var login=document.getElementById("loginScreen");
-          if(login){login.classList.remove("show");login.style.setProperty("display","none","important");}
-          var hdr=document.getElementById("mainHdr");
-          if(hdr&&(hdr.style.display==="none"||!hdr.offsetParent)){
-            if(typeof loadSession==="function")loadSession();
-            if(typeof launchApp==="function")launchApp();
-          }
-          return;
-        }
-      }catch(e){}
-    }
-    // No session and still no app chrome → show login once
-    var hdr2=document.getElementById("mainHdr");
-    var appVisible=hdr2&&hdr2.style.display!=="none"&&hdr2.offsetHeight>0;
-    if(!appVisible) _forceLogin();
-  }catch(e){}
-},1e4);
+  const loader = document.getElementById('loadingScreen');
+  const retry = document.getElementById('sessionLoadRetry');
+  if (!loader || !retry || !retry.hidden || getComputedStyle(loader).display === 'none') return;
+  retry.hidden = false;
+  retry.onclick = () => location.reload();
+}, 10000);

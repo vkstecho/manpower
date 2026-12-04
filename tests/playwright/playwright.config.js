@@ -9,7 +9,8 @@ module.exports = defineConfig({
     baseURL: process.env.MP_BASE_URL || 'http://127.0.0.1:4173',
     headless: true,
     viewport: { width: 390, height: 844 },
-    trace: 'on-first-retry'
+    trace: 'retain-on-failure',
+    ...(process.env.MP_CHROMIUM_PATH && { launchOptions: { executablePath: process.env.MP_CHROMIUM_PATH } })
   },
   webServer: process.env.MP_BASE_URL
     ? undefined

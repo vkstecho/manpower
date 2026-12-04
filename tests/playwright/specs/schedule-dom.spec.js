@@ -6,8 +6,8 @@ const { test, expect } = require('@playwright/test');
  */
 test.describe('Schedule module presence', () => {
   test('schedule helpers are defined after script load', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForTimeout(2000);
+    await page.goto('/app.html');
+    await page.waitForFunction(() => typeof window.enqueueScheduleEdit === 'function');
     const flags = await page.evaluate(() => {
       return {
         hasOfflineQueue: typeof window.MP_OFFLINE_QUEUE !== 'undefined',
@@ -21,11 +21,12 @@ test.describe('Schedule module presence', () => {
     expect(flags.hasEnqueue).toBeTruthy();
     expect(flags.hasFlush).toBeTruthy();
     expect(flags.hasA11y).toBeTruthy();
+    expect(flags.hasAnnounce).toBeTruthy();
   });
 
   test('offline queue enqueue + size works in isolation', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForTimeout(1500);
+    await page.goto('/app.html');
+    await page.waitForFunction(() => typeof window.enqueueScheduleEdit === 'function');
     const result = await page.evaluate(() => {
       if (!window.MP_OFFLINE_QUEUE) return { ok: false };
       // Clear via localStorage key

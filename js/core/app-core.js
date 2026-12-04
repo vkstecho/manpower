@@ -27,7 +27,7 @@ function _stopVerifiedRoster() {
   _preparedRosterUid = null;
   window._mpListenersStarted = false;
 }
-const APP_VERSION="undefined"!=typeof MP_CFG&&MP_CFG.APP_VERSION?MP_CFG.APP_VERSION:"6.32";function _unlockOrientation(){try{screen.orientation&&"function"==typeof screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}try{"function"==typeof screen.unlockOrientation&&screen.unlockOrientation()}catch(e){}try{"function"==typeof screen.unlockOrientationWebkit&&screen.unlockOrientationWebkit()}catch(e){}}try{_unlockOrientation()}catch(e){}let _preparedRoster = null, _preparedRosterUid = null;
+const APP_VERSION="undefined"!=typeof MP_CFG&&MP_CFG.APP_VERSION?MP_CFG.APP_VERSION:"6.38";function _unlockOrientation(){try{screen.orientation&&"function"==typeof screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}try{"function"==typeof screen.unlockOrientation&&screen.unlockOrientation()}catch(e){}try{"function"==typeof screen.unlockOrientationWebkit&&screen.unlockOrientationWebkit()}catch(e){}}try{_unlockOrientation()}catch(e){}let _preparedRoster = null, _preparedRosterUid = null;
 function initData() {
   const uid = window._fbAuth?.currentUser?.uid;
   if (!uid || window._fbAuth.currentUser.isAnonymous || SESSION.authUid !== uid) return Promise.resolve(false);
@@ -678,11 +678,18 @@ function _doPlatformShare(kind){
   const setPh = (id, hi, en)=>{ const el=document.getElementById(id); if(el) el.placeholder=T(hi,en); };
   const hideIfEn = (id)=>{ const el=document.getElementById(id); if(el) el.style.display = (lang==='en'?'none':''); };
 
+  window.MP_LAUNCH_ANALYTICS?.refreshSettingsControls();
+  document.querySelectorAll('[data-login-hi]').forEach(el => {
+    el.dataset.loginEn ??= el.textContent.trim();
+    el.textContent = T(el.dataset.loginHi, el.dataset.loginEn);
+  });
+  if (typeof _loginConfirmResult !== 'undefined' && _loginConfirmResult)
+    setTxt('otpSentTo', _loginMobile+' के लिए कोड का अनुरोध स्वीकार हुआ', 'Code requested for '+_loginMobile);
   // Language button
   const langBtn=document.getElementById('loginLangBtnLabel');
   if(langBtn){
     const name={hi:'हिन्दी',en:'English',gu:'ગુજરાતી',ta:'தமிழ்',te:'తెలుగు',kn:'ಕನ್ನಡ',bn:'বাংলা',or:'ଓଡ଼ିଆ',ar:'العربية',ur:'اردو',zh:'中文',de:'Deutsch',it:'Italiano',es:'Español',tr:'Türkçe',pt:'Português',th:'ไทย',id:'Indonesia',vi:'Tiếng Việt'}[lang]||String(lang).toUpperCase();
-    langBtn.textContent = name + (lang==='en'?'':' · English OK');
+    langBtn.textContent = name;
   }
 
   // Mobile step
@@ -691,7 +698,7 @@ function _doPlatformShare(kind){
   if(titleHi){ if(lang==='en') titleHi.style.display='none'; else { titleHi.style.display=''; titleHi.textContent=T('मोबाइल नंबर','Mobile Number'); } }
   const hint=document.getElementById('loginMobileHint');
   if(hint) if(hint){ hint.style.display='none'; hint.innerHTML=''; }
-  setPh('loginMobile','10 अंकों का Mobile Number','10-digit Mobile Number');
+  setPh('loginMobile','भारतीय मोबाइल नंबर या +देश कोड','Indian mobile number or +country code');
   const otpBtn=document.getElementById('sendOtpBtn');
   if(otpBtn){ const dis=otpBtn.disabled; otpBtn.innerHTML=T('OTP भेजें','Send OTP')+' &#128172;'; otpBtn.disabled=dis; }
 
@@ -748,7 +755,7 @@ function _doPlatformShare(kind){
   document.querySelectorAll('#loginStepAdmin .big-btn, button[onclick="tryAdminLogin()"]').forEach(b=>{
     if(b) b.innerHTML='🔐 '+T('लॉगिन करें','Login');
   });
-  document.querySelectorAll('#loginStepAdmin .back-btn').forEach(b=>{
+  document.querySelectorAll('#adminLoginPanel .back-btn').forEach(b=>{
     if(b) b.innerHTML=T('← वापस','← Back');
   });
 

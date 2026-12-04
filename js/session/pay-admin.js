@@ -69,7 +69,7 @@ async function openPaymentSettingsAdmin() {
         <label class="field">${label('सदस्यता सक्रिय करने का तरीका','Payment activation mode')}
           <select id="catalog-activation" class="inp-field">${options([
             ['manual',label('टीम द्वारा सत्यापन','Manual verification')],
-            ['automatic',label('Razorpay द्वारा पुष्टि','Automatic Razorpay verification')]
+            ...(MP_CFG.PAYMENT_COLLECTION_ENABLED===true ? [['automatic',label('Razorpay द्वारा पुष्टि','Automatic Razorpay verification')]] : [])
           ],cfg?.activationMode==='automatic'?'automatic':'manual')}</select>
         </label>
       </div>
@@ -88,9 +88,8 @@ async function openPaymentSettingsAdmin() {
       <label class="field">${label('प्लान और अवधि','Plan and period')}<select id="activate-plan" class="inp-field">
         <option value="">—</option>${catalog.plans.flatMap(plan=>MP_CATALOG.periods.map(period=>`<option value="${plan.id}:${period}">${_commercialText(label(plan.hi,plan.name))} · ${period==='annual'?label('वार्षिक','Annual'):label('मासिक','Monthly')} · ₹${MP_CATALOG.amount(plan[period])}</option>`)).join('')}
       </select></label>
-      ${formField('activate-paid-until',label('किस तारीख तक भुगतान','Paid-through date'),'','date')}
       ${formField('activate-reference',label('Razorpay भुगतान संदर्भ','Razorpay payment reference'),'','text','autocomplete="off" placeholder="pay_…"')}
-      <label class="check-label"><input type="checkbox" id="activate-confirm"> ${label('मैंने राशि, खाता और भुगतान की पुष्टि की है','I verified the amount, account and captured payment')}</label>
+      <label class="check-label"><input type="checkbox" id="activate-confirm"> ${label('मैंने Razorpay Dashboard में भुगतान, राशि और खाते की पुष्टि की है','I verified the captured payment, amount and account in the Razorpay Dashboard')}</label>
       <button type="button" id="activate-submit" class="submit-btn" ${published?'':'disabled'}>${label('सत्यापन दर्ज कर सक्रिय करें','Record verification and activate')}</button>
       <p role="status" id="catalog-status"></p>
     </section>
@@ -148,7 +147,7 @@ async function openPaymentSettingsAdmin() {
   field('catalog-publish').onclick=event=>run(event.currentTarget,async()=>{
     const discount=Number(val('catalog-discount'));
     const days=Number(val('catalog-trial'));
-    const activationMode=val('catalog-activation');
+    const activationMode=MP_CFG.PAYMENT_COLLECTION_ENABLED===true ? val('catalog-activation') : undefined;
     const next={schema:1,annualDiscountPct:discount,taxMode:val('catalog-tax'),
       setupAssistance:field('catalog-setup').checked,analyticsId:val('catalog-analytics'),
       plans:planFields()};
@@ -179,17 +178,14 @@ async function openPaymentSettingsAdmin() {
   field('activate-submit').onclick=event=>run(event.currentTarget,async()=>{
     const userId=val('activate-uid'), chosen=eligible.get(userId);
     const [planId,planPeriod]=val('activate-plan').split(':');
-    const reference=val('activate-reference'), date=val('activate-paid-until');
+    const reference=val('activate-reference');
     const verified=field('activate-confirm').checked;
     const stored=await fbGet('settings/payment');
     const plan=MP_CATALOG.read(stored?.commercial,{strictLinks:false})?.plans.find(row=>row.id===planId);
-    const paidUntil=/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+'T23:59:59.999+05:30'):null;
     if (!verified || !chosen || !plan || !MP_CATALOG.periods.includes(planPeriod) ||
-        (chosen.role==='manager')!==(planId!=='individual') || !/^pay_[A-Za-z0-9]{5,64}$/.test(reference) ||
-        !paidUntil || !Number.isFinite(paidUntil.getTime()) || paidUntil.getTime()<=Date.now() ||
-        new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date) {
-      throw Error(label('सत्यापित खाता, प्लान, सही भविष्य की तारीख और Razorpay संदर्भ जाँचें।',
-        'Check the verified account, matching plan, future date and Razorpay payment ID.'));
+        (chosen.role==='manager')!==(planId!=='individual') || !/^pay_[A-Za-z0-9]{5,64}$/.test(reference)) {
+      throw Error(label('सत्यापित खाता, प्लान और Razorpay भुगतान संदर्भ जाँचें।',
+        'Check the verified account, matching plan and Razorpay payment reference.'));
     }
     const identity=await fbGet('identities/'+userId);
     const employeeId=identity?.employeeId;
@@ -200,15 +196,18 @@ async function openPaymentSettingsAdmin() {
     const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(reference));
     const digest=Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,'0')).join('');
     const result=await window._fbActivateVerifiedPayment(digest,{accountUid:userId,employeeId,planId,planPeriod,
-      paymentAmount:plan[planPeriod],seatLimit:plan.limit,paidUntil:paidUntil.toISOString(),
-      verifiedAt:new Date().toISOString(),verifiedBy:uid,paymentId:reference});
+      paymentAmount:plan[planPeriod],seatLimit:plan.limit,currency:'INR',
+        verifiedAt:new Date().toISOString(),verifiedBy:uid,paymentId:reference,
+        verificationConfirmed:verified,verificationMethod:'razorpay_dashboard'});
     if (result.existing && result.receipt.accountUid!==userId) {
       throw Error(label('यह भुगतान संदर्भ पहले से किसी अन्य खाते में दर्ज है।','This payment reference was already recorded for a different account.'));
     }
     field('activate-reference').value='';field('activate-confirm').checked=false;
     _invalidateCommercialEntitlement();
-    status.textContent=result.existing ? label('यह भुगतान पहले दर्ज किया जा चुका है।','This payment is already recorded.') :
-      label('सत्यापित भुगतान सक्रिय हो गया।','Verified payment activated.');
+    const paidUntil=result.receipt?.paidUntil ? new Date(result.receipt.paidUntil).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'}) : '';
+    status.textContent=result.existing
+      ? label('यह भुगतान पहले दर्ज हो चुका है। वैधता: ','This payment is already recorded. Valid through ')+paidUntil
+      : label('सत्यापित भुगतान सक्रिय हो गया। वैधता: ','Verified payment activated. Valid through ')+paidUntil;
   });
   field('catalog-payment-history').onclick=event=>run(event.currentTarget,async()=>{
     const accountUid=val('catalog-history-uid');

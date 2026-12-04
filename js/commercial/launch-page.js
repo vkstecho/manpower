@@ -62,12 +62,20 @@
     for(const [img,key] of [[hero,'shift'],[display,feature]]) {
       const source='assets/launch/'+key+'-'+lang+'.webp';
       if(img.getAttribute('src')!==source) img.src=source;
-      img.alt=t(...descriptions[key]);
+      img.alt=t(...descriptions[key])+t(' · Synthetic demo data',' · काल्पनिक डेमो डेटा');
     }
+  }
+  const description = document.querySelector('meta[name="description"]').content;
+  function renderMetadata() {
+    const localized = t(description, 'ManPower कारखानों और औद्योगिक टीमों के लिए कार्यबल प्रबंधन और शिफ्ट शेड्यूलिंग सॉफ़्टवेयर है। कर्मचारी सूची, मशीन-वार स्टाफिंग, छुट्टी, C-Off और शिफ्ट सँभालें।');
+    each('meta[name="description"],meta[property="og:description"],meta[name="twitter:description"]',
+      node => { node.content = localized; });
+    each('meta[property="og:title"],meta[name="twitter:title"]', node => { node.content = document.title; });
   }
   function render() {
     document.documentElement.lang=lang;
     document.title=t('ManPower – Workforce Management & Shift Scheduling Software','ManPower – कार्यबल प्रबंधन और शिफ्ट शेड्यूलिंग सॉफ़्टवेयर');
+    renderMetadata();
     id('language').textContent=t('हिन्दी','English');
     id('language').setAttribute('aria-label',t('Switch to Hindi','अंग्रेज़ी चुनें'));
     each('[data-hi]', node=>{node.textContent=node.dataset[lang];});

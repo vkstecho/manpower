@@ -30,7 +30,7 @@
     const regionalNames = new Set(['saveShiftBatch','readRosterData','writeEmployee',
       'getMyCommercialEntitlement','getMyRosterIdentity','getMyOwnedProfiles','getScheduleMonthMeta','managePushDevice']);
     const regions = new Map([['us-central1',functions]]);
-    const callableRegion = name => ['manageRazorpayCheckout','listCommercialPayments','removeManagerAccount'].includes(name)?'asia-southeast1':regionalNames.has(name) &&
+  const callableRegion = name => ['manageRazorpayCheckout','listCommercialPayments','activateVerifiedManualPayment','removeManagerAccount','removeAdminMemberAccount','removeTeamMembers'].includes(name)?'asia-southeast1':regionalNames.has(name) &&
       (window.MP_CALLABLE_REGIONS?.[name]==='asia-southeast1' ||
        (window.MP_CALLABLE_REGIONS?.[name]!=='us-central1' && window.MP_CALLABLE_REGIONS?.default==='asia-southeast1')) ? 'asia-southeast1' : 'us-central1';
     function functionsFor(region) {
@@ -215,24 +215,13 @@
     window._fbActivateVerifiedPayment = async (digest,receipt)=>{
       await authReady;
       if (!/^[a-f0-9]{64}$/.test(digest) || !/^[A-Za-z0-9_-]{1,128}$/.test(receipt?.accountUid || '') ||
-          receipt.verifiedBy!==verifiedUser()?.uid) throw Error('Invalid payment verification');
-      const path=ref(db,'verifiedPaymentReceipts/'+digest);
-      const prior=(await get(path)).val();
-      if (prior) return {existing:true,receipt:prior};
-      const {verifiedBy,paymentId,...entitlement}=receipt;
-      try {
-        await update(ref(db),{
-          ['paymentStatus/'+receipt.accountUid]:{...entitlement,commercialVersion:1,lastVerification:digest,
-            maxMembers:receipt.seatLimit,planMaxMembers:receipt.seatLimit},
-          ['verifiedPaymentReceipts/'+digest]:receipt
-        });
-      } catch (error) {
-        // The write can already have committed when a response is lost.
-        const stored=(await get(path)).val();
-        if (stored) return {existing:true,receipt:stored};
-        throw error;
+          receipt.verifiedBy!==verifiedUser()?.uid || receipt.verificationConfirmed!==true ||
+          receipt.verificationMethod!=='razorpay_dashboard' || typeof window._fbCall!=='function') {
+        throw Error('Admin payment verification is required');
       }
-      return {existing:false,receipt};
+      // Subscription and receipt writes must be authorized and deduplicated on
+      // the server; client RTDB multi-path writes cannot provide that guarantee.
+      return window._fbCall('activateVerifiedManualPayment',{...receipt,digest});
     };
 
     window._fbSaveShiftSettings = async (key,patch,create,expectedUid)=>{
@@ -312,41 +301,26 @@
     window._fbSendOTP = async function(phoneNumber){
       try{
         await authReady;
-        // Prefer app.js helper if loaded
-        if(typeof window._fbSendPhoneOtp === 'function'){
-          const confirmResult = await window._fbSendPhoneOtp(phoneNumber, 'recaptcha-container', '_fbRecaptcha');
-          window._fbConfirmOTP = (code) => confirmResult.confirm(code);
-          return { success: true };
-        }
-        if(window._fbRecaptcha){ try{ window._fbRecaptcha.clear(); }catch(e){} window._fbRecaptcha=null; }
-        let host = document.getElementById('recaptcha-container');
-        if(!host){ host=document.createElement('div'); host.id='recaptcha-container'; document.body.appendChild(host); }
-        host.innerHTML='';
-        window._fbRecaptcha = new RecaptchaVerifier(auth, 'recaptcha-container', {
-          size: 'invisible',
-          callback: ()=>{},
-          'expired-callback': ()=>{ window._fbRecaptcha = null; }
-        });
-        try{ if(window._fbRecaptcha.render) await window._fbRecaptcha.render(); }catch(e){}
-        const confirmResult = await signInWithPhoneNumber(auth, phoneNumber, window._fbRecaptcha);
-        window._fbConfirmOTP = (code) => confirmResult.confirm(code);
+        const result = await window._fbSendPhoneOtp(phoneNumber, 'recaptcha-container', '_fbRecaptcha');
+        window._fbConfirmOTP = code => result.confirm(code);
         return { success: true };
       }catch(e){
-        try{ if(window._fbRecaptcha){ window._fbRecaptcha.clear(); } }catch(x){}
-        window._fbRecaptcha = null;
         return { success: false, error: e.message, code: e.code };
       }
     };
     // ── Cloud Functions exposed for secure server calls ──
     window._fbFunctions = functions;
     const callables = new Map();
+    const longRunningCallables=new Set(['registerManagerCompany','registerIndependent','provisionManagerCompany','removeManagerAccount',
+      'removeAdminMemberAccount','removeTeamMembers']);
     window._fbCall = async (name,data) => {
       await authReady;
       const uid = auth.currentUser?.uid;
       const region = callableRegion(name);
       const key = region+'/'+name;
+      const timeout=longRunningCallables.has(name)?115000:['writeEmployee','saveShiftBatch'].includes(name)?25000:undefined;
       if (!callables.has(key)) callables.set(key,httpsCallable(functionsFor(region),name,
-        ['writeEmployee','saveShiftBatch'].includes(name) ? {timeout:25000} : undefined));
+        timeout ? {timeout} : undefined));
       try {
         const result = await callables.get(key)(data || {});
         if (uid !== auth.currentUser?.uid) throw new Error('Firebase account changed');
