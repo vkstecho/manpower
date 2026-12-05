@@ -76,15 +76,6 @@ body, button, input, select, textarea { font-family:var(--ui-font) }
 #mp-first-setup li button { padding:.25em .5em; min-height:30px; text-align:start; font:inherit }
 .mp-invite-steps { padding-inline-start:1.5rem; line-height:1.55 }
 .mp-invite-steps li + li { margin-top:.5em }
-#schedTbl .coverage-row .ecol, #schedTbl .coverage-row td {
-  font:650 var(--ui-small)/1.3 var(--ui-font)!important; font-variant-numeric:tabular-nums!important;
-  color:var(--text)!important
-}
-#schedTbl .coverage-row .ecol { white-space:normal!important }
-#schedTbl .coverage-row td.coverage-short {
-  color:var(--ui-alert)!important; background:var(--ui-alert-bg)!important; outline:1px solid currentColor!important
-}
-#schedTbl .coverage-short > span { font:inherit!important }
 .legend-duration { color:var(--ui-secondary); font:500 var(--ui-small)/1.35 var(--ui-font); font-variant-numeric:tabular-nums }
 :is(.modal-box,.login-card) :is(.inp-field,.cancel-btn,.big-btn) { border-radius:.65rem }
 @media(max-width:640px) {
@@ -97,7 +88,27 @@ body.light #pcSidebar .pc-nav-btn.on .pc-nav-lbl { color:#78350f!important; -web
 #tab-schedule #schedFilter .chip.on { background:#9a3412!important; border-color:#c2410c!important; color:white!important; -webkit-text-fill-color:white!important }
 #schedTbl td.ecol .emp-id { color:#cbd5e1!important; -webkit-text-fill-color:currentColor!important; opacity:1!important }
 #schedTbl .sched-date-th.sched-today-col > div { color:white!important; -webkit-text-fill-color:white!important }
-body.light #tab-schedule #schedTbl .coverage-row .ecol { color:#f8fafc!important; -webkit-text-fill-color:currentColor!important }
 body.light #schedTbl .sched-date-th.sched-today-col > div { color:#351500!important; -webkit-text-fill-color:currentColor!important }
 #mp-first-setup progress { width:5rem; height:.45rem; accent-color:#c2410c; vertical-align:middle; margin-inline-start:.75rem }
 #setPasswordOverlay label.spw-lab { display:block }
+
+/* Each frozen edge paints its own solid surface above the scrolling cells. */
+#schedWrap { isolation:isolate }
+#schedTbl { border-collapse:separate!important; border-spacing:0 }
+#schedTbl tbody td.ecol { z-index:10!important; background-color:#080e18!important }
+body.light #schedTbl tbody td.ecol { background-color:#0f172a!important }
+#schedTbl tbody td.sched-hrs-col { position:sticky!important; right:0; z-index:10!important }
+#schedTbl thead th.ecol, #schedTbl thead th.sched-hrs-th { z-index:26!important }
+#schedTbl thead th.sched-hrs-th { top:0!important; right:0; background:#0a1628!important }
+#schedTbl thead th.sched-hrs-th span { padding:0!important; border:0!important; background:none!important }
+#schedTbl tbody td.sched-hrs-col { background:#0f172a!important }
+body.light #schedTbl tbody td.sched-hrs-col { background:#dcfce7!important }
+#schedTbl tbody tr[style*="border-top"] > td { border-top:inherit }
+#schedTbl .coverage-row, #schedTbl .count-total { font-variant-numeric:normal }
+#schedTbl .coverage-row .ecol, #schedTbl .count-total .ecol { font-family:"Noto Sans","Noto Sans Devanagari",system-ui,sans-serif; overflow:hidden }
+#schedTbl .count-total td.ecol { background-color:#0a1d1d!important }
+body.light #schedTbl .count-total td.ecol { background-color:#0f172a!important }
+/* Leave a clear lane beside the pinned filter and pending-changes controls. */
+#tab-schedule:has(th.sched-hrs-th) :is(#schedStickyHdr,#schedSaveBar) {
+  max-width:calc(100% - 56px)!important
+}

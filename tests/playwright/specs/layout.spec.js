@@ -48,7 +48,7 @@ for (const width of [360, 1280]) {
     })).toEqual([expect.objectContaining({ contained: true }), expect.objectContaining({ contained: true })]);
     const total = page.locator('#schedTbl .sched-hrs-th');
     await expect(total).toBeVisible();
-    expect(await total.evaluate(node => getComputedStyle(node).position)).toBe(width < 900 ? 'static' : 'sticky');
+    expect(await total.evaluate(node => getComputedStyle(node).position)).toBe('sticky');
   });
 
   test(`drawing expands and releases the viewport at ${width}px`, async ({ page, baseURL }) => {
@@ -244,3 +244,57 @@ test('server Manager override controls roster limit and expiry independently of 
   });
   expect(state).toEqual({limit:11,schedule:'expired',home:'allowed',training:'expired'});
 });
+
+for (const width of [390,768,1440]) {
+  test('frozen schedule edges and coverage rows across three months at '+width+'px',async({page,baseURL})=>{
+    await page.setViewportSize({width,height:900});
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(()=>{
+      document.querySelector('#tab-schedule').classList.add('on');
+      const original=getShiftConfigSync;
+      window.getShiftConfigSync=(...args)=>({...original(...args),timeLegendEnabled:true});
+      _customRangeActive=true; _customDateFrom='2026-11-20'; _customDateTo='2027-01-10';
+      _cache.employees=[{id:'FIX',empId:'F',name:'Fixture',companyId:'synthetic',managerUid:'synthetic-manager',role:'member',status:'active'}];
+    });
+    for(const theme of ['light','dark'])for(const lang of ['hi','en']){
+      await page.evaluate(({theme,lang})=>{
+        _lang=lang;
+        document.body.classList.toggle('light',theme==='light');
+        document.body.classList.toggle('dark',theme==='dark');
+        renderSchedule();_alignSchedColumns();
+        document.querySelector('#schedWrap').scrollIntoView({block:'center'});
+      },{theme,lang});
+      for(const fraction of [0,.5,1,.5,0]){
+        const result=await page.evaluate(async fraction=>{
+          const w=document.querySelector('#schedWrap'),t=document.querySelector('#schedTbl');
+          w.scrollLeft=fraction*(w.scrollWidth-w.clientWidth);
+          await new Promise(requestAnimationFrame);
+          const clock=t.querySelector('.sched-hrs-th'),bounds=w.getBoundingClientRect();
+          const frozen=[clock,...t.querySelectorAll('tbody td.sched-hrs-col')];
+          const near=(a,b)=>Math.abs(a-b)<2;
+          const visible=el=>{
+            const r=el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+          };
+          const left=t.querySelector('td[data-empid]').previousElementSibling;
+          const rows=[...t.querySelectorAll('.coverage-row,.count-total')];
+          const dates=t.querySelectorAll('th.sched-date-th');
+          const bar=document.querySelector('#multiSelectBar');
+          _positionMultiSelectBar(bar);
+          const clockVisible=visible(clock.querySelector('span'));
+          bar.style.display='none';
+          return {scrollable:w.scrollWidth>w.clientWidth,months:t.querySelectorAll('.sched-month-label').length,
+            clockVisible,edges:frozen.every(cell=>{
+              const css=getComputedStyle(cell);
+              return near(cell.getBoundingClientRect().right,bounds.right-w.clientLeft) && css.position==='sticky' &&
+                css.backgroundColor.startsWith('rgb(') && visible(cell);
+            }),left:near(left.getBoundingClientRect().left,bounds.left+w.clientLeft)&&visible(left),
+            rows:rows.length>1&&rows.every(row=>row.cells.length===dates.length+2&&
+              [...dates].every((th,i)=>near(th.getBoundingClientRect().x,row.cells[i+1].getBoundingClientRect().x))),
+            hr:t.rows[t.rows.length-1].lastElementChild.textContent};
+        },fraction);
+        expect(result).toEqual({scrollable:true,months:3,clockVisible:true,edges:true,left:true,rows:true,hr:'HR'});
+      }
+    }
+  });
+}
