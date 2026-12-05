@@ -812,7 +812,7 @@ async function _finishMobilePasswordLogin(userData, mobile, deviceId){
       }
       return true;
     }
-  } catch (error) { console.warn('[password login]',error.code || error.message); }
+  } catch (error) { console.warn('[password login]'); }
   const input = document.getElementById('loginMobile');
   if (input && /^\d{10}$/.test(mobile)) input.value=mobile;
   document.getElementById('pwLoginOverlay')?.remove();
@@ -1201,7 +1201,7 @@ async function _sendDeviceOTP(isResend){
     _startWebOtpListen('deviceOtpInput', code=>{ if(code&&String(code).replace(/\D/g,'').length===6) setTimeout(()=>{ try{ _verifyDeviceOTP(); }catch(e){} }, 250); });
     toast(L('✅ OTP भेज दिया!','✅ OTP sent!'));
   }catch(err){
-    console.error('Device OTP send', err);
+    console.error('Device OTP send');
     toast(L('❌ ','❌ ')+_fbOtpErrorMessage(err));
   }finally{
     _deviceOtpBusy=false;
@@ -1237,7 +1237,7 @@ async function _verifyDeviceOTP(){
       toast(L('✅ सत्यापित — लॉगिन जारी रखें','✅ Verified — continue login'));
     }
   }catch(err){
-    console.error('Device OTP verify', err);
+    console.error('Device OTP verify');
     toast(L('❌ ','❌ ')+_fbOtpErrorMessage(err));
   }finally{
     _deviceOtpBusy=false;
@@ -1403,7 +1403,7 @@ async function submitNewEmpReg(code){
         const path='selfies/'+owner+'/'+Date.now()+'.jpg';
         selfieUrl=await window._fbUploadSelfie(window._nrSelfieData, path);
       }
-    }catch(e){ console.warn('[selfie upload]',e.message); }
+    }catch(e){ console.warn('[selfie upload]'); }
 
     const passHash=await hashPass(code+':MP_USR');
     const key=await fbPush('regRequests',{
@@ -1446,7 +1446,7 @@ async function notifyAdmin(title, body){
       title, body, read:false, at:new Date().toISOString(), type:'admin_alert'
     });
   }catch(e){
-    console.warn('[notifyAdmin] write failed', e);
+    console.warn('[notifyAdmin] write failed');
     throw e;
   }
 }
@@ -1526,4 +1526,4 @@ try{
   window._fbVerifyPhoneOtp = (typeof _fbVerifyPhoneOtp==='function') ? _fbVerifyPhoneOtp : window._fbVerifyPhoneOtp;
   window._sendDeviceOTP = (typeof _sendDeviceOTP==='function') ? _sendDeviceOTP : window._sendDeviceOTP;
   window._verifyDeviceOTP = (typeof _verifyDeviceOTP==='function') ? _verifyDeviceOTP : window._verifyDeviceOTP;
-}catch(e){ console.warn('[login-device] export', e); }
+}catch(e){ console.warn('[login-device] export'); }

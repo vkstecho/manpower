@@ -84,7 +84,7 @@ function showStep(n){
         }
       });
     }catch(e){}
-  }catch(e){ console.warn('showStep shell', e); }
+  }catch(e){ console.warn('showStep shell'); }
   const el=document.getElementById(map[n]);
   if(n==='mgrReg' || n==='memReg') void refreshRegistrationTrial();
   if(n==='mgrReg'){
@@ -142,7 +142,7 @@ function showPendingBox(msgHtml){
     pb.style.display = 'flex';
     try{ sessionStorage.setItem('mp_pending_login', String(Date.now())); }catch(e){}
   }catch(e){
-    console.error('showPendingBox', e);
+    console.error('showPendingBox');
     try{ showStep('pending'); }catch(e2){}
   }
 }
@@ -248,7 +248,7 @@ async function _sendOTP(isResend){
     if(__oe && __ov && __ov.style.display !== 'none' && __ov.style.display !== ''){
       if(typeof _sendDeviceOTP === 'function') return _sendDeviceOTP(!!isResend);
     }
-  } catch (e) { console.warn('[otp] device route', e); }
+  } catch (e) { console.warn('[otp] device route'); }
 
   const mobileField = document.getElementById('loginMobile');
   const fullPhone = isResend ? _loginMobile : _registrationPhone(mobileField?.value);
@@ -371,7 +371,7 @@ async function _sendOTP(isResend){
           }
         }
       }
-    }catch(e){ console.warn('[login] pre-otp checks', e); }
+    }catch(e){ console.warn('[login] pre-otp checks'); }
   }
   window._forceOtpAfterPwForgot = false;
   window._forceOtpAfterMgrWait = false;
@@ -472,7 +472,7 @@ async function _verifyOTP(){
     if(__oe2 && ov && ov.style.display !== 'none' && ov.style.display !== ''){
       if(typeof _verifyDeviceOTP === 'function') return _verifyDeviceOTP();
     }
-  } catch (e) { console.warn('[otp] device verify route', e); }
+  } catch (e) { console.warn('[otp] device verify route'); }
 
   const otp=(document.getElementById('otpInput')?.value||'').trim().replace(/\D/g,'');
   if(otp.length!==6){ toast(L('⚠️ 6 अंकों का OTP डालें','⚠️ Enter the 6-digit OTP')); return; }
@@ -528,7 +528,7 @@ async function _notifyAdminManagerLoginAttempt(mobile, name){
         note: 'Manager OTP login — Admin may Approve as alternate to OTP'
       });
     }catch(e){}
-  }catch(e){ console.warn('[admin mgr login notify]', e); }
+  }catch(e){ console.warn('[admin mgr login notify]'); }
 }
 
 async function _notifyManagerMemberLogin(userData, mobile){
@@ -558,7 +558,7 @@ async function _notifyManagerMemberLogin(userData, mobile){
         }
       }catch(e){}
     }
-  }catch(e){ console.warn('[notify manager login]', e); }
+  }catch(e){ console.warn('[notify manager login]'); }
 }
 
 /**
@@ -595,7 +595,7 @@ async function _tryRejoinPreserveShifts(mobile){
     // Only allow soft rejoin when BOTH mobileUsers is still approved AND employee is still active
     if(!(mu && String(mu.status||'').toLowerCase()==='approved')) return false;
     return false; // disabled: auto-rejoin caused ghost logins; user must register or be re-added by manager
-  }catch(e){ console.warn('rejoin preserve', e); }
+  }catch(e){ console.warn('rejoin preserve'); }
   return false;
 }
 
@@ -672,7 +672,7 @@ async function _loginRosterMemberAfterOtp(mobile, empMatch){
       await _mpFbUpdate('mobileUsers/'+mob, patch);
     }
   }catch(e){
-    console.warn('[roster login] mobileUsers write', e);
+    console.warn('[roster login] mobileUsers write');
     // Still try launch with in-memory userData if write blocked
   }
 
@@ -800,7 +800,7 @@ async function _checkUserAfterOTP(){
     toast(message);
     return;
   } catch (error) {
-    console.warn('[roster identity]', error?.code || error?.message);
+    console.warn('[roster identity]');
     message = String(error?.code||'').toLowerCase().includes('permission-denied')
       ? L('पिछले खाते को हटाने की प्रक्रिया अभी पूरी हो रही हो सकती है। Admin से स्थिति जाँच करवाएँ और फिर OTP से लॉगिन करें।',
           'A previous account removal may still be finishing. Ask the Admin to check its status, then sign in again with OTP.')
@@ -1132,14 +1132,14 @@ function _launchAsHardAdmin(mobile10, authUid, restoring = false){
     try{
       if(typeof launchApp==='function'){
         const p = launchApp();
-        if(p && typeof p.catch==='function') p.catch(err=>{ console.error('[admin launchApp]', err); });
+        if(p && typeof p.catch==='function') p.catch(err=>{ console.error('[admin launchApp]'); });
       } else {
         setTimeout(()=>{ try{ location.reload(); }catch(e){} }, 400);
       }
-    }catch(e){ console.error('[admin] launchApp', e); }
+    }catch(e){ console.error('[admin] launchApp'); }
     return true;
   }catch(e){
-    console.error('[admin] _launchAsHardAdmin failed', e);
+    console.error('[admin] _launchAsHardAdmin failed');
     return false;
   }
 }
@@ -1229,7 +1229,7 @@ async function _syncMobileUserToCurrentEmployee(mobile, userData, opts){
       if(base.role) patch.role = base.role;
       if(base.status) patch.status = base.status;
       if(base.managerId) patch.managerId = base.managerId;
-      try{ await _mpFbUpdate('mobileUsers/'+mob, patch); }catch(e){ console.warn('[syncMU]', e); }
+      try{ await _mpFbUpdate('mobileUsers/'+mob, patch); }catch(e){ console.warn('[syncMU]'); }
       // Fix deviceApprovals under CURRENT emp id
       if(match.id && deviceId){
         try{
@@ -1276,7 +1276,7 @@ async function _syncMobileUserToCurrentEmployee(mobile, userData, opts){
     }
     return null;
   }catch(e){
-    console.warn('[_syncMobileUserToCurrentEmployee]', e);
+    console.warn('[_syncMobileUserToCurrentEmployee]');
     return null;
   }
 }
@@ -1414,7 +1414,7 @@ function _launchAsNewUser(userData){
             const did = (typeof getDeviceId==='function')?getDeviceId():'';
             showSetPasswordScreen(fakeEmp, did, true, userData, m);
           }
-        }catch(e){ console.warn('[post-login security setup]', e); }
+        }catch(e){ console.warn('[post-login security setup]'); }
       }, 800);
     }
   }catch(e){}
@@ -1487,7 +1487,7 @@ async function tryAdminLogin(){
     const user = window._fbAuth?.currentUser;
     const identity = user && !user.isAnonymous && await window._fbCall('getMyRosterIdentity');
     if (identity?.admin && user.phoneNumber && await launchVerifiedRosterSession(user.phoneNumber)) return;
-  } catch (error) { console.warn('[admin authentication]', error.code || error.message); }
+  } catch (error) { console.warn('[admin authentication]'); }
   showStep(1);
   toast(L('एडमिन खाते में सत्यापित मोबाइल से प्रवेश करें।','Sign in to your verified Admin account.'));
 }
@@ -1540,7 +1540,7 @@ async function approveManagerLoginRequest(reqKey){
         if(typeof _mpFbUpdate==='function') await _mpFbUpdate('mobileUsers/'+mob, patch);
         else if(typeof fbUpdate==='function') await fbUpdate('mobileUsers/'+mob, patch);
       }
-    }catch(muErr){ console.warn('[approveLogin] mobileUsers bypass stamp', muErr); }
+    }catch(muErr){ console.warn('[approveLogin] mobileUsers bypass stamp'); }
     toast(L('✅ 5 मिनट में एक बार बिना OTP लॉगिन करें','✅ One login without OTP within 5 minutes'));
     try{ renderPending(); }catch(e){}
   }catch(e){ toast(L('❌ ','❌ ')+(e&&e.message||e)); }

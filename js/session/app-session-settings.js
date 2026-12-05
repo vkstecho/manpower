@@ -219,7 +219,7 @@ async function confirmLeaveTeamTransfer(useRecommended){
         perms: { schedule:true, leave:true, reports:true },
         updatedAt: new Date().toISOString()
       });
-    }catch(eEmp){ console.warn('[handoff] emp promote', eEmp); }
+    }catch(eEmp){ console.warn('[handoff] emp promote'); }
     try{
       await fbSet('mobileUsers/'+newKey, {
         ...(succUser||{}),
@@ -237,7 +237,7 @@ async function confirmLeaveTeamTransfer(useRecommended){
         managerSince: new Date().toISOString()
       });
     }catch(eMu){
-      console.warn('[handoff] mobileUsers promote failed — roster still under new manager via employees', eMu);
+      console.warn('[handoff] mobileUsers promote failed — roster still under new manager via employees');
       toast(L('⚠️ प्रबंधक भूमिका सुधार हेतु व्यवस्थापक → प्रमोट / रिपेयर','⚠️ Manager login role may need Admin → Promote / Repair managers'));
     }
 
@@ -580,7 +580,7 @@ function goTab(t){
     // Still pending AND no elevated rights
     const allowed = ['home','myshift','todo','diary'];
     if(t && !allowed.includes(t)){
-      toast(L('⏳ Manager approve होने तक सिर्फ Home / My Shift / To-Do / Learn उपलब्ध हैं','⏳ Until Manager approves, only Home / My Shift / To-Do / Learn are available'));
+      toast(L('⏳ Manager approve होने तक सिर्फ होम / अपनी शिफ्ट / कार्य सूची / डायरी उपलब्ध हैं','⏳ Until Manager approves, only Home / My Shift / To-Do / Diary are available'));
       t = 'home';
     }
   }

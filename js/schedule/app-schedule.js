@@ -247,7 +247,7 @@ for(const key of cells){
   const empId=parts[0],date=parts[1];
   if(!empId||!date)continue;
   const emp=findEmp(empId);
-  if(!emp){console.warn("[msCommit] emp not found",empId);continue}
+  if(!emp){console.warn("[msCommit] Employee record unavailable");continue}
   const resolvedId=emp.id||empId;
   const origSh=(typeof getShift==="function"?getShift(emp,date):"")||"";
   try{

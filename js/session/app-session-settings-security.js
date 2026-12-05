@@ -515,7 +515,7 @@ async function confirmDeleteMyAccount(){
           managerName: SESSION.name || ''
         });
       }
-    }catch(bakErr){ console.warn('[deleteAccount] backup', bakErr); }
+    }catch(bakErr){ console.warn('[deleteAccount] backup failed'); }
 
     // 1) Remove mobile registration (critical — next login becomes NEW)
     //    Try every key variant; verify read-back so login cannot see approved manager.
@@ -534,7 +534,7 @@ async function confirmDeleteMyAccount(){
               deletedBy: 'self'
             });
             _muDeleted = true;
-          }catch(e3){ console.warn('[deleteAccount] mobileUsers '+_muk, e3); }
+          }catch(e3){ console.warn('[deleteAccount] mobileUsers failed'); }
         }
       }
     }
@@ -552,7 +552,7 @@ async function confirmDeleteMyAccount(){
             name: null,
             empObjId: null
           });
-        }catch(eV){ console.warn('[deleteAccount] verify tombstone', eV); }
+        }catch(eV){ console.warn('[deleteAccount] verify tombstone failed'); }
       }
     }catch(eC){}
 
@@ -584,7 +584,7 @@ async function confirmDeleteMyAccount(){
           }catch(_eu){}
         }
       }
-    }catch(_ex){ console.warn('[deleteAccount] hard emp phone clear', _ex); }
+    }catch(_ex){ console.warn('[deleteAccount] hard emp phone clear failed'); }
 
     try{
       if(window._cache && _cache.mobileUsers){
@@ -609,10 +609,10 @@ async function confirmDeleteMyAccount(){
               clearedAt: new Date().toISOString(),
               clearedBy: 'self_delete_account'
             });
-          }catch(e2){ console.warn('[deleteAccount] paymentStatus '+_psk, e2); }
+          }catch(e2){ console.warn('[deleteAccount] paymentStatus failed'); }
         }
       }
-    }catch(ePs){ console.warn('[deleteAccount] paymentStatus', ePs); }
+    }catch(ePs){ console.warn('[deleteAccount] paymentStatus failed'); }
 
     // 2) Managers node
     try{ await fbRemove('managers/'+mob); }catch(e){
@@ -671,7 +671,7 @@ async function confirmDeleteMyAccount(){
                 mobile: null,
                 phoneClearedAt: nowIso
               });
-            }catch(err2){ console.warn('[deleteAccount] emp own', err2); }
+            }catch(err2){ console.warn('[deleteAccount] emp own failed'); }
           }
         } else if(isMgr){
           // Former team member → convert to INDIVIDUAL (keep record, phone, schedules)
@@ -688,7 +688,7 @@ async function confirmDeleteMyAccount(){
               active: true,
               updatedAt: nowIso
             });
-          }catch(err2){ console.warn('[deleteAccount] emp individual', err2); }
+          }catch(err2){ console.warn('[deleteAccount] emp individual failed'); }
 
           // Keep / ensure mobileUsers so member can still login as individual
           // Payment: own gate only — clear manager inherit; trial granted on next hydrate if expired
@@ -718,7 +718,7 @@ async function confirmDeleteMyAccount(){
               } else {
                 await fbSet('mobileUsers/'+mph, Object.assign({}, existingMu||{}, muPayload));
               }
-            }catch(muErr){ console.warn('[deleteAccount] mu individual', muErr); }
+            }catch(muErr){ console.warn('[deleteAccount] mu individual failed'); }
           }
         }
       }
@@ -744,7 +744,7 @@ async function confirmDeleteMyAccount(){
           }).filter(Boolean);
         }
       }catch(ce){}
-    }catch(e){ console.warn('[deleteAccount] employees', e); }
+    }catch(e){ console.warn('[deleteAccount] employees failed'); }
 
     // 5) Local device password + auth markers for this mobile/emp
     try{
@@ -789,7 +789,7 @@ async function confirmDeleteMyAccount(){
       try{ doLogout(); }catch(e){ location.href = location.pathname + '?logout=' + Date.now(); }
     }, 900);
   }catch(err){
-    console.error('[deleteAccount]', err);
+    console.error('[deleteAccount] failed');
     toast(L('❌ ','❌ ')+(err && err.message ? err.message : L('हटाना विफल','Delete failed')));
   }
 }

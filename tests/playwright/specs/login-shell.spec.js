@@ -27,6 +27,7 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
     await caches.open('manpower-v638-r41');
     await caches.open('manpower-v639-r42');
     await caches.open('manpower-v639-r43');
+    await caches.open('manpower-v639-r44');
     await (await caches.open('mp-integrity')).put('/synthetic-integrity-check', new Response('preserve'));
   });
   await page.goto('/app.html');
@@ -44,7 +45,8 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
   expect(state.caches).not.toContain('manpower-v638-r41');
   expect(state.caches).not.toContain('manpower-v639-r42');
   expect(state.caches).not.toContain('manpower-v639-r43');
-  expect(state.worker.cache).toBe('manpower-v639-r44');
+  expect(state.caches).not.toContain('manpower-v639-r44');
+  expect(state.worker.cache).toBe('manpower-v639-r45');
   expect(state.integrity).toBe('preserve');
   await context.setOffline(true);
   const response = await page.reload();
