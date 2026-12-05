@@ -171,3 +171,76 @@ test('setup checklist reflects completed steps and opens member invitation instr
   await page.locator('#modalBody').getByRole('button',{name:'Close'}).click();
   await expect(box).toBeVisible();
 });
+
+for (const language of ['en','hi']) {
+  test('independent Admin entitlements and safe server failures in '+language, async ({page,baseURL})=>{
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(async lang=>{
+      _lang=lang;
+      window.isAdmin=()=>true;
+      window.renderTeam=window.renderAdminTeamHierarchy=async()=>{};
+      window.calls=[];
+      const row={revision:0,effective:{seatLimit:5,active:true},overrides:{},audit:[]};
+      window._fbCall=async (name,payload)=>{
+        window.calls.push({name,payload});
+        if(name==='adminGetManagerEntitlement'){
+          if(window.readUnavailable)throw Error('Service unavailable');
+          return structuredClone(row);
+        }
+        if(name!=='adminSetManagerEntitlement')throw Error('Unexpected callable');
+        if(window.rejectSave)throw Error('Permission denied');
+        for(const [field,value] of Object.entries(payload.changes)){
+          row.overrides[field+'Controlled']=value!==null;
+          row.overrides[field]=value;
+        }
+        return {ok:true,revision:++row.revision};
+      };
+      await openAdminEntitlementModal('fixture-manager','Fixture');
+    },language);
+    for(const [input,button,key,value] of [['Seat','SaveSeat','seatLimit',12],['Date','SaveDate','validTill','2027-01-31']]){
+      await page.locator('#admEnt'+input).fill(String(value));
+      await page.locator('#admEntReason').fill('Synthetic audit');
+      await page.locator('#admEnt'+button).click();
+      await expect(page.locator('#admEntStatus')).toHaveText(language==='en'?'Change verified on the server.':'सर्वर पर बदलाव की पुष्टि हुई।');
+      const write=await page.evaluate(()=>window.calls.filter(x=>x.name==='adminSetManagerEntitlement').at(-1));
+      expect(write.payload.changes).toEqual({[key]:value});
+    }
+    await page.evaluate(()=>window.rejectSave=true);
+    await page.locator('#admEntReason').fill('Synthetic failure');
+    await page.locator('#admEntClearSeat').click();
+    await expect(page.locator('#admEntStatus')).toContainText('Permission denied');
+    await expect(page.locator('#admEntDate')).toHaveValue('2027-01-31');
+    await page.evaluate(async()=>{window.readUnavailable=true;await openAdminEntitlementModal('fixture-manager','Fixture')});
+    await expect(page.locator('#modalBody [role="alert"]')).toContainText('Service unavailable');
+    await expect(page.locator('#admEntSaveSeat')).toHaveCount(0);
+  });
+}
+
+test('payment plans keep automatic checkout disabled with a configured catalogue',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  await page.evaluate(async()=>{
+    _lang='en';
+    const commercial=MP_CATALOG.seed();
+    commercial.taxMode='included';
+    commercial.plans.find(p=>p.id==='team').links.monthly='https://pages.razorpay.com/fixture';
+    await openMemberPayPlans('monthly',{enabled:true,commercial,paymentMode:'dynamic_api',
+      manpowerMerchantAuthorized:true,activationMode:'automatic'});
+  });
+  await expect(page.locator('.mp-plan-card').first()).toBeVisible();
+  await page.locator('[data-plan-period="annual"]').click();
+  await expect(page.locator('[data-plan-period="annual"]')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.mp-plan-dialog [data-mp-automatic],.mp-plan-dialog a[data-mp-checkout]')).toHaveCount(0);
+  expect(await page.evaluate(()=>MP_CFG.PAYMENT_COLLECTION_ENABLED)).toBe(false);
+});
+
+test('server Manager override controls roster limit and expiry independently of billing',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  const state=await page.evaluate(async()=>{
+    window._fbCall=async()=>({enabled:false,seatLimit:11,paidUntil:'2026-12-01T18:29:59Z',
+      managerEntitlementOverride:{validTillControlled:true,expired:true}});
+    await _loadCommercialEntitlement();
+    return {limit:await _getMyTeamSizeLimit(),schedule:_paymentAccessState('schedule'),
+      home:_paymentAccessState('home'),training:_paymentAccessState('train')};
+  });
+  expect(state).toEqual({limit:11,schedule:'expired',home:'allowed',training:'expired'});
+});

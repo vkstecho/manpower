@@ -321,8 +321,8 @@ async function renderAdminTeamHierarchy(){
         '<span data-roster-count>'+active+'</span> '+L('सक्रिय सदस्य','active members')+
         ' · '+escHtml(team.mobile || '—')+'</summary>'+
         '<div class="mp-admin-roster-row">'+
-        (team.mobile?'<button type="button" data-roster-op="pay" data-phone="'+escHtml(team.mobile)+'">'+L('भुगतान वैधता','Pay until')+'</button>'+
-          '<button type="button" data-roster-op="expiry" data-phone="'+escHtml(team.mobile)+'">'+L('टीम वैधता','Team expiry')+'</button>':'')+
+        (team.mobile?'<button type="button" data-roster-op="pay" data-phone="'+escHtml(team.mobile)+'">'+L('भुगतान वैधता','Payment review')+'</button>':'')+
+        '<button type="button" data-roster-op="entitlement">'+L('टीम आकार / Valid Upto','Team Size / Valid Upto')+'</button>'+
         '<button type="button" data-roster-op="delete-manager" data-name="'+escHtml(team.name)+'">'+L('मैनेजर हटाएँ','Remove Manager')+'</button></div>'+
         team.members.sort((a,b)=>a.name.localeCompare(b.name)).map(rosterRow).join('')+
         team.pending.map(row=>'<div class="mp-admin-roster-row">'+escHtml(row.name)+' · '+escHtml(row.mobile)+' · '+
@@ -360,7 +360,7 @@ async function renderAdminTeamHierarchy(){
       if(button.dataset.rosterOp==='delete-manager') confirmDeleteManagerWithTeam(team,button.dataset.name);
       if(button.dataset.rosterOp==='approve') void openApproveMemberModal(phone);
       if(button.dataset.rosterOp==='pay') void openAdminSetPaymentModal(_normMobileKey(phone),'',true);
-      if(button.dataset.rosterOp==='expiry') void openAdminSetExpiryModal(_normMobileKey(phone),'',true);
+      if(button.dataset.rosterOp==='entitlement' && team) void openAdminEntitlementModal(team,button.closest('details')?.querySelector('summary strong')?.textContent||'Manager');
       if(button.dataset.rosterOp==='retry'){
         const pending=pendingRemovals.get(button.dataset.removal);
         if(pending) void reconcileManagerRemoval(pending);
@@ -449,7 +449,7 @@ if(_untilMs){
 }
 const planPrefix=planBit?`${planBit} · `:"";
 return`<span style="font-size:10px;background:${color}22;color:${color};padding:3px 7px;border-radius:5px;font-weight:700;white-space:nowrap">${planPrefix}${label}${extra}</span>`}
-function _mobileActionButtons(key,name,status){const safeName=String(name||"").replace(/'/g,"'"),safeKey=String(key||"").replace(/'/g,"'");
+function _mobileActionButtons(key,name,status){let _entitlementUid="";const safeName=String(name||"").replace(/'/g,"'"),safeKey=String(key||"").replace(/'/g,"'");
 let _tsShow="";
 try{
   const norm=function(p){return typeof _normMobileKey==="function"?_normMobileKey(p):String(p||"").replace(/\D/g,"").slice(-10)};
@@ -460,10 +460,10 @@ try{
     if(!rec){for(const k of Object.keys(_cache.mobileUsers)){if(norm(k)===ph){rec=_cache.mobileUsers[k];break;}}}
   }
   if(!rec&&window._paymentStatusCache){rec=window._paymentStatusCache[ph]||window._paymentStatusCache[key]||null;}
-  const ts=parseInt(rec&&(rec.teamSize!=null?rec.teamSize:(rec.maxMembers!=null?rec.maxMembers:rec.planMaxMembers)),10)||0;
+  _entitlementUid=String(rec&&rec.accountUid||"");const ts=parseInt(rec&&(rec.teamSize!=null?rec.teamSize:(rec.maxMembers!=null?rec.maxMembers:rec.planMaxMembers)),10)||0;
   if(ts>0)_tsShow=" · "+ts;
 }catch(_e){}
-const delBtn=`<button type="button" onclick="event.stopPropagation();confirmDeleteMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(244,63,94,.45);background:rgba(244,63,94,.12);color:#f43f5e;font-weight:800;cursor:pointer;white-space:nowrap">🗑️ Delete</button>`;return"revoked"===status?`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">\n      <button onclick="adminRestoreMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(34,197,94,.3);background:rgba(34,197,94,.08);color:#22c55e;font-weight:700;cursor:pointer;white-space:nowrap">↺ Restore</button>\n      ${delBtn}\n    </div>`:"approved"===status||"pending"===status?`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">\n      <button onclick="openAdminSetExpiryModal('${safeKey}','${safeName}',false)" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(96,165,250,.3);background:rgba(96,165,250,.08);color:#60a5fa;font-weight:700;cursor:pointer;white-space:nowrap">📅 Expiry</button>\n      <button type="button" onclick="event.stopPropagation();if(typeof openAdminTeamSizeModal==='function')openAdminTeamSizeModal('${safeKey}','${safeName}');else toast(L('टीम आकार लोड…','Team Size loading...'));" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(99,102,241,.4);background:rgba(99,102,241,.1);color:#4f46e5;font-weight:700;cursor:pointer;white-space:nowrap">👥 Team Size${_tsShow}</button>\n      <button onclick="adminExtendMobileValidity('${safeKey}','${safeName}',30)" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);color:#38bdf8;font-weight:700;cursor:pointer;white-space:nowrap">+30d</button>\n      <button onclick="adminSetAsManager('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(34,197,94,.35);background:rgba(34,197,94,.1);color:#16a34a;font-weight:700;cursor:pointer;white-space:nowrap">👑 Manager</button>\n      <button onclick="adminRevokeMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(244,63,94,.3);background:rgba(244,63,94,.08);color:#f43f5e;font-weight:700;cursor:pointer;white-space:nowrap">🚫 Revoke</button>\n      ${delBtn}\n    </div>`:`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">${delBtn}</div>`}function confirmDeleteMobileUser(mobileKey,name){if(!isAdmin())return void toast(L("❌ Admin only","❌ Admin only"));const title=L("🗑️ User Delete","🗑️ Delete user"),msg=L((name||mobileKey||"")+" की मोबाइल प्रोफ़ाइल हटाएँ?","Remove the mobile profile for "+(name||mobileKey||"")+"?");"function"!=typeof confirmModal?confirm(String(msg).replace(/<[^>]+>/g," "))&&deleteMobileUserCompletely(mobileKey,name):confirmModal(title,msg,L("🗑️ हाँ, Delete","🗑️ Yes, Delete"),L("रद्द करें","Cancel")).then(ok=>{ok&&deleteMobileUserCompletely(mobileKey,name)})}async function deleteMobileUserCompletely(mobileKey,name){
+const delBtn=`<button type="button" onclick="event.stopPropagation();confirmDeleteMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(244,63,94,.45);background:rgba(244,63,94,.12);color:#f43f5e;font-weight:800;cursor:pointer;white-space:nowrap">🗑️ Delete</button>`;return"revoked"===status?`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">\n      <button onclick="adminRestoreMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(34,197,94,.3);background:rgba(34,197,94,.08);color:#22c55e;font-weight:700;cursor:pointer;white-space:nowrap">↺ Restore</button>\n      ${delBtn}\n    </div>`:"approved"===status||"pending"===status?`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">\n      ${_entitlementUid?'<button type="button" data-ent-manager="'+escHtml(_entitlementUid)+'" data-ent-name="'+escHtml(name)+'" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(99,102,241,.4);background:rgba(99,102,241,.1);color:#4f46e5;font-weight:700;cursor:pointer;white-space:nowrap">Entitlements</button>':''}\n      <button onclick="adminSetAsManager('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(34,197,94,.35);background:rgba(34,197,94,.1);color:#16a34a;font-weight:700;cursor:pointer;white-space:nowrap">👑 Manager</button>\n      <button onclick="adminRevokeMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(244,63,94,.3);background:rgba(244,63,94,.08);color:#f43f5e;font-weight:700;cursor:pointer;white-space:nowrap">🚫 Revoke</button>\n      ${delBtn}\n    </div>`:`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">${delBtn}</div>`}function confirmDeleteMobileUser(mobileKey,name){if(!isAdmin())return void toast(L("❌ Admin only","❌ Admin only"));const title=L("🗑️ User Delete","🗑️ Delete user"),msg=L((name||mobileKey||"")+" की मोबाइल प्रोफ़ाइल हटाएँ?","Remove the mobile profile for "+(name||mobileKey||"")+"?");"function"!=typeof confirmModal?confirm(String(msg).replace(/<[^>]+>/g," "))&&deleteMobileUserCompletely(mobileKey,name):confirmModal(title,msg,L("🗑️ हाँ, Delete","🗑️ Yes, Delete"),L("रद्द करें","Cancel")).then(ok=>{ok&&deleteMobileUserCompletely(mobileKey,name)})}async function deleteMobileUserCompletely(mobileKey,name){
   if(!isAdmin()) return;
   try {
     if(await routeProtectedManagerRemoval(mobileKey,name)) return;
@@ -938,96 +938,113 @@ async function adminDeleteMobileProfile(phone, name){
 }
 
 
-/* Team Size admin v3.1.4 */
-async function openAdminTeamSizeModal(mgrKey, mgrName){
-  let cur = 25;
-  try{
-    let m=null;
-    for (const p of ['mobileUsers/'+mgrKey,'managers/'+mgrKey,'users/'+mgrKey]){
-      try{ const r=await fbGet(p); if(r&&typeof r==='object'&&(r.teamSize!=null||r.maxMembers!=null)){ m=r; break; } }catch(e){}
-    }
-    if(m) cur = parseInt(m.teamSize!=null?m.teamSize:m.maxMembers,10)||25;
-  }catch(e){}
-  const opts = [1,25,50,200];
-  const chips = opts.map(n=>`<button type="button" onclick="document.getElementById('admTeamSizeVal').value='${n}'"
-    style="padding:10px 14px;border-radius:10px;border:1.5px solid ${n===cur?'#4f46e5':'var(--border2)'};background:${n===cur?'rgba(79,70,229,.12)':'var(--card)'};font-weight:800;cursor:pointer">${n}</button>`).join('');
-  openModal(`<div class="modal-handle"></div>
-    <div class="modal-title">👥 Team Size — ${String(mgrName||'').replace(/</g,'')}</div>
-    <div style="font-size:13px;color:var(--muted2);margin-bottom:12px">Max members this manager can add to roster / shift schedule.</div>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">${chips}
-      <button type="button" style="padding:10px 14px;border-radius:10px;border:1.5px solid var(--border2);background:var(--card);font-weight:800;cursor:pointer">Other</button>
-    </div>
-    <div class="field"><label>Team size (number)</label>
-      <input id="admTeamSizeVal" class="inp-field" type="number" min="1" max="5000" value="${cur}">
-    </div>
-    <button class="big-btn" onclick="saveAdminTeamSize('${String(mgrKey).replace(/'/g,"\\'")}')">💾 Save Team Size</button>
-    <button class="cancel-btn" style="width:100%;margin-top:8px" onclick="closeModal()">Cancel</button>`);
+/* Server-authorized, independent Manager entitlement controls. */
+document.addEventListener('click', event => {
+  const button = event.target.closest?.('[data-ent-manager]');
+  if (button) void openAdminEntitlementModal(button.dataset.entManager, button.dataset.entName);
+});
+let _adminEntitlementModalState=null;
+function _adminEntitlementRequestId(){
+  try{return 'adm_'+crypto.randomUUID();}catch(_){return 'adm_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)+'_'+Math.random().toString(36).slice(2);}
 }
-async function saveAdminTeamSize(mgrKey){
-  const n = parseInt((document.getElementById('admTeamSizeVal')||{}).value, 10);
-  if(!n || n < 1){ toast(L('❌ वैध आकार दर्ज करें','❌ Enter a valid size')); return; }
-  try{
-    mgrKey=String(mgrKey||'').replace(/\D/g,'').slice(-10)||String(mgrKey||'');
-    const STANDARD = {1:1,30:1,60:1,200:1};
-    const isCustom = !STANDARD[n];
-    const payload = {
-      teamSize: n,
-      maxMembers: n,
-      planMaxMembers: n,
-      teamSizeUpdatedAt: new Date().toISOString(),
-      planLabel: (n===1?'Individual (1 member)':('Up to '+n+' members'))
-    };
-    // Keep plan label in sync when admin sets a custom roster cap
-    try {
-      let period = 'monthly';
-      let existing = null;
-      try { existing = await fbGet('mobileUsers/'+mgrKey); } catch(e0){}
-      if (existing && existing.planPeriod) period = existing.planPeriod;
-      else if (existing && existing.paymentAmount && typeof _planLabelFromAmount === 'function') {
-        const meta = _planLabelFromAmount(existing.paymentAmount, window._paymentSettingsCache||{});
-        if (meta && meta.period) period = meta.period;
-      }
-      const periodLabel = period === 'annual' ? 'Annual' : 'Monthly';
-      const sizeBit = n === 1 ? '1 Member' : (n + ' Members');
-      payload.planPeriod = period;
-      payload.planLabel = isCustom
-        ? (periodLabel + ' · Custom plan · ' + sizeBit)
-        : (periodLabel + ' · ' + sizeBit);
-    } catch (eLab) {}
-    for (const p of ['mobileUsers/'+mgrKey,'managers/'+mgrKey,'users/'+mgrKey]){
-      try{
-        const ex=await fbGet(p);
-        if(ex&&typeof ex==='object') await fbUpdate(p,payload);
-        else if(typeof fbSet==='function') await fbSet(p,Object.assign({mobile:mgrKey},payload));
-        else await fbUpdate(p,Object.assign({mobile:mgrKey},payload));
-      }catch(e){console.warn(e);}
-    }
-    // paymentStatus path so hierarchy merge + badge see it
-    try {
-      if (typeof fbSet === 'function') {
-        const prev = await fbGet('paymentStatus/'+mgrKey).catch(function(){return null;}) || {};
-        await fbSet('paymentStatus/'+mgrKey, Object.assign({}, prev, {
-          mobile: mgrKey,
-          teamSize: n,
-          maxMembers: n,
-          planMaxMembers: n,
-          planLabel: payload.planLabel || prev.planLabel,
-          planPeriod: payload.planPeriod || prev.planPeriod
-        }));
-      }
-    } catch (ePay) {}
-    try {
-      if (typeof _cache !== 'undefined' && _cache.mobileUsers && _cache.mobileUsers[mgrKey]) {
-        Object.assign(_cache.mobileUsers[mgrKey], payload);
-      }
-    } catch (eC) {}
-    toast(L('✅ टीम आकार ','✅ Team size set to ')+n+L(' · ',' for ')+mgrKey);
-    closeModal();
-    try { if (typeof renderAdminTeamHierarchy === 'function') renderAdminTeamHierarchy(); } catch (eR) {}
-  }catch(e){ toast(L('❌ ','❌ ')+(e.message||e)); }
+function _adminEntitlementModalHtml(uid,name,row,statusText=''){
+  const safeName=typeof escHtml==='function'?escHtml(name||'Manager'):String(name||'Manager').replace(/[<>]/g,'');
+  const seat=row?.overrides?.seatLimitControlled?row.overrides.seatLimit:row?.effective?.seatLimit;
+  const dateSource=row?.overrides?.validTillControlled?row.overrides.validTill:row?.effective?.validTill;
+  const date=String(dateSource||'').slice(0,10);
+  const over=row?.effective?.membersOverLimit===true;
+  const audit=(row?.audit||[]).map(event=>'<li><strong>'+escHtml(new Date(event.at||0).toLocaleString())+'</strong> &middot; '+
+    escHtml(event.reason||'')+' <span>'+escHtml(JSON.stringify(event.changes||{}))+'</span></li>').join('')||'<li>'+escHtml(L('बदलाव का कोई इतिहास नहीं है।','No adjustment history.'))+'</li>';
+  return '<div class="modal-handle"></div><h2 class="modal-title">'+escHtml(L('मैनेजर पात्रता','Manager entitlement'))+' - '+safeName+'</h2>'+
+    '<p>'+escHtml(L('सक्रिय सदस्य','Active members'))+': <strong>'+Number(row?.activeMemberCount||0)+'</strong> | '+escHtml(L('प्रभावी टीम सीमा','Effective team limit'))+': <strong>'+escHtml(seat??L('सेट नहीं','Not set'))+'</strong> | '+escHtml(L('स्थिति','Status'))+': <strong>'+escHtml(row?.effective?.active?L('सक्रिय','Active'):L('समाप्त / अनुपलब्ध','Expired / unavailable'))+'</strong></p>'+
+    (over?'<p role="status" style="color:#b45309">'+escHtml(L('मौजूदा सदस्य सुरक्षित रहेंगे; नई सदस्यता टीम सीमा तक ही जोड़ी जा सकेगी।','Existing members are preserved; new members cannot be added beyond the team limit.'))+'</p>':'')+
+    '<label class="field">'+escHtml(L('टीम आकार सीमा','Team Size limit'))+'<input id="admEntSeat" aria-label="'+escHtml(L('टीम आकार सीमा','Team Size limit'))+'" class="inp-field" type="number" min="1" max="5000" step="1" value="'+escHtml(seat??'')+'"></label>'+
+    '<p><button type="button" class="submit-btn" id="admEntSaveSeat" onclick="saveAdminManagerEntitlementField(\'seatLimit\')">'+escHtml(L('टीम आकार सहेजें','Save Team Size'))+'</button> '+
+      '<button type="button" class="cancel-btn" id="admEntClearSeat" onclick="saveAdminManagerEntitlementField(\'seatLimit\',true)">'+escHtml(L('एडमिन टीम सीमा हटाएँ','Clear Admin Team Size override'))+'</button></p>'+
+    '<label class="field">'+escHtml(L('वैधता तिथि (भारत)','Valid Upto (India date)'))+'<input id="admEntDate" aria-label="'+escHtml(L('वैधता तिथि','Valid Upto date'))+'" class="inp-field" type="date" value="'+escHtml(date)+'"></label>'+
+    '<p><button type="button" class="submit-btn" id="admEntSaveDate" onclick="saveAdminManagerEntitlementField(\'validTill\')">'+escHtml(L('वैधता सहेजें','Save Valid Upto'))+'</button> '+
+      '<button type="button" class="cancel-btn" id="admEntClearDate" onclick="saveAdminManagerEntitlementField(\'validTill\',true)">'+escHtml(L('एडमिन वैधता हटाएँ','Clear Admin Valid Upto override'))+'</button></p>'+
+    '<label class="field">'+escHtml(L('ऑडिट कारण','Audit reason'))+'<input id="admEntReason" class="inp-field" maxlength="300" required placeholder="'+escHtml(L('ऑडिट कारण आवश्यक है','Required for audit history'))+'"></label>'+
+    '<div id="admEntStatus" role="status" aria-live="polite">'+escHtml(statusText)+'</div>'+
+    '<details><summary>'+escHtml(L('हाल के एडमिन बदलाव','Recent Admin changes'))+'</summary><ol>'+audit+'</ol></details>'+
+    '<button type="button" class="cancel-btn" onclick="closeModal()">'+escHtml(L('बंद करें','Close'))+'</button>';
 }
-window.openAdminTeamSizeModal = openAdminTeamSizeModal;
-window.saveAdminTeamSize = saveAdminTeamSize;
+function retryAdminEntitlementModal(){
+  const state=_adminEntitlementModalState;
+  if(state)void openAdminEntitlementModal(state.managerUid,state.managerName);
+}
+async function openAdminEntitlementModal(managerUid,managerName){
+  if(typeof isAdmin!=='function'||!isAdmin())return void toast(L('Admin only','Admin only'));
+  const uid=String(managerUid||'');
+  if(!/^[A-Za-z0-9_-]{1,128}$/.test(uid))return void toast(L('Select a valid Manager account','Select a valid Manager account'));
+  const state=_adminEntitlementModalState={managerUid:uid,managerName:String(managerName||'Manager'),row:null,busy:false};
+  openModal('<div class="modal-handle"></div><h2 class="modal-title">'+escHtml(L('मैनेजर पात्रता','Manager entitlement'))+'</h2><p role="status">'+escHtml(L('सर्वर से वर्तमान मान लोड हो रहे हैं...','Loading current server values...'))+'</p>');
+  const loading=document.querySelector('#modalBody [role="status"]');
+  try{
+    const row=await window._fbCall('adminGetManagerEntitlement',{managerUid:uid});
+    if(!isAdmin() || state!==_adminEntitlementModalState || !loading?.closest('#overlay.open'))return;
+    if (!Number.isSafeInteger(row?.revision) || !row.effective) throw new Error(L('सर्वर से पात्रता की पुष्टि नहीं हुई।','Server entitlement data could not be verified.'));
+    _adminEntitlementModalState.row=row;
+    openModal(_adminEntitlementModalHtml(uid,state.managerName,row));
+    return row;
+  }catch(error){
+    if(!isAdmin() || state!==_adminEntitlementModalState || !loading?.closest('#overlay.open'))return;
+    const message=String(error?.message||error?.code||'Request failed').slice(0,220);
+    openModal('<div class="modal-handle"></div><h2 class="modal-title">'+escHtml(L('पात्रता उपलब्ध नहीं','Entitlement unavailable'))+'</h2><p role="alert">'+escHtml(message)+'</p><button type="button" class="submit-btn" onclick="retryAdminEntitlementModal()">'+escHtml(L('फिर प्रयास करें','Retry'))+'</button><button type="button" class="cancel-btn" onclick="closeModal()">'+escHtml(L('बंद करें','Close'))+'</button>');
+  }
+}
+async function saveAdminManagerEntitlementField(field,clear=false){
+  const state=_adminEntitlementModalState;
+  if(!state||!state.row||state.busy||!isAdmin())return;
+  if(!['seatLimit','validTill'].includes(field))return;
+  const reason=String(document.getElementById('admEntReason')?.value||'').trim();
+  if(!reason||reason.length>300){const status=document.getElementById('admEntStatus');if(status)status.textContent=L('ऑडिट कारण दर्ज करें (1 से 300 अक्षर)।','Enter an audit reason (1 to 300 characters).');return;}
+  let value=null;
+  if(!clear){
+    if(field==='seatLimit'){
+      value=Number(document.getElementById('admEntSeat')?.value);
+      if(!Number.isSafeInteger(value)||value<1||value>5000){document.getElementById('admEntStatus').textContent=L('टीम आकार 1 से 5000 के बीच पूर्ण संख्या होनी चाहिए।','Team Size must be a whole number from 1 to 5000.');return;}
+    }else{
+      value=String(document.getElementById('admEntDate')?.value||'');
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(value)){document.getElementById('admEntStatus').textContent=L('वैधता की तिथि चुनें।','Choose a valid end date.');return;}
+    }
+  }
+  state.busy=true;
+  for(const id of ['admEntSaveSeat','admEntClearSeat','admEntSaveDate','admEntClearDate']){const button=document.getElementById(id);if(button)button.disabled=true;}
+  const status=document.getElementById('admEntStatus');if(status)status.textContent=L('सर्वर बदलाव सहेजे और जाँचे जा रहे हैं...','Saving and verifying the server update...');
+  try{
+    const result=await window._fbCall('adminSetManagerEntitlement',{managerUid:state.managerUid,
+      expectedRevision:state.row.revision,requestId:_adminEntitlementRequestId(),reason,
+      changes:{[field]:value}});
+    if(!result?.ok||!Number.isSafeInteger(result.revision))throw new Error('Server did not confirm the saved entitlement. Refresh current values before retrying.');
+    if(state!==_adminEntitlementModalState || !isAdmin() || !status?.closest('#overlay.open'))return;
+    try{if(typeof renderAdminTeamHierarchy==='function')await renderAdminTeamHierarchy();}catch(_){}
+    try{if(typeof renderTeam==='function')await renderTeam();}catch(_){}
+    if(state!==_adminEntitlementModalState || !isAdmin() || !status?.closest('#overlay.open'))return;
+    const current=await openAdminEntitlementModal(state.managerUid,state.managerName);
+    if(current){
+      const controlled=current.overrides?.[field+'Controlled'] === true;
+      const verified=current.revision===result.revision && (clear ? !controlled :
+        controlled && (field==='validTill' ? String(current.overrides[field]).slice(0,10) : current.overrides[field])===value);
+      document.getElementById('admEntStatus').textContent=verified
+        ? L('सर्वर पर बदलाव की पुष्टि हुई।','Change verified on the server.')
+        : L('वर्तमान मान जाँचें। आपके बदलाव की पुष्टि नहीं हुई।','Review current values. Your change could not be verified.');
+    }
+  }catch(error){
+    if(state!==_adminEntitlementModalState || !isAdmin() || !status?.closest('#overlay.open'))return;
+    const message=String(error?.message||error?.code||'Request failed').slice(0,220);
+    toast(L('\u274c ','Error: ')+message);
+    // Reconcile server state before allowing another write after timeout/conflict.
+    const current=await openAdminEntitlementModal(state.managerUid,state.managerName);
+    if(current)document.getElementById('admEntStatus').textContent=L('बदलाव की पुष्टि नहीं हुई। ','Change unconfirmed. ')+message;
+  }finally{state.busy=false;}
+}
+async function openAdminTeamSizeModal(managerUid,managerName){return openAdminEntitlementModal(managerUid,managerName);}
+async function saveAdminTeamSize(managerUid){return saveAdminManagerEntitlementField('seatLimit',false);}
+window.openAdminEntitlementModal=openAdminEntitlementModal;
+window.saveAdminManagerEntitlementField=saveAdminManagerEntitlementField;
+window.openAdminTeamSizeModal=openAdminTeamSizeModal;
+window.saveAdminTeamSize=saveAdminTeamSize;
 
 /* v3.1.6 force G legend label+times from manager shift config */
 (function(){

@@ -30,7 +30,7 @@
     const regionalNames = new Set(['saveShiftBatch','readRosterData','writeEmployee',
       'getMyCommercialEntitlement','getMyRosterIdentity','getMyOwnedProfiles','getScheduleMonthMeta','managePushDevice']);
     const regions = new Map([['us-central1',functions]]);
-  const callableRegion = name => ['manageRazorpayCheckout','listCommercialPayments','activateVerifiedManualPayment','removeManagerAccount','removeAdminMemberAccount','removeTeamMembers'].includes(name)?'asia-southeast1':regionalNames.has(name) &&
+  const callableRegion = name => ['manageRazorpayCheckout','listCommercialPayments','activateVerifiedManualPayment','removeManagerAccount','removeAdminMemberAccount','removeTeamMembers','adminGetManagerEntitlement','adminSetManagerEntitlement','createPaymentPageIntent'].includes(name)?'asia-southeast1':regionalNames.has(name) &&
       (window.MP_CALLABLE_REGIONS?.[name]==='asia-southeast1' ||
        (window.MP_CALLABLE_REGIONS?.[name]!=='us-central1' && window.MP_CALLABLE_REGIONS?.default==='asia-southeast1')) ? 'asia-southeast1' : 'us-central1';
     function functionsFor(region) {

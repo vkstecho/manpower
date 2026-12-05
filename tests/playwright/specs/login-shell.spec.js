@@ -24,7 +24,7 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
   await context.route(url => url.origin !== origin, route => route.abort());
   await page.goto('/');
   await page.evaluate(async () => {
-    await caches.open('manpower-v637-r38');
+    await caches.open('manpower-v638-r41');
     await (await caches.open('mp-integrity')).put('/synthetic-integrity-check', new Response('preserve'));
   });
   await page.goto('/app.html');
@@ -39,7 +39,7 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
   const version = (await (await page.request.get('/VERSION')).text()).trim();
   expect(state.worker.version).toBe(version);
   expect(state.caches).toContain(state.worker.cache);
-  expect(state.caches).not.toContain('manpower-v637-r38');
+  expect(state.caches).not.toContain('manpower-v638-r41');
   expect(state.integrity).toBe('preserve');
   await context.setOffline(true);
   const response = await page.reload();

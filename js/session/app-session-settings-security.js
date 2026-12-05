@@ -169,15 +169,19 @@ function _renderProfileSubscription(card, entitlement, pending=false) {
   const daysLeft = hasExpiry ? Math.ceil((paidUntil.getTime()-Date.now())/86400000) : null;
   const title = pending ? L('सदस्यता विवरण लोड हो रहा है','Loading subscription details')
     : !entitlement ? L('सदस्यता विवरण उपलब्ध नहीं हैं','Subscription details unavailable')
-    : entitlement.enabled === false ? L('सदस्यता आवश्यक नहीं है','No subscription required')
+    : entitlement.managerEntitlementOverride?.validTillControlled && entitlement.managerEntitlementOverride.expired ? L('एडमिन द्वारा तय वैधता समाप्त हो गई','Admin-set access expired')
+    : entitlement.enabled === false && !entitlement.managerEntitlementOverride?.validTillControlled ? L('सदस्यता आवश्यक नहीं है','No subscription required')
     : !hasExpiry ? L('कोई भुगतान तारीख दर्ज नहीं है','No paid-through date recorded')
     : daysLeft <= 0 ? L('सदस्यता समाप्त हो गई','Subscription expired')
     : L(daysLeft+' दिन बाकी',daysLeft+' days left');
   const date = hasExpiry ? paidUntil.toLocaleDateString(typeof mpLocale==='function'?mpLocale():'en-IN',
     {day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}) : '';
-  const plan = typeof _formatSubscriptionLine==='function'
+  let plan = typeof _formatSubscriptionLine==='function'
     ? _formatSubscriptionLine(entitlement?.plan || SESSION, window._paymentSettingsCache || {})
     : entitlement?.plan?.planLabel || SESSION.planLabel || '';
+  if(Number.isSafeInteger(entitlement?.seatLimit)&&entitlement.seatLimit>0){
+    plan=[plan,L('टीम सीमा: ','Team limit: ')+entitlement.seatLimit].filter(Boolean).join(' · ');
+  }
   card.dataset.status = hasExpiry && daysLeft <= 7 && entitlement.enabled !== false ? 'ending' : '';
   card.querySelector('[data-profile-subscription-status]').textContent = title;
   card.querySelector('[data-profile-subscription-date]').textContent = date;
