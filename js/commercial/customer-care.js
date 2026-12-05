@@ -51,7 +51,7 @@
           </div>
         </section>
         <section class="mp-care-learn" aria-labelledby="mp-care-learn">
-          <h3 id="mp-care-learn">${L('ManPower चलाना सीखें','Learn How to Use ManPower')}</h3>
+          <h3 id="mp-care-learn">${L('ManPower उपयोगकर्ता गाइड','ManPower User Guide')}</h3>
           <div data-care-videos></div>
         </section>
         <details class="mp-care-refund">

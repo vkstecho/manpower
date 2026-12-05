@@ -44,7 +44,7 @@ async function renderHome(){
       const roster = document.getElementById('homeRoster');
       if(roster) roster.innerHTML = `<div class="hm-empty" style="padding:14px;margin:8px 0;border-radius:12px;border:1px dashed rgba(234,179,8,.5);background:rgba(234,179,8,.08)">
         <div style="font-weight:900;color:var(--text);margin-bottom:6px">⏳ Manager approval pending</div>
-        <div style="font-size:12px;color:var(--muted2);line-height:1.5">${typeof L==='function'?L('आप Manager की approval का इंतज़ार कर रहे हैं। अभी सिर्फ <b>अपनी शिफ्ट</b>, <b>Learn &amp; Grow</b> और <b>To-Do</b> उपलब्ध हैं। Team schedule / Leave / Reports Manager approve के बाद खुलेंगे।','Waiting for Manager approval. Only <b>My Shift</b>, <b>Learn &amp; Grow</b> and <b>To-Do</b> are available for now. Team schedule / Leave / Reports open after approval.'):'Waiting for Manager approval.'}</div>
+        <div style="font-size:12px;color:var(--muted2);line-height:1.5">${typeof L==='function'?L('आप Manager की approval का इंतज़ार कर रहे हैं। अभी सिर्फ <b>होम</b>, <b>अपनी शिफ्ट</b>, <b>कार्य सूची</b> और <b>डायरी</b> उपलब्ध हैं। Team schedule / Leave / Reports Manager approve के बाद खुलेंगे।','Waiting for Manager approval. Only <b>Home</b>, <b>My Shift</b>, <b>To-Do</b> and <b>Diary</b> are available for now. Team schedule / Leave / Reports open after approval.'):'Waiting for Manager approval.'}</div>
       </div>`;
     }catch(e){}
   }

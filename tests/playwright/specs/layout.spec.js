@@ -48,7 +48,7 @@ for (const width of [360, 1280]) {
     })).toEqual([expect.objectContaining({ contained: true }), expect.objectContaining({ contained: true })]);
     const total = page.locator('#schedTbl .sched-hrs-th');
     await expect(total).toBeVisible();
-    expect(await total.evaluate(node => getComputedStyle(node).position)).toBe(width < 900 ? 'static' : 'sticky');
+    expect(await total.evaluate(node => getComputedStyle(node).position)).toBe('sticky');
   });
 
   test(`drawing expands and releases the viewport at ${width}px`, async ({ page, baseURL }) => {
@@ -98,4 +98,318 @@ test('selection toolbar stays out of the removal confirmation and OTP dialog', a
   await expect(toolbar).toBeHidden();
   await expect(page.getByRole('textbox', { name: 'Verification code' })).toBeFocused();
   expect(await page.evaluate(() => _teamMsSelected.size)).toBe(1);
+});
+
+for (const [width, theme, language] of [[360,'dark','hi'],[768,'light','hi'],[1440,'dark','en']]) {
+  test(`roster alignment, month labels and badge contrast at ${width}px in ${theme} ${language}`, async ({page,baseURL}) => {
+    await page.setViewportSize({width,height:800});
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(({theme,language})=>{
+      document.body.classList.toggle('light',theme==='light');
+      document.body.classList.toggle('dark',theme==='dark');
+      _lang=language;
+      document.querySelector('#tab-schedule').classList.add('on');
+      _customRangeActive=true; _customDateFrom='2026-12-04'; _customDateTo='2027-01-01';
+      _cache.employees=Array.from({length:120},(_,i)=>({id:'FIX'+i,empId:'E'+i,
+        name:language==='hi'?'कर्मचारी '+i:'Roster member '+i,managerUid:'synthetic-manager',
+        companyId:'synthetic',role:'member',status:'active'}));
+      renderSchedule(); _alignSchedColumns();
+    },{theme,language});
+    const result=await page.evaluate(()=>{
+      const tbl=document.querySelector('#schedTbl'), wrap=document.querySelector('#schedWrap');
+      wrap.scrollLeft=120;wrap.scrollTop=180;
+      const rect=el=>el.getBoundingClientRect();
+      const month=tbl.querySelector('.sched-month-th[colspan="1"] .sched-month-label');
+      const [m,y]=month.children;
+      const date=tbl.querySelector('.sched-date-th'),body=tbl.querySelector('td[data-empid]');
+      return {sameLine:Math.abs(rect(m).top-rect(y).top)<1,contained:rect(y).right<=rect(month.closest('th')).right+1,
+        aligned:Math.abs(rect(date).left-rect(body).left)<1,sticky:getComputedStyle(body.previousElementSibling).position,
+        stickyDate:getComputedStyle(date).position, employees:tbl.querySelectorAll('.emp-nm').length,
+        ink:readableShiftInk('#16a34a','#fff')};
+    });
+    expect(result).toMatchObject({sameLine:true,contained:true,aligned:true,sticky:'sticky',stickyDate:'sticky',employees:120,ink:'#000000'});
+  });
+}
+
+test('device password visibility preserves the entered password and manager rejection stays visible', async ({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  await page.evaluate(()=>{
+    _lang='en';
+    showPasswordLoginScreen({id:'synthetic',name:'Test Manager'},'fixture');
+  });
+  const input=page.locator('#pwlInput');
+  const toggle=page.getByRole('button',{name:'Show password'});
+  await input.fill('12345');
+  await toggle.click();
+  await expect(input).toHaveAttribute('type','text');
+  await expect(toggle).toHaveAttribute('aria-pressed','true');
+  await toggle.click();
+  await expect(input).toHaveValue('12345');
+  await expect(input).toHaveAttribute('type','password');
+  await page.evaluate(()=>{
+    document.querySelector('#pwLoginOverlay').remove();
+    showStep('mgrReg');
+    window._fbCall=async()=>{throw Object.assign(Error('Please enter a company name'),{code:'functions/invalid-argument'});};
+  });
+  await page.locator('#mgr-reg-submit').click();
+  await expect(page.locator('#mgrRegErr')).toBeVisible();
+  await expect(page.locator('#mgr-reg-submit')).toBeEnabled();
+});
+
+test('setup checklist reflects completed steps and opens member invitation instructions',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  await page.evaluate(()=>{
+    _lang='en';
+    document.querySelector('#tab-home').classList.add('on');
+    MP_LAUNCH_ONBOARDING.start();
+  });
+  const box=page.locator('#mp-first-setup');
+  await expect(box.locator('progress')).toHaveAttribute('max','4');
+  await expect(box.locator('progress')).toHaveAttribute('value','1');
+  await box.getByRole('button',{name:'Invite your members'}).click();
+  await expect(page.locator('.mp-invite-steps li')).toHaveCount(3);
+  await page.locator('#modalBody').getByRole('button',{name:'Close'}).click();
+  await expect(box).toBeVisible();
+});
+
+for (const language of ['en','hi']) {
+  test('independent Admin entitlements and safe server failures in '+language, async ({page,baseURL})=>{
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(async lang=>{
+      _lang=lang;
+      window.isAdmin=()=>true;
+      window.renderTeam=window.renderAdminTeamHierarchy=async()=>{};
+      window.calls=[];
+      const row={revision:0,effective:{seatLimit:5,active:true},overrides:{},audit:[]};
+      window._fbCall=async (name,payload)=>{
+        window.calls.push({name,payload});
+        if(name==='adminGetManagerEntitlement'){
+          if(window.readUnavailable)throw Error('Service unavailable');
+          return structuredClone(row);
+        }
+        if(name!=='adminSetManagerEntitlement')throw Error('Unexpected callable');
+        if(window.rejectSave)throw Error('Permission denied');
+        for(const [field,value] of Object.entries(payload.changes)){
+          row.overrides[field+'Controlled']=value!==null;
+          row.overrides[field]=value;
+        }
+        return {ok:true,revision:++row.revision};
+      };
+      await openAdminEntitlementModal('fixture-manager','Fixture');
+    },language);
+    for(const [input,button,key,value] of [['Seat','SaveSeat','seatLimit',12],['Date','SaveDate','validTill','2027-01-31']]){
+      await page.locator('#admEnt'+input).fill(String(value));
+      await page.locator('#admEntReason').fill('Synthetic audit');
+      await page.locator('#admEnt'+button).click();
+      await expect(page.locator('#admEntStatus')).toHaveText(language==='en'?'Change verified on the server.':'सर्वर पर बदलाव की पुष्टि हुई।');
+      const write=await page.evaluate(()=>window.calls.filter(x=>x.name==='adminSetManagerEntitlement').at(-1));
+      expect(write.payload.changes).toEqual({[key]:value});
+    }
+    await page.evaluate(()=>window.rejectSave=true);
+    await page.locator('#admEntReason').fill('Synthetic failure');
+    await page.locator('#admEntClearSeat').click();
+    await expect(page.locator('#admEntStatus')).toContainText('Permission denied');
+    await expect(page.locator('#admEntDate')).toHaveValue('2027-01-31');
+    await page.evaluate(async()=>{window.readUnavailable=true;await openAdminEntitlementModal('fixture-manager','Fixture')});
+    await expect(page.locator('#modalBody [role="alert"]')).toContainText('Service unavailable');
+    await expect(page.locator('#admEntSaveSeat')).toHaveCount(0);
+  });
+}
+
+test('payment plans keep automatic checkout disabled with a configured catalogue',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  await page.evaluate(async()=>{
+    _lang='en';
+    const commercial=MP_CATALOG.seed();
+    commercial.taxMode='included';
+    commercial.plans.find(p=>p.id==='team').links.monthly='https://pages.razorpay.com/fixture';
+    await openMemberPayPlans('monthly',{enabled:true,commercial,paymentMode:'dynamic_api',
+      manpowerMerchantAuthorized:true,activationMode:'automatic'});
+  });
+  await expect(page.locator('.mp-plan-card').first()).toBeVisible();
+  await page.locator('[data-plan-period="annual"]').click();
+  await expect(page.locator('[data-plan-period="annual"]')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.mp-plan-dialog [data-mp-automatic],.mp-plan-dialog a[data-mp-checkout]')).toHaveCount(0);
+  expect(await page.evaluate(()=>MP_CFG.PAYMENT_COLLECTION_ENABLED)).toBe(false);
+});
+
+test('server Manager override controls roster limit and expiry independently of billing',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  const state=await page.evaluate(async()=>{
+    window._fbCall=async()=>({enabled:false,seatLimit:11,paidUntil:'2026-12-01T18:29:59Z',
+      managerEntitlementOverride:{validTillControlled:true,expired:true}});
+    await _loadCommercialEntitlement();
+    return {limit:await _getMyTeamSizeLimit(),schedule:_paymentAccessState('schedule'),
+      home:_paymentAccessState('home'),training:_paymentAccessState('train')};
+  });
+  expect(state).toEqual({limit:11,schedule:'expired',home:'allowed',training:'expired'});
+});
+
+function measureScheduleGeometry(){
+  const table=document.querySelector('#schedTbl');
+  const dates=[...table.querySelectorAll('.sched-date-th')].map(th=>th.getBoundingClientRect());
+  const rows=[...table.tBodies[0].rows].filter(row=>!row.classList.contains('sec-row'));
+  let error=0;
+  function check(span,left,right){
+    error=Math.max(error,Math.abs(span.left-left),Math.abs(span.right-right));
+  }
+  let start=0;
+  for(const header of table.tHead.querySelectorAll('th[colspan]')){
+    check(header.getBoundingClientRect(),dates[start].left,dates[start+header.colSpan-1].right);
+    start+=header.colSpan;
+  }
+  for(const row of rows){
+    dates.forEach((date,i)=>{
+      const cell=row.cells[i+1];
+      check(cell.getBoundingClientRect(),date.left,date.right);
+      if(row.matches('.coverage-row,.count-total') || cell.querySelector('.shc')){
+        const range=document.createRange();
+        const badge=cell.querySelector('.shc');
+        range.selectNodeContents(cell);
+        const ink=badge?.getBoundingClientRect() || range.getBoundingClientRect();
+        if(ink.width){
+          const offset=Math.abs((ink.left+ink.right-date.left-date.right)/2);
+          error=Math.max(error,offset);
+        }
+      }
+    });
+  }
+  return error;
+}
+
+for (const width of [390,768,1440]) {
+  test('frozen schedule edges and coverage rows across three months at '+width+'px',async({page,baseURL})=>{
+    await page.setViewportSize({width,height:900});
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(()=>{
+      document.querySelector('#tab-schedule').classList.add('on');
+      const original=getShiftConfigSync;
+      window.getShiftConfigSync=(...args)=>({...original(...args),timeLegendEnabled:true});
+      _customRangeActive=true; _customDateFrom='2026-11-20'; _customDateTo='2027-01-10';
+      _cache.employees=[{id:'FIX',empId:'F',name:'Fixture',companyId:'synthetic',managerUid:'synthetic-manager',role:'member',status:'active'}];
+    });
+    for(const theme of ['light','dark'])for(const lang of ['hi','en']){
+      await page.evaluate(({theme,lang})=>{
+        _lang=lang;
+        document.body.classList.toggle('light',theme==='light');
+        document.body.classList.toggle('dark',theme==='dark');
+        _cache.overrides={'FIX_2026-12-31':'G'};
+        renderSchedule();
+        document.querySelector('#schedWrap').scrollIntoView({block:'center'});
+      },{theme,lang});
+      for(const fraction of [0,.5,1,.5,0]){
+        const result=await page.evaluate(async fraction=>{
+          const w=document.querySelector('#schedWrap'),t=document.querySelector('#schedTbl');
+          w.scrollLeft=fraction*(w.scrollWidth-w.clientWidth);
+          await new Promise(requestAnimationFrame);
+          const clock=t.querySelector('.sched-hrs-th'),bounds=w.getBoundingClientRect();
+          const frozen=[clock,...t.querySelectorAll('tbody td.sched-hrs-col')];
+          const near=(a,b)=>Math.abs(a-b)<=1;
+          const visible=el=>{
+            const r=el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+          };
+          const left=t.querySelector('td[data-empid]').previousElementSibling;
+          const rows=[...t.querySelectorAll('.coverage-row,.count-total')];
+          const dates=t.querySelectorAll('th.sched-date-th');
+          const bar=document.querySelector('#multiSelectBar');
+          _positionMultiSelectBar(bar);
+          const clockVisible=visible(clock.querySelector('span'));
+          bar.style.display='none';
+          return {scrollable:w.scrollWidth>w.clientWidth,months:t.querySelectorAll('.sched-month-label').length,
+            clockVisible,edges:frozen.every(cell=>{
+              const css=getComputedStyle(cell);
+              return near(cell.getBoundingClientRect().right,bounds.right-w.clientLeft) && css.position==='sticky' &&
+                css.backgroundColor.startsWith('rgb(') && visible(cell);
+            }),left:near(left.getBoundingClientRect().left,bounds.left+w.clientLeft)&&visible(left),
+            rows:rows.length>1&&rows.every(row=>row.cells.length===dates.length+2&&
+              [...dates].every((th,i)=>near(th.getBoundingClientRect().x,row.cells[i+1].getBoundingClientRect().x))),
+            hr:t.rows[t.rows.length-1].lastElementChild.textContent};
+        },fraction);
+        expect(await page.evaluate(measureScheduleGeometry)).toBeLessThanOrEqual(1);
+        expect(result).toEqual({scrollable:true,months:3,clockVisible:true,edges:true,left:true,rows:true,hr:'HR'});
+      }
+    }
+  });
+}
+
+test('Admin row actions use only approved Manager profile account UIDs',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  const observed=await page.evaluate(async()=>{
+    window.isAdmin=()=>true;
+    SESSION.authUid='fixture-admin';
+    const phone='9000000001',uid='auth-manager-fixture';
+    const approved={role:'manager',accountUid:uid,status:'approved'};
+    const profiles={
+      [phone]:approved,
+      '9000000002':{...approved,role:'member',accountUid:'auth-member'},
+      '9000000003':{...approved,accountUid:'9000000003'},
+      '9000000004':{...approved,status:'revoked',accountUid:'revoked-manager'},
+      '9000000005':{...approved,accountUid:''}
+    };
+    _cache.mobileUsers=profiles;
+    window._paymentStatusCache={'9000000006':approved};
+    const action=key=>{
+      const host=document.createElement('div');
+      host.innerHTML=_mobileActionButtons(key,'Fixture','approved');
+      return host.querySelector('[data-ent-manager]')?.dataset.entManager||null;
+    };
+    const mobileTargets=[...Object.keys(profiles),'9000000006'].map(action);
+    const requests=[];
+    window.fbGet=async path=>path==='mobileUsers'?profiles:null;
+    window._fbCall=async(name,payload)=>{
+      if(name==='readRosterData')return {teams:[uid,'auth-member','9000000003','unknown'].map(uid=>({
+        uid,name:uid,mobile:phone,companyId:'synthetic',members:[],pending:[]
+      })),unassigned:[]};
+      requests.push([name,payload.managerUid]);
+      return {revision:1,effective:{},overrides:{},audit:[]};
+    };
+    await renderAdminTeamHierarchy();
+    const host=document.querySelector('#adminTeamHierarchySection');
+    const targets=[...host.querySelectorAll('[data-roster-op="entitlement"]')];
+    targets[0]?.click();
+    await Promise.resolve();
+    const mobile=document.createElement('div');
+    mobile.innerHTML=_mobileActionButtons(phone,'Fixture','approved');
+    document.body.append(mobile);
+    mobile.querySelector('[data-ent-manager]').click();
+    return {mobileTargets,rosterTargets:targets.map(el=>el.closest('details').dataset.team),requests};
+  });
+  expect(observed.mobileTargets).toEqual(['auth-manager-fixture',null,null,null,null,null]);
+  expect(observed.rosterTargets).toEqual(['auth-manager-fixture']);
+  expect(observed.requests).toEqual(Array(2).fill(['adminGetManagerEntitlement','auth-manager-fixture']));
+});
+
+
+test('date boundaries at native Chromium browser zoom levels',async({playwright,baseURL,browserName})=>{
+  test.skip(browserName!=='chromium');
+  const context=await playwright.chromium.launchPersistentContext('',{
+    executablePath:process.env.MP_CHROMIUM_PATH || playwright.chromium.executablePath(),
+    viewport:null,baseURL,args:['--window-size=1364,900']
+  });
+  try{
+    const page=await context.newPage();
+    const settings=await context.newPage();
+    await settings.goto('chrome://settings/appearance');
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(()=>{
+      document.querySelector('#tab-schedule').classList.add('on');
+      _customRangeActive=true;_customDateFrom='2026-11-30';_customDateTo='2027-01-04';
+      _cache.employees=[{id:'FIX',empId:'F',name:'Fixture',companyId:'synthetic',managerUid:'synthetic-manager',role:'member',status:'active'}];
+      renderSchedule();
+    });
+    const originalWidth=await page.evaluate(()=>innerWidth);
+    for(const factor of [1,1.25,1.5,2]){
+      await settings.evaluate(z=>chrome.settingsPrivate.setDefaultZoom(z),factor);
+      await page.waitForFunction(({originalWidth,factor})=>Math.abs(innerWidth-originalWidth/factor)<=2,{originalWidth,factor});
+      for(const fraction of [0,.5,1]){
+        await page.evaluate(async f=>{
+          const wrap=document.querySelector('#schedWrap');
+          wrap.scrollLeft=f*(wrap.scrollWidth-wrap.clientWidth);
+          await new Promise(requestAnimationFrame);
+        },fraction);
+        expect(await page.evaluate(measureScheduleGeometry)).toBeLessThanOrEqual(1);
+      }
+    }
+  }finally{await context.close();}
 });

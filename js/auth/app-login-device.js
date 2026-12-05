@@ -387,6 +387,23 @@ function _markWriteAuthFromLogin(mobile){
   }catch(e){}
 }
 
+function addPasswordVisibility(panel) {
+  const fields = [...panel.querySelectorAll('input[type=password]')];
+  if (!fields.length) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'mp-password-toggle';
+  button.textContent = L('पासवर्ड दिखाएँ','Show password');
+  button.setAttribute('aria-controls', fields.map(input => input.id).join(' '));
+  button.setAttribute('aria-pressed','false');
+  button.onclick = () => {
+    const show = fields[0].type === 'password';
+    fields.forEach(input => { input.type = show ? 'text' : 'password'; });
+    button.setAttribute('aria-pressed', String(show));
+  };
+  fields[fields.length - 1].after(button);
+}
+
 function showSetPasswordScreen(emp, deviceId, afterApproval=false, userData=null, mobile10=null){
   let ov = document.getElementById('setPasswordOverlay');
   if(!ov){ ov=document.createElement('div'); ov.id='setPasswordOverlay'; document.body.appendChild(ov); }
@@ -491,11 +508,11 @@ function showSetPasswordScreen(emp, deviceId, afterApproval=false, userData=null
       </div>
       <div style="font-size:14px;color:#f1f5f9;-webkit-text-fill-color:#f1f5f9;margin-bottom:18px;line-height:1.6">${subHtml}</div>
       <div style="background:#162032;border:1.5px solid #3b5a8a;border-radius:14px;padding:18px;margin-bottom:14px;text-align:left">
-        <div class="spw-lab">${lab1}</div>
+        <label class="spw-lab" for="spw1">${lab1}</label>
         <input id="spw1" type="password" inputmode="numeric" placeholder="•••••" maxlength="20"
           autocomplete="new-password" autocapitalize="off" spellcheck="false"
           oninput="_spwValidate()">
-        <div class="spw-lab" style="margin-top:12px">${lab2}</div>
+        <label class="spw-lab" for="spw2" style="margin-top:12px">${lab2}</label>
         <input id="spw2" type="password" inputmode="numeric" placeholder="•••••" maxlength="20"
           autocomplete="new-password" autocapitalize="off" spellcheck="false"
           oninput="_spwValidate()">
@@ -505,6 +522,7 @@ function showSetPasswordScreen(emp, deviceId, afterApproval=false, userData=null
         style="opacity:.4;pointer-events:none;cursor:pointer;font-family:inherit">${saveLab}</button>
       <button type="button" id="spwSkip" onclick="_skipSetPassword()" style="cursor:pointer;font-family:inherit">${skipLabel}</button>
     </div>`;
+  addPasswordVisibility(ov);
   ov.style.display = 'flex';
   // Focus first field for clarity while typing
   setTimeout(function(){ try{ document.getElementById('spw1')?.focus(); }catch(e){} }, 80);
@@ -631,6 +649,7 @@ function showPasswordLoginScreen(emp, deviceId){
   ov.querySelector('#pwlBtn').onclick = submit;
   ov.querySelector('#pwlInput').onkeydown = event => { if (event.key === 'Enter') submit(); };
   ov.querySelector('.pwl-sec').onclick = () => _forgotPw(empId, emp.name || '', mobile);
+  addPasswordVisibility(ov);
   ov.style.display='flex';
   setTimeout(function(){ try{ document.getElementById('pwlInput')?.focus(); }catch(e){} }, 80);
 }
@@ -760,6 +779,7 @@ function showPasswordLoginForMobile(userData, mobile10, deviceId){
       <button type="button" id="pwmLoginBtn" onclick="_submitMobilePwLogin()">${loginLab}</button>
       <button type="button" id="pwmForgotBtn" onclick="_forgotMobilePw()">${forgotLab}</button>
     </div>`;
+  addPasswordVisibility(ov);
   ov.style.display='flex';
   setTimeout(()=>{ try{ document.getElementById('pwmInput')?.focus(); }catch(e){} }, 300);
 }
@@ -792,7 +812,7 @@ async function _finishMobilePasswordLogin(userData, mobile, deviceId){
       }
       return true;
     }
-  } catch (error) { console.warn('[password login]',error.code || error.message); }
+  } catch (error) { console.warn('[password login]'); }
   const input = document.getElementById('loginMobile');
   if (input && /^\d{10}$/.test(mobile)) input.value=mobile;
   document.getElementById('pwLoginOverlay')?.remove();
@@ -1181,7 +1201,7 @@ async function _sendDeviceOTP(isResend){
     _startWebOtpListen('deviceOtpInput', code=>{ if(code&&String(code).replace(/\D/g,'').length===6) setTimeout(()=>{ try{ _verifyDeviceOTP(); }catch(e){} }, 250); });
     toast(L('✅ OTP भेज दिया!','✅ OTP sent!'));
   }catch(err){
-    console.error('Device OTP send', err);
+    console.error('Device OTP send');
     toast(L('❌ ','❌ ')+_fbOtpErrorMessage(err));
   }finally{
     _deviceOtpBusy=false;
@@ -1217,7 +1237,7 @@ async function _verifyDeviceOTP(){
       toast(L('✅ सत्यापित — लॉगिन जारी रखें','✅ Verified — continue login'));
     }
   }catch(err){
-    console.error('Device OTP verify', err);
+    console.error('Device OTP verify');
     toast(L('❌ ','❌ ')+_fbOtpErrorMessage(err));
   }finally{
     _deviceOtpBusy=false;
@@ -1383,7 +1403,7 @@ async function submitNewEmpReg(code){
         const path='selfies/'+owner+'/'+Date.now()+'.jpg';
         selfieUrl=await window._fbUploadSelfie(window._nrSelfieData, path);
       }
-    }catch(e){ console.warn('[selfie upload]',e.message); }
+    }catch(e){ console.warn('[selfie upload]'); }
 
     const passHash=await hashPass(code+':MP_USR');
     const key=await fbPush('regRequests',{
@@ -1426,7 +1446,7 @@ async function notifyAdmin(title, body){
       title, body, read:false, at:new Date().toISOString(), type:'admin_alert'
     });
   }catch(e){
-    console.warn('[notifyAdmin] write failed', e);
+    console.warn('[notifyAdmin] write failed');
     throw e;
   }
 }
@@ -1506,4 +1526,4 @@ try{
   window._fbVerifyPhoneOtp = (typeof _fbVerifyPhoneOtp==='function') ? _fbVerifyPhoneOtp : window._fbVerifyPhoneOtp;
   window._sendDeviceOTP = (typeof _sendDeviceOTP==='function') ? _sendDeviceOTP : window._sendDeviceOTP;
   window._verifyDeviceOTP = (typeof _verifyDeviceOTP==='function') ? _verifyDeviceOTP : window._verifyDeviceOTP;
-}catch(e){ console.warn('[login-device] export', e); }
+}catch(e){ console.warn('[login-device] export'); }

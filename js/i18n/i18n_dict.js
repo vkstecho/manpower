@@ -847,7 +847,7 @@ function friendlyFbError(err){
 }
 
 const _TOAST_HI_EN = {
-  '⏳ Manager approve होने तक सिर्फ Home / To-Do / Learn उपलब्ध हैं': '⏳ Until Manager approves, only Home / To-Do / Learn are available',
+  '⏳ Manager approve होने तक सिर्फ होम / अपनी शिफ्ट / कार्य सूची / डायरी उपलब्ध हैं': '⏳ Until Manager approves, only Home / My Shift / To-Do / Diary are available',
   'Install रद्द किया — ऊपर address bar में Install भी try करें': 'Install cancelled — try Install in the address bar too',
   '⚠️ Auto के लिए कम से कम 1 shift tick करें (D/N या A/B/C)': '⚠️ Tick at least 1 shift for Auto (D/N or A/B/C)',
   'ℹ️ पासवर्ड बाद में प्रोफ़ाइल से सेट कर सकते हैं': 'ℹ️ You can set password later from Profile',

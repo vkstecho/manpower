@@ -29,7 +29,11 @@ function _loadCommercialEntitlement() {
     SESSION.paymentPaidUntil = verified.paidUntil;
     SESSION.paidUntil = verified.paidUntil;
     SESSION.paymentSource = verified.source;
+    SESSION.teamSize = verified.seatLimit || verified.plan?.teamSize || SESSION.teamSize;
+    SESSION.maxMembers = verified.seatLimit || verified.plan?.maxMembers || SESSION.maxMembers;
+    SESSION.planLabel = verified.plan?.label || SESSION.planLabel;
     window._userPaymentPaidUntil = verified.paidUntil;
+    window._userTeamSizeLimit = verified.seatLimit || null;
     return verified;
   }).catch(() => null).finally(() => {
     if (_commercialRequest?.promise === promise) _commercialRequest = null;

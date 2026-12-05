@@ -219,7 +219,7 @@ async function confirmLeaveTeamTransfer(useRecommended){
         perms: { schedule:true, leave:true, reports:true },
         updatedAt: new Date().toISOString()
       });
-    }catch(eEmp){ console.warn('[handoff] emp promote', eEmp); }
+    }catch(eEmp){ console.warn('[handoff] emp promote'); }
     try{
       await fbSet('mobileUsers/'+newKey, {
         ...(succUser||{}),
@@ -237,7 +237,7 @@ async function confirmLeaveTeamTransfer(useRecommended){
         managerSince: new Date().toISOString()
       });
     }catch(eMu){
-      console.warn('[handoff] mobileUsers promote failed — roster still under new manager via employees', eMu);
+      console.warn('[handoff] mobileUsers promote failed — roster still under new manager via employees');
       toast(L('⚠️ प्रबंधक भूमिका सुधार हेतु व्यवस्थापक → प्रमोट / रिपेयर','⚠️ Manager login role may need Admin → Promote / Repair managers'));
     }
 
@@ -580,7 +580,7 @@ function goTab(t){
     // Still pending AND no elevated rights
     const allowed = ['home','myshift','todo','diary'];
     if(t && !allowed.includes(t)){
-      toast(L('⏳ Manager approve होने तक सिर्फ Home / My Shift / To-Do / Learn उपलब्ध हैं','⏳ Until Manager approves, only Home / My Shift / To-Do / Learn are available'));
+      toast(L('⏳ Manager approve होने तक सिर्फ होम / अपनी शिफ्ट / कार्य सूची / डायरी उपलब्ध हैं','⏳ Until Manager approves, only Home / My Shift / To-Do / Diary are available'));
       t = 'home';
     }
   }
@@ -1081,7 +1081,7 @@ function _forceShiftBadgeColors(){
 
     function esc(c){ return String(c||'').replace(/[^\w#(),.%\s-]/g,''); }
     function rule(cls, bg, fg){
-      bg = esc(bg); fg = esc(fg);
+      bg = esc(bg); fg = readableShiftInk(bg, esc(fg));
       // v6.0.44: also lock multi-select .ms-btn[data-shift] chips (picker was missed)
       return '.shc.'+cls+', .shc.shc-sm.'+cls+', .ms-day-sh.shc.'+cls+', .sched-tbl .shc.'+cls+', span.shc.'+cls+', .hm-chip .shc.'+cls+', .hm-chips .shc.'+cls+'{'+
         'background:'+bg+' !important;color:'+fg+' !important;-webkit-text-fill-color:'+fg+' !important;}'+
@@ -1130,6 +1130,20 @@ try{
 
 
 /** One badge HTML for Home + Schedule + My Shift — identical colours always */
+function readableShiftInk(background, preferred) {
+  function luminance(color) {
+    let hex = String(color || '').replace(/^#/, '');
+    if (/^[a-f0-9]{3}$/i.test(hex)) hex = [...hex].map(c => c+c).join('');
+    if (!/^[a-f0-9]{6}$/i.test(hex)) return null;
+    const channels = hex.match(/../g).map(c => parseInt(c,16)/255)
+      .map(c => c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4);
+    return .2126*channels[0] + .7152*channels[1] + .0722*channels[2];
+  }
+  const bg = luminance(background), fg = luminance(preferred);
+  if (bg === null || fg === null || (Math.max(bg,fg)+.05)/(Math.min(bg,fg)+.05) >= 4.5) return preferred;
+  return bg > .179 ? '#000000' : '#ffffff';
+}
+
 function mpShiftBadgeHtml(code, opts){
   opts = opts || {};
   const disp = (typeof cellDisp==='function' ? cellDisp(code) : code) || '';
@@ -1157,6 +1171,11 @@ function mpShiftBadgeHtml(code, opts){
 }
 
 function mpShiftStyle(code){
+  const style = shiftPaletteStyle(code);
+  return style && {...style, fg:readableShiftInk(style.bg,style.fg)};
+}
+
+function shiftPaletteStyle(code){
   let k = String(code||'').trim();
   if(/^L[:\-_]/i.test(k)) k = 'L';
   if(/^HLF[:\-_]/i.test(k) || k==='½' || /^1\/2/i.test(k)) k = 'HLF';
