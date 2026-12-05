@@ -387,6 +387,23 @@ function _markWriteAuthFromLogin(mobile){
   }catch(e){}
 }
 
+function addPasswordVisibility(panel) {
+  const fields = [...panel.querySelectorAll('input[type=password]')];
+  if (!fields.length) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'mp-password-toggle';
+  button.textContent = L('पासवर्ड दिखाएँ','Show password');
+  button.setAttribute('aria-controls', fields.map(input => input.id).join(' '));
+  button.setAttribute('aria-pressed','false');
+  button.onclick = () => {
+    const show = fields[0].type === 'password';
+    fields.forEach(input => { input.type = show ? 'text' : 'password'; });
+    button.setAttribute('aria-pressed', String(show));
+  };
+  fields[fields.length - 1].after(button);
+}
+
 function showSetPasswordScreen(emp, deviceId, afterApproval=false, userData=null, mobile10=null){
   let ov = document.getElementById('setPasswordOverlay');
   if(!ov){ ov=document.createElement('div'); ov.id='setPasswordOverlay'; document.body.appendChild(ov); }
@@ -491,11 +508,11 @@ function showSetPasswordScreen(emp, deviceId, afterApproval=false, userData=null
       </div>
       <div style="font-size:14px;color:#f1f5f9;-webkit-text-fill-color:#f1f5f9;margin-bottom:18px;line-height:1.6">${subHtml}</div>
       <div style="background:#162032;border:1.5px solid #3b5a8a;border-radius:14px;padding:18px;margin-bottom:14px;text-align:left">
-        <div class="spw-lab">${lab1}</div>
+        <label class="spw-lab" for="spw1">${lab1}</label>
         <input id="spw1" type="password" inputmode="numeric" placeholder="•••••" maxlength="20"
           autocomplete="new-password" autocapitalize="off" spellcheck="false"
           oninput="_spwValidate()">
-        <div class="spw-lab" style="margin-top:12px">${lab2}</div>
+        <label class="spw-lab" for="spw2" style="margin-top:12px">${lab2}</label>
         <input id="spw2" type="password" inputmode="numeric" placeholder="•••••" maxlength="20"
           autocomplete="new-password" autocapitalize="off" spellcheck="false"
           oninput="_spwValidate()">
@@ -505,6 +522,7 @@ function showSetPasswordScreen(emp, deviceId, afterApproval=false, userData=null
         style="opacity:.4;pointer-events:none;cursor:pointer;font-family:inherit">${saveLab}</button>
       <button type="button" id="spwSkip" onclick="_skipSetPassword()" style="cursor:pointer;font-family:inherit">${skipLabel}</button>
     </div>`;
+  addPasswordVisibility(ov);
   ov.style.display = 'flex';
   // Focus first field for clarity while typing
   setTimeout(function(){ try{ document.getElementById('spw1')?.focus(); }catch(e){} }, 80);
@@ -631,6 +649,7 @@ function showPasswordLoginScreen(emp, deviceId){
   ov.querySelector('#pwlBtn').onclick = submit;
   ov.querySelector('#pwlInput').onkeydown = event => { if (event.key === 'Enter') submit(); };
   ov.querySelector('.pwl-sec').onclick = () => _forgotPw(empId, emp.name || '', mobile);
+  addPasswordVisibility(ov);
   ov.style.display='flex';
   setTimeout(function(){ try{ document.getElementById('pwlInput')?.focus(); }catch(e){} }, 80);
 }
@@ -760,6 +779,7 @@ function showPasswordLoginForMobile(userData, mobile10, deviceId){
       <button type="button" id="pwmLoginBtn" onclick="_submitMobilePwLogin()">${loginLab}</button>
       <button type="button" id="pwmForgotBtn" onclick="_forgotMobilePw()">${forgotLab}</button>
     </div>`;
+  addPasswordVisibility(ov);
   ov.style.display='flex';
   setTimeout(()=>{ try{ document.getElementById('pwmInput')?.focus(); }catch(e){} }, 300);
 }

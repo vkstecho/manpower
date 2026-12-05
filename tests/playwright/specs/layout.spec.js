@@ -99,3 +99,75 @@ test('selection toolbar stays out of the removal confirmation and OTP dialog', a
   await expect(page.getByRole('textbox', { name: 'Verification code' })).toBeFocused();
   expect(await page.evaluate(() => _teamMsSelected.size)).toBe(1);
 });
+
+for (const [width, theme, language] of [[360,'dark','hi'],[768,'light','hi'],[1440,'dark','en']]) {
+  test(`roster alignment, month labels and badge contrast at ${width}px in ${theme} ${language}`, async ({page,baseURL}) => {
+    await page.setViewportSize({width,height:800});
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(({theme,language})=>{
+      document.body.classList.toggle('light',theme==='light');
+      document.body.classList.toggle('dark',theme==='dark');
+      _lang=language;
+      document.querySelector('#tab-schedule').classList.add('on');
+      _customRangeActive=true; _customDateFrom='2026-12-04'; _customDateTo='2027-01-01';
+      _cache.employees=Array.from({length:120},(_,i)=>({id:'FIX'+i,empId:'E'+i,
+        name:language==='hi'?'कर्मचारी '+i:'Roster member '+i,managerUid:'synthetic-manager',
+        companyId:'synthetic',role:'member',status:'active'}));
+      renderSchedule(); _alignSchedColumns();
+    },{theme,language});
+    const result=await page.evaluate(()=>{
+      const tbl=document.querySelector('#schedTbl'), wrap=document.querySelector('#schedWrap');
+      wrap.scrollLeft=120;wrap.scrollTop=180;
+      const rect=el=>el.getBoundingClientRect();
+      const month=tbl.querySelector('.sched-month-th[colspan="1"] .sched-month-label');
+      const [m,y]=month.children;
+      const date=tbl.querySelector('.sched-date-th'),body=tbl.querySelector('td[data-empid]');
+      return {sameLine:Math.abs(rect(m).top-rect(y).top)<1,contained:rect(y).right<=rect(month.closest('th')).right+1,
+        aligned:Math.abs(rect(date).left-rect(body).left)<1,sticky:getComputedStyle(body.previousElementSibling).position,
+        stickyDate:getComputedStyle(date).position, employees:tbl.querySelectorAll('.emp-nm').length,
+        ink:readableShiftInk('#16a34a','#fff')};
+    });
+    expect(result).toMatchObject({sameLine:true,contained:true,aligned:true,sticky:'sticky',stickyDate:'sticky',employees:120,ink:'#000000'});
+  });
+}
+
+test('device password visibility preserves the entered password and manager rejection stays visible', async ({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  await page.evaluate(()=>{
+    _lang='en';
+    showPasswordLoginScreen({id:'synthetic',name:'Test Manager'},'fixture');
+  });
+  const input=page.locator('#pwlInput');
+  const toggle=page.getByRole('button',{name:'Show password'});
+  await input.fill('12345');
+  await toggle.click();
+  await expect(input).toHaveAttribute('type','text');
+  await expect(toggle).toHaveAttribute('aria-pressed','true');
+  await toggle.click();
+  await expect(input).toHaveValue('12345');
+  await expect(input).toHaveAttribute('type','password');
+  await page.evaluate(()=>{
+    document.querySelector('#pwLoginOverlay').remove();
+    showStep('mgrReg');
+    window._fbCall=async()=>{throw Object.assign(Error('Please enter a company name'),{code:'functions/invalid-argument'});};
+  });
+  await page.locator('#mgr-reg-submit').click();
+  await expect(page.locator('#mgrRegErr')).toBeVisible();
+  await expect(page.locator('#mgr-reg-submit')).toBeEnabled();
+});
+
+test('setup checklist reflects completed steps and opens member invitation instructions',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  await page.evaluate(()=>{
+    _lang='en';
+    document.querySelector('#tab-home').classList.add('on');
+    MP_LAUNCH_ONBOARDING.start();
+  });
+  const box=page.locator('#mp-first-setup');
+  await expect(box.locator('progress')).toHaveAttribute('max','4');
+  await expect(box.locator('progress')).toHaveAttribute('value','1');
+  await box.getByRole('button',{name:'Invite your members'}).click();
+  await expect(page.locator('.mp-invite-steps li')).toHaveCount(3);
+  await page.locator('#modalBody').getByRole('button',{name:'Close'}).click();
+  await expect(box).toBeVisible();
+});

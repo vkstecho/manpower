@@ -37,6 +37,7 @@
     const list=document.createElement('ol');box.append(list);
     function action(label, work, completed=false) {
       const row=document.createElement('li');
+      row.dataset.complete=String(Boolean(completed));
       if (completed) row.textContent='✓ '+label;
       else if (work) {
         const button=document.createElement('button');
@@ -55,15 +56,21 @@
         if(typeof openScheduleBuilder==='function') openScheduleBuilder();
       },state.schedule);
       action(L('सदस्यों को आमंत्रित करें','Invite your members'),()=>{
-        openModal('<div class="modal-title">'+L('सदस्यों को आमंत्रित करें','Invite your members')+'</div><p>'+
-          L('ManPower ऐप का लिंक और अपना पंजीकृत मैनेजर मोबाइल निजी रूप से साझा करें। सदस्यों से अपने OTP से लॉग इन करके टीम में जुड़ने का अनुरोध भेजने को कहें। टीम में आने वाले अनुरोध की जानकारी जाँचें और तभी मंज़ूर करें।',
-            'Share the ManPower app link and your registered Manager mobile privately. Ask members to sign in with their own OTP and request to join. Review their details before approving the request in Team.')+
-          '</p><button type="button" class="cancel-btn" onclick="closeModal()">'+L('बंद करें','Close')+'</button>');
+        openModal('<div class="modal-title">'+L('सदस्यों को आमंत्रित करें','Invite your members')+'</div><ol class="mp-invite-steps"><li>'+
+          L('ऐप का लिंक और अपना पंजीकृत मैनेजर मोबाइल निजी रूप से साझा करें।','Privately share the app link and your registered Manager mobile number.')+
+          '</li><li>'+L('सदस्य अपने OTP से प्रवेश करके टीम में जुड़ने का अनुरोध भेजें।','Ask members to sign in with their own OTP and request to join your team.')+
+          '</li><li>'+L('टीम में अनुरोध की जानकारी जाँचें और फिर मंज़ूर करें।','Review the request details in Team before approving.')+
+          '</li></ol><button type="button" class="cancel-btn" onclick="closeModal()">'+L('बंद करें','Close')+'</button>');
       });
     } else {
       if (pending) action(L('मैनेजर की मंज़ूरी की प्रतीक्षा करें','Wait for your Manager to approve the request'));
       action(L('अपनी शिफ्ट देखें','Open My Shift'),()=>{window._goTabDirect('myshift');});
     }
+    const progress=document.createElement('progress');
+    progress.max=list.children.length;
+    progress.value=list.querySelectorAll('[data-complete="true"]').length;
+    progress.setAttribute('aria-label',title);
+    heading.after(progress);
     const footer=document.createElement('div');
     const dismiss=document.createElement('button');
     dismiss.type='button';dismiss.textContent=L('बाद में','Dismiss');
