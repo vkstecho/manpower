@@ -112,3 +112,12 @@ body.light #schedTbl .count-total td.ecol { background-color:#0f172a!important }
 #tab-schedule:has(th.sched-hrs-th) :is(#schedStickyHdr,#schedSaveBar) {
   max-width:calc(100% - 56px)!important
 }
+/* The colgroup owns every track. Cell content fits inside its assigned track. */
+#schedTbl { table-layout:fixed; min-width:0; max-width:none; border-spacing:0 }
+#schedTbl :is(th,td) { box-sizing:border-box; width:auto!important; min-width:0!important; max-width:none!important }
+#schedTbl :is(.sched-date-th,td[data-cellkey],.coverage-row td:not(.ecol),.count-total td:not(.ecol)) {
+  padding-inline:0!important; text-align:center
+}
+#schedTbl td[data-cellkey] .shc { box-sizing:border-box; max-width:100%!important }
+#schedTbl td[data-cellkey] > .shc { display:flex!important; margin-inline:auto!important }
+#schedTbl td.coverage-short { outline-offset:-2px }

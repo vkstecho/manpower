@@ -292,6 +292,14 @@ async function reconcileManagerRemoval(request){
   void renderAdminTeamHierarchy();
 }
 
+function managerEntitlementUid(profile, profileKey){
+  const uid=profile?.accountUid;
+  if(String(profile?.role || '').toLowerCase()!=='manager' || profile.status!=='approved' ||
+      typeof uid!=='string' || !/^[A-Za-z0-9_-]{1,128}$/.test(uid) ||
+      uid===profileKey || uid===_normMobileKey(profileKey)) return '';
+  return uid;
+}
+
 let adminRosterRequest=0;
 async function renderAdminTeamHierarchy(){
   const block=document.getElementById('adminTeamHierarchyBlock');
@@ -304,6 +312,8 @@ async function renderAdminTeamHierarchy(){
   const openTeams=new Set([...host.querySelectorAll('details[open]')].map(el=>el.dataset.team));
   try{
     const result=await window._fbCall('readRosterData',{adminRoster:true});
+    const profiles=await fbGet('mobileUsers').catch(()=>null);
+    const managerUids=new Set(Object.entries(profiles || {}).map(([key,profile])=>managerEntitlementUid(profile,key)).filter(Boolean));
     if(request!==adminRosterRequest || !isAdmin() || uid!==SESSION.authUid) return;
     const current=company=>scope==='ALL' || company===scope;
     const rosterRow=row=>{
@@ -322,7 +332,7 @@ async function renderAdminTeamHierarchy(){
         ' · '+escHtml(team.mobile || '—')+'</summary>'+
         '<div class="mp-admin-roster-row">'+
         (team.mobile?'<button type="button" data-roster-op="pay" data-phone="'+escHtml(team.mobile)+'">'+L('भुगतान वैधता','Payment review')+'</button>':'')+
-        '<button type="button" data-roster-op="entitlement">'+L('टीम आकार / Valid Upto','Team Size / Valid Upto')+'</button>'+
+        (managerUids.has(team.uid)?'<button type="button" data-roster-op="entitlement">'+L('टीम आकार / Valid Upto','Team Size / Valid Upto')+'</button>':'')+
         '<button type="button" data-roster-op="delete-manager" data-name="'+escHtml(team.name)+'">'+L('मैनेजर हटाएँ','Remove Manager')+'</button></div>'+
         team.members.sort((a,b)=>a.name.localeCompare(b.name)).map(rosterRow).join('')+
         team.pending.map(row=>'<div class="mp-admin-roster-row">'+escHtml(row.name)+' · '+escHtml(row.mobile)+' · '+
@@ -360,7 +370,7 @@ async function renderAdminTeamHierarchy(){
       if(button.dataset.rosterOp==='delete-manager') confirmDeleteManagerWithTeam(team,button.dataset.name);
       if(button.dataset.rosterOp==='approve') void openApproveMemberModal(phone);
       if(button.dataset.rosterOp==='pay') void openAdminSetPaymentModal(_normMobileKey(phone),'',true);
-      if(button.dataset.rosterOp==='entitlement' && team) void openAdminEntitlementModal(team,button.closest('details')?.querySelector('summary strong')?.textContent||'Manager');
+      if(button.dataset.rosterOp==='entitlement' && managerUids.has(team)) void openAdminEntitlementModal(team,button.closest('details')?.querySelector('summary strong')?.textContent||'Manager');
       if(button.dataset.rosterOp==='retry'){
         const pending=pendingRemovals.get(button.dataset.removal);
         if(pending) void reconcileManagerRemoval(pending);
@@ -456,11 +466,15 @@ try{
   const ph=norm(key);
   let rec=null;
   if(typeof _cache!=="undefined"&&_cache.mobileUsers){
-    rec=_cache.mobileUsers[ph]||_cache.mobileUsers[key]||null;
-    if(!rec){for(const k of Object.keys(_cache.mobileUsers)){if(norm(k)===ph){rec=_cache.mobileUsers[k];break;}}}
+    rec=_cache.mobileUsers[key]||null;
+    if(!rec && ph){
+      const matches=Object.keys(_cache.mobileUsers).filter(k=>norm(k)===ph);
+      if(matches.length===1)rec=_cache.mobileUsers[matches[0]];
+    }
   }
+  if(isAdmin() && status==='approved') _entitlementUid=managerEntitlementUid(rec,key);
   if(!rec&&window._paymentStatusCache){rec=window._paymentStatusCache[ph]||window._paymentStatusCache[key]||null;}
-  _entitlementUid=String(rec&&rec.accountUid||"");const ts=parseInt(rec&&(rec.teamSize!=null?rec.teamSize:(rec.maxMembers!=null?rec.maxMembers:rec.planMaxMembers)),10)||0;
+  const ts=parseInt(rec&&(rec.teamSize!=null?rec.teamSize:(rec.maxMembers!=null?rec.maxMembers:rec.planMaxMembers)),10)||0;
   if(ts>0)_tsShow=" · "+ts;
 }catch(_e){}
 const delBtn=`<button type="button" onclick="event.stopPropagation();confirmDeleteMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(244,63,94,.45);background:rgba(244,63,94,.12);color:#f43f5e;font-weight:800;cursor:pointer;white-space:nowrap">🗑️ Delete</button>`;return"revoked"===status?`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">\n      <button onclick="adminRestoreMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(34,197,94,.3);background:rgba(34,197,94,.08);color:#22c55e;font-weight:700;cursor:pointer;white-space:nowrap">↺ Restore</button>\n      ${delBtn}\n    </div>`:"approved"===status||"pending"===status?`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">\n      ${_entitlementUid?'<button type="button" data-ent-manager="'+escHtml(_entitlementUid)+'" data-ent-name="'+escHtml(name)+'" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(99,102,241,.4);background:rgba(99,102,241,.1);color:#4f46e5;font-weight:700;cursor:pointer;white-space:nowrap">Entitlements</button>':''}\n      <button onclick="adminSetAsManager('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(34,197,94,.35);background:rgba(34,197,94,.1);color:#16a34a;font-weight:700;cursor:pointer;white-space:nowrap">👑 Manager</button>\n      <button onclick="adminRevokeMobileUser('${safeKey}','${safeName}')" style="font-size:10px;padding:5px 8px;border-radius:6px;border:1px solid rgba(244,63,94,.3);background:rgba(244,63,94,.08);color:#f43f5e;font-weight:700;cursor:pointer;white-space:nowrap">🚫 Revoke</button>\n      ${delBtn}\n    </div>`:`<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">${delBtn}</div>`}function confirmDeleteMobileUser(mobileKey,name){if(!isAdmin())return void toast(L("❌ Admin only","❌ Admin only"));const title=L("🗑️ User Delete","🗑️ Delete user"),msg=L((name||mobileKey||"")+" की मोबाइल प्रोफ़ाइल हटाएँ?","Remove the mobile profile for "+(name||mobileKey||"")+"?");"function"!=typeof confirmModal?confirm(String(msg).replace(/<[^>]+>/g," "))&&deleteMobileUserCompletely(mobileKey,name):confirmModal(title,msg,L("🗑️ हाँ, Delete","🗑️ Yes, Delete"),L("रद्द करें","Cancel")).then(ok=>{ok&&deleteMobileUserCompletely(mobileKey,name)})}async function deleteMobileUserCompletely(mobileKey,name){

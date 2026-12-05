@@ -245,6 +245,38 @@ test('server Manager override controls roster limit and expiry independently of 
   expect(state).toEqual({limit:11,schedule:'expired',home:'allowed',training:'expired'});
 });
 
+function measureScheduleGeometry(){
+  const table=document.querySelector('#schedTbl');
+  const dates=[...table.querySelectorAll('.sched-date-th')].map(th=>th.getBoundingClientRect());
+  const rows=[...table.tBodies[0].rows].filter(row=>!row.classList.contains('sec-row'));
+  let error=0;
+  function check(span,left,right){
+    error=Math.max(error,Math.abs(span.left-left),Math.abs(span.right-right));
+  }
+  let start=0;
+  for(const header of table.tHead.querySelectorAll('th[colspan]')){
+    check(header.getBoundingClientRect(),dates[start].left,dates[start+header.colSpan-1].right);
+    start+=header.colSpan;
+  }
+  for(const row of rows){
+    dates.forEach((date,i)=>{
+      const cell=row.cells[i+1];
+      check(cell.getBoundingClientRect(),date.left,date.right);
+      if(row.matches('.coverage-row,.count-total') || cell.querySelector('.shc')){
+        const range=document.createRange();
+        const badge=cell.querySelector('.shc');
+        range.selectNodeContents(cell);
+        const ink=badge?.getBoundingClientRect() || range.getBoundingClientRect();
+        if(ink.width){
+          const offset=Math.abs((ink.left+ink.right-date.left-date.right)/2);
+          error=Math.max(error,offset);
+        }
+      }
+    });
+  }
+  return error;
+}
+
 for (const width of [390,768,1440]) {
   test('frozen schedule edges and coverage rows across three months at '+width+'px',async({page,baseURL})=>{
     await page.setViewportSize({width,height:900});
@@ -261,7 +293,8 @@ for (const width of [390,768,1440]) {
         _lang=lang;
         document.body.classList.toggle('light',theme==='light');
         document.body.classList.toggle('dark',theme==='dark');
-        renderSchedule();_alignSchedColumns();
+        _cache.overrides={'FIX_2026-12-31':'G'};
+        renderSchedule();
         document.querySelector('#schedWrap').scrollIntoView({block:'center'});
       },{theme,lang});
       for(const fraction of [0,.5,1,.5,0]){
@@ -271,7 +304,7 @@ for (const width of [390,768,1440]) {
           await new Promise(requestAnimationFrame);
           const clock=t.querySelector('.sched-hrs-th'),bounds=w.getBoundingClientRect();
           const frozen=[clock,...t.querySelectorAll('tbody td.sched-hrs-col')];
-          const near=(a,b)=>Math.abs(a-b)<2;
+          const near=(a,b)=>Math.abs(a-b)<=1;
           const visible=el=>{
             const r=el.getBoundingClientRect();
             return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
@@ -293,8 +326,90 @@ for (const width of [390,768,1440]) {
               [...dates].every((th,i)=>near(th.getBoundingClientRect().x,row.cells[i+1].getBoundingClientRect().x))),
             hr:t.rows[t.rows.length-1].lastElementChild.textContent};
         },fraction);
+        expect(await page.evaluate(measureScheduleGeometry)).toBeLessThanOrEqual(1);
         expect(result).toEqual({scrollable:true,months:3,clockVisible:true,edges:true,left:true,rows:true,hr:'HR'});
       }
     }
   });
 }
+
+test('Admin row actions use only approved Manager profile account UIDs',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  const observed=await page.evaluate(async()=>{
+    window.isAdmin=()=>true;
+    SESSION.authUid='fixture-admin';
+    const phone='9000000001',uid='auth-manager-fixture';
+    const approved={role:'manager',accountUid:uid,status:'approved'};
+    const profiles={
+      [phone]:approved,
+      '9000000002':{...approved,role:'member',accountUid:'auth-member'},
+      '9000000003':{...approved,accountUid:'9000000003'},
+      '9000000004':{...approved,status:'revoked',accountUid:'revoked-manager'},
+      '9000000005':{...approved,accountUid:''}
+    };
+    _cache.mobileUsers=profiles;
+    window._paymentStatusCache={'9000000006':approved};
+    const action=key=>{
+      const host=document.createElement('div');
+      host.innerHTML=_mobileActionButtons(key,'Fixture','approved');
+      return host.querySelector('[data-ent-manager]')?.dataset.entManager||null;
+    };
+    const mobileTargets=[...Object.keys(profiles),'9000000006'].map(action);
+    const requests=[];
+    window.fbGet=async path=>path==='mobileUsers'?profiles:null;
+    window._fbCall=async(name,payload)=>{
+      if(name==='readRosterData')return {teams:[uid,'auth-member','9000000003','unknown'].map(uid=>({
+        uid,name:uid,mobile:phone,companyId:'synthetic',members:[],pending:[]
+      })),unassigned:[]};
+      requests.push([name,payload.managerUid]);
+      return {revision:1,effective:{},overrides:{},audit:[]};
+    };
+    await renderAdminTeamHierarchy();
+    const host=document.querySelector('#adminTeamHierarchySection');
+    const targets=[...host.querySelectorAll('[data-roster-op="entitlement"]')];
+    targets[0]?.click();
+    await Promise.resolve();
+    const mobile=document.createElement('div');
+    mobile.innerHTML=_mobileActionButtons(phone,'Fixture','approved');
+    document.body.append(mobile);
+    mobile.querySelector('[data-ent-manager]').click();
+    return {mobileTargets,rosterTargets:targets.map(el=>el.closest('details').dataset.team),requests};
+  });
+  expect(observed.mobileTargets).toEqual(['auth-manager-fixture',null,null,null,null,null]);
+  expect(observed.rosterTargets).toEqual(['auth-manager-fixture']);
+  expect(observed.requests).toEqual(Array(2).fill(['adminGetManagerEntitlement','auth-manager-fixture']));
+});
+
+
+test('date boundaries at native Chromium browser zoom levels',async({playwright,baseURL,browserName})=>{
+  test.skip(browserName!=='chromium');
+  const context=await playwright.chromium.launchPersistentContext('',{
+    executablePath:process.env.MP_CHROMIUM_PATH || playwright.chromium.executablePath(),
+    viewport:null,baseURL,args:['--window-size=1364,900']
+  });
+  try{
+    const page=await context.newPage();
+    const settings=await context.newPage();
+    await settings.goto('chrome://settings/appearance');
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(()=>{
+      document.querySelector('#tab-schedule').classList.add('on');
+      _customRangeActive=true;_customDateFrom='2026-11-30';_customDateTo='2027-01-04';
+      _cache.employees=[{id:'FIX',empId:'F',name:'Fixture',companyId:'synthetic',managerUid:'synthetic-manager',role:'member',status:'active'}];
+      renderSchedule();
+    });
+    const originalWidth=await page.evaluate(()=>innerWidth);
+    for(const factor of [1,1.25,1.5,2]){
+      await settings.evaluate(z=>chrome.settingsPrivate.setDefaultZoom(z),factor);
+      await page.waitForFunction(({originalWidth,factor})=>Math.abs(innerWidth-originalWidth/factor)<=2,{originalWidth,factor});
+      for(const fraction of [0,.5,1]){
+        await page.evaluate(async f=>{
+          const wrap=document.querySelector('#schedWrap');
+          wrap.scrollLeft=f*(wrap.scrollWidth-wrap.clientWidth);
+          await new Promise(requestAnimationFrame);
+        },fraction);
+        expect(await page.evaluate(measureScheduleGeometry)).toBeLessThanOrEqual(1);
+      }
+    }
+  }finally{await context.close();}
+});

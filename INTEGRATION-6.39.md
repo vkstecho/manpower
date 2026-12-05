@@ -1,4 +1,12 @@
-# ManPower v6.39 r42 Preview
+# ManPower v6.39 r44 Preview
+
+The combined r44 frontend extends r43 commit `9792b7ef8ce1f5ce2f4af91b13a08cce36b65fb2`. It uses one table colgroup to align month spans, date headers, employee shifts, coverage counts and totals. The geometry tests check both boundaries and visual centering within one CSS pixel, including native Chromium zoom.
+
+The updated Windows archive was 62,225 bytes with SHA-256 `dc3acc8a868e7dac08e07a76c8cb95b3334822b173e1862b232d23f37c2ea2da`. All nine manifest entries verified. Only approved Manager profiles with an accountUid can supply an entitlement action. The hierarchy verifies that the profile UID matches the roster Manager UID. Both entitlement callables route to asia-southeast1. The separate Payment Page intent has no frontend route override or UI entry point in r44. Automatic payment collection stays disabled.
+
+Windows reports 41/41 isolated checks on Node 22.23.5 and authenticated Firebase Emulator checks against a production Rules snapshot. The browser harness used stubbed callables. Reconciliation and deployment of the candidate backend and combined authenticated browser verification remain pending. Earlier notes below describe the original r42 handoff.
+
+## Original v6.39 r42 Preview
 
 ## Frontend provenance
 
