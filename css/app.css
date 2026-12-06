@@ -2544,13 +2544,3 @@ body.wd-draw-expanded{overscroll-behavior:none}
   letter-spacing:0;
   white-space:nowrap;
 }
-
-/* The totals column scrolls with the dates on touch layouts. */
-@media(max-width:900px) {
-  #schedTbl :is(.sched-hrs-th,.sched-hrs-col) {
-    position:static!important;
-    right:auto!important;
-    z-index:auto!important;
-    box-shadow:none!important;
-  }
-}

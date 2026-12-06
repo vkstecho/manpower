@@ -108,7 +108,7 @@ function _updateSaveBar(){
 function removePendingChange(empId, date){
   if(!empId || String(empId)==='undefined' || String(empId)==='null'){
     toast(L('❌ कर्मचारी पहचान उपलब्ध नहीं — पेज रीफ्रेश करें','❌ Employee identity missing — refresh the page'));
-    console.error('[shift] Refusing to stage shift with invalid employee key', {empId,date});
+    console.error('[shift] Refusing to stage shift with invalid employee key');
     return;
   }
   const key = empId+'__'+date;
@@ -1742,7 +1742,7 @@ async function _removeODRecordsForEmpDate(empId, date){
         targets.forEach(k=>{ try{ delete _cache.reports[k]; }catch(e){} });
       }
     }catch(e){}
-    if(n) console.log('[OD] removed', n, 'record(s) for', empId, dateKey);
+    if(n) console.info('[OD] Removed records:', n);
     return n;
   }catch(err){
     console.warn('[removeODRecords]', err);

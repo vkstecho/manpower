@@ -168,7 +168,7 @@
       department: 'विभाग', mon: 'सोम', tue: 'मंगल', wed: 'बुध', coverage: 'कवरेज', short: 'कम',
       videosWatch: 'देखें',
       videosTitle: 'Auto Schedule को एक्शन में देखें — फिर पूरा सेटअप',
-      videosLead: 'छोटा डेमो देखें या अपनी टीम सेट करने का तरीका सीखें।',
+      videosLead: 'छोटा डेमो देखें या टीम सेटअप की जानकारी देखें।',
       videoShortTag: 'छोटा वीडियो · 45–90 सेकंड',
       videoShortH3: 'जादुई Auto Schedule — एक क्लिक',
       videoShortP: 'Excel टीम → Auto Schedule → सेकंडों में कवरेज OK। विज्ञापन, WhatsApp और प्रूफ के लिए बेस्ट।',

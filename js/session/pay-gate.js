@@ -32,6 +32,11 @@ function _isPaymentExemptUser(){
 }
 
 function _getUserPaidUntilDate(){
+  const entitlement=_currentCommercialEntitlement();
+  if(entitlement?.managerEntitlementOverride?.validTillControlled){
+    const effective=entitlement.paidUntil?new Date(entitlement.paidUntil):null;
+    return effective && Number.isFinite(effective.getTime())?effective:null;
+  }
   // Use the LATEST of all known access-end dates (paymentPaidUntil / paidUntil / validTill).
   // Admin may set any of these; earlier code sometimes kept an old payment date and ignored a newer validTill.
   try{
@@ -62,11 +67,15 @@ window._refreshUserPaidUntilFromServer = _refreshUserPaidUntilFromServer;
 
 function _paymentAccessState(tab) {
   const key = String(tab || '').toLowerCase();
-  if (['','home','myshift','my-shift','learn','learngrow','train','diary'].includes(key)) return 'allowed';
+  if (['','home','myshift','my-shift','diary'].includes(key)) return 'allowed';
+  const entitlement = _currentCommercialEntitlement();
+  const expiredOverride = entitlement?.managerEntitlementOverride?.validTillControlled && entitlement.managerEntitlementOverride.expired;
+  if (['learn','learngrow','train'].includes(key) && !expiredOverride) return 'allowed';
   const user = window._fbAuth?.currentUser;
   if (!user || user.isAnonymous) return 'unauthenticated';
-  const entitlement = _currentCommercialEntitlement();
-  if (entitlement?.admin === true || entitlement?.enabled === false ||
+  if (entitlement?.admin === true) return 'allowed';
+  if (expiredOverride) return 'expired';
+  if (entitlement?.enabled === false ||
       (entitlement?.paidUntil && Date.parse(entitlement.paidUntil) >= Date.now())) return 'allowed';
   if (entitlement) return 'expired';
   return _commercialRequest?.uid === user.uid ? 'loading' : 'unavailable';

@@ -10,7 +10,7 @@
   };
   const titles={
     Short:{en:['Short Demo','See Excel Import and Auto Schedule.'],hi:['छोटा डेमो','Excel इम्पोर्ट और Auto Schedule देखें।']},
-    Long:{en:['Complete Tutorial','Set up your team and build your first schedule.'],hi:['पूरी वीडियो गाइड','टीम बनाएँ और अपना पहला शेड्यूल तैयार करें।']}
+    Long:{en:['Getting Started Guide','Set up your team and build your first schedule.'],hi:['शुरुआती गाइड','टीम बनाएँ और अपना पहला शेड्यूल तैयार करें।']}
   };
   function mount(host,language,{landing=false}={}){
     let selected;
