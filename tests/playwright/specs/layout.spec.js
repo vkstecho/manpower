@@ -503,9 +503,31 @@ test('Manager subscription uses callable base, effective values and usage indepe
     await openMemberPayPlans('monthly',{commercial:MP_CATALOG.seed()});
   });
   const dialog=page.locator('.mp-plan-dialog');
-  await expect(dialog.locator('dd')).toHaveText(['Plant','40 (set by Admin)','31','31/3/2027','1/1/2020 (set by Admin)','60','Annual','Inactive','Expired']);
+  await expect(dialog.locator('dd')).toHaveText(['Plant','40 (set by Admin)','31','31/3/2027','1/1/2020 (set by Admin)','60','Annual','Inactive','Unavailable','Expired']);
   await expect(dialog.getByRole('button',{name:'Downgrade'})).toBeDisabled();
   await dialog.getByRole('button',{name:'Upgrade'}).click();
   await expect(dialog.locator('[data-plan-selection]')).toContainText('manual payment');
   await expect(dialog.locator('[data-mp-automatic]')).toHaveCount(0);
+});
+
+
+test('only verified Manager purchase expiry supplies the purchased date',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  for(const [purchased,expected] of [[null,'Unavailable'],['2027-04-30T18:29:59.999Z','30/4/2027'],['2027-04-30','Unavailable']]){
+    await page.evaluate(async value=>{
+      _lang='en';
+      window._fbCall=async()=>({enabled:true,paidUntil:'2029-03-31',subscription:{
+        base:{validUntil:'2029-03-31'},effective:{validUntil:'2020-01-01',active:false},
+        overrides:{validityApplied:true},status:'expired',purchased:{validUntil:value}
+      }});
+      await openMemberPayPlans('monthly',{commercial:MP_CATALOG.seed()});
+    },purchased);
+    await expect(page.locator('dt').filter({hasText:'Purchased validity'}).locator('+ dd')).toHaveText(expected);
+  }
+  await page.evaluate(async()=>{
+    SESSION.role='member';
+    await openMemberPayPlans();
+  });
+  await expect(page.locator('#modalBody')).toContainText('Your Manager handles the team subscription');
+  await expect(page.getByText('Purchased validity',{exact:true})).toHaveCount(0);
 });

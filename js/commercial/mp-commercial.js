@@ -301,6 +301,11 @@
     const valid = Date.parse(sub ? sub.effective?.validUntil : entitlement?.paidUntil);
     const formatDate = ms => Number.isFinite(ms) ? new Date(ms).toLocaleDateString(hi?'hi-IN':'en-IN',{timeZone:'Asia/Kolkata'}) : unknown;
     const date = formatDate(valid);
+    // Only the Manager self-callable can attest to a purchase. Legacy access dates include trials.
+    const purchased = sub?.purchased?.validUntil;
+    const purchasedMs = typeof purchased === 'string' ? Date.parse(purchased) : NaN;
+    const purchasedDate = Number.isFinite(purchasedMs) && new Date(purchasedMs).toISOString() === purchased
+      ? formatDate(purchasedMs) : unknown;
     const capacity = sub ? sub.effective?.capacity : entitlement?.seatLimit;
     const capacityApplied = sub ? sub.overrides?.capacityApplied : entitlement?.managerEntitlementOverride?.seatLimitControlled;
     const validityApplied = sub ? sub.overrides?.validityApplied : entitlement?.managerEntitlementOverride?.validTillControlled;
@@ -322,6 +327,7 @@
         [L('योजना अवधि','Plan period'),({monthly:L('मासिक','Monthly'),annual:L('वार्षिक','Annual')})[sub.plan?.period]],
         [L('प्रभावी पहुँच','Effective access'),typeof sub.effective?.active === 'boolean' ? (sub.effective.active ? states.active : states.inactive) : unknown]
       ] : []),
+      [L('खरीदी गई सदस्यता की वैधता','Purchased validity'),purchasedDate],
       [L('स्थिति','Status'),status]
     ];
     const summary = '<dl>'+rows.map(([key,value])=>'<dt>'+key+'</dt><dd>'+escHtml(String(value ?? unknown))+'</dd>').join('')+'</dl>';
