@@ -279,33 +279,49 @@
     const close = '<button type="button" class="cancel-btn" onclick="closeModal()">'+L('बंद करें','Close')+'</button>';
     openModal('<section class="mp-plan-dialog modal-scroll-body"><header class="mp-plan-heading"><h2>'+L('मेरी सदस्यता','My Subscription')+'</h2>'+close+'</header><div data-subscription-body role="status">'+L('लोड हो रहा है…','Loading…')+'</div></section>');
     const body = document.querySelector('[data-subscription-body]');
-    const [cfg, offer, entitlement, employees] = await Promise.all([
-      snapshot || _loadPaymentSettings(true), MP_PUBLIC_OFFER.load(), _loadCommercialEntitlement(),
-      fbGet('employees').catch(()=>undefined)
+    const [cfg, offer, entitlement] = await Promise.all([
+      snapshot || _loadPaymentSettings(true), MP_PUBLIC_OFFER.load(), _loadCommercialEntitlement()
     ]);
     if (!body.isConnected || identity !== _commercialIdentityKey() || SESSION.authUid !== user.uid) return;
     const cat = MP_CATALOG.read(cfg.commercial,{strictLinks:false}) || MP_CATALOG.read(offer,{strictLinks:false});
     const plans = (cat?.plans || []).filter(plan=>plan.id !== 'individual');
-    const current = plans.find(plan=>plan.id === entitlement?.plan?.planId);
+    const sub = entitlement?.subscription;
+    const planId = sub ? sub.plan?.id : entitlement?.plan?.planId;
+    const planLabel = sub ? sub.plan?.label : entitlement?.plan?.planLabel;
+    const current = plans.find(plan=>plan.id === planId);
+    const employees = sub ? null : await fbGet('employees').catch(()=>undefined);
+    if (!body.isConnected || identity !== _commercialIdentityKey()) return;
     const inactive = ['resigned','removed','left','left_team','inactive','revoked','archived','pending'];
-    const usage = employees && SESSION.companyId ? Object.entries(employees).filter(([id,emp])=>
+    const rosterUsage = employees && SESSION.companyId ? Object.entries(employees).filter(([id,emp])=>
       id !== SESSION.empObjId && emp?.managerUid === user.uid && emp.companyId === SESSION.companyId &&
       !inactive.includes(emp.status) && emp.isTeamManager !== true && emp.role !== 'manager').length : null;
+    const usage = sub ? (Number.isSafeInteger(sub.usage?.activeEmployees) ? sub.usage.activeEmployees : null) : rosterUsage;
     const unknown = L('जानकारी उपलब्ध नहीं','Unavailable');
     const hi = _lang === 'hi';
-    const valid = Date.parse(entitlement?.paidUntil);
-    const date = Number.isFinite(valid) ? new Date(valid).toLocaleDateString(hi?'hi-IN':'en-IN',{timeZone:'Asia/Kolkata'}) : unknown;
-    const override = entitlement?.managerEntitlementOverride;
+    const valid = Date.parse(sub ? sub.effective?.validUntil : entitlement?.paidUntil);
+    const formatDate = ms => Number.isFinite(ms) ? new Date(ms).toLocaleDateString(hi?'hi-IN':'en-IN',{timeZone:'Asia/Kolkata'}) : unknown;
+    const date = formatDate(valid);
+    const capacity = sub ? sub.effective?.capacity : entitlement?.seatLimit;
+    const capacityApplied = sub ? sub.overrides?.capacityApplied : entitlement?.managerEntitlementOverride?.seatLimitControlled;
+    const validityApplied = sub ? sub.overrides?.validityApplied : entitlement?.managerEntitlementOverride?.validTillControlled;
     const admin = L(' (एडमिन द्वारा निर्धारित)',' (set by Admin)');
-    const status = !entitlement ? unknown : Number.isFinite(valid) ?
+    const states = {active:L('सक्रिय','Active'),expired:L('समाप्त','Expired'),trial:L('परीक्षण अवधि','Trial'),
+      trial_expired:L('परीक्षण अवधि समाप्त','Trial expired'),inactive:L('निष्क्रिय','Inactive'),
+      not_required:L('सदस्यता आवश्यक नहीं','No subscription required'),not_recorded:L('दर्ज नहीं','Not recorded')};
+    const status = sub ? states[sub.status] || unknown : !entitlement ? unknown : Number.isFinite(valid) ?
       (valid >= Date.now() ? L('सक्रिय','Active') : L('समाप्त','Expired')) :
       entitlement.enabled === false ? L('सदस्यता आवश्यक नहीं','No subscription required') : L('वैधता दर्ज नहीं','No validity recorded');
     const rows = [
-      [L('वर्तमान योजना','Current plan'),current ? (hi?current.hi:current.name) : entitlement?.plan?.planLabel || entitlement?.plan?.planId],
-      [L('प्रभावी टीम क्षमता','Effective team capacity'),entitlement?.seatLimit && String(entitlement.seatLimit)+(override?.seatLimitControlled?admin:'')],
+      [L('वर्तमान योजना','Current plan'),current ? (hi?current.hi:current.name) : planLabel || planId],
+      [L('प्रभावी टीम क्षमता','Effective team capacity'),capacity != null ? String(capacity)+(capacityApplied?admin:'') : unknown],
       [L('उपयोग में सीटें','Employee seats in use'),usage],
-      [L('सदस्यता की वैधता','Subscription validity'),override?.validTillControlled ? unknown : date],
-      [L('प्रभावी अंतिम तिथि','Effective valid upto'),date+(override?.validTillControlled?admin:'')],
+      [sub ? L('मूल वैधता','Base validity') : L('सदस्यता की वैधता','Subscription validity'),sub ? formatDate(Date.parse(sub.base?.validUntil)) : validityApplied ? unknown : date],
+      [L('प्रभावी अंतिम तिथि','Effective valid upto'),date+(validityApplied?admin:'')],
+      ...(sub ? [
+        [L('मूल क्षमता','Base capacity'),sub.base?.capacity],
+        [L('योजना अवधि','Plan period'),({monthly:L('मासिक','Monthly'),annual:L('वार्षिक','Annual')})[sub.plan?.period]],
+        [L('प्रभावी पहुँच','Effective access'),typeof sub.effective?.active === 'boolean' ? (sub.effective.active ? states.active : states.inactive) : unknown]
+      ] : []),
       [L('स्थिति','Status'),status]
     ];
     const summary = '<dl>'+rows.map(([key,value])=>'<dt>'+key+'</dt><dd>'+escHtml(String(value ?? unknown))+'</dd>').join('')+'</dl>';

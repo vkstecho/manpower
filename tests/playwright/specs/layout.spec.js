@@ -488,3 +488,24 @@ test('notification detail opt-in is saved per account without changing reminder 
   await expect(page.locator('#mp-reminder-first-minutes')).toHaveValue('30');
   await expect(page.locator('.mp-push-private')).toContainText('शिफ्ट और समय');
 });
+
+test('Manager subscription uses callable base, effective values and usage independently',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  await page.setViewportSize({width:360,height:640});
+  await page.evaluate(async()=>{
+    _lang='en';
+    window.fbGet=async()=>{throw Error('Unexpected roster read')};
+    window._fbCall=async()=>({enabled:true,paidUntil:null,seatLimit:99,subscription:{
+      plan:{id:'plant',label:'Plant',period:'annual'},base:{capacity:60,validUntil:'2027-03-31'},
+      effective:{capacity:40,validUntil:'2020-01-01',active:false},usage:{activeEmployees:31},status:'expired',
+      overrides:{capacityApplied:true,validityApplied:true}
+    }});
+    await openMemberPayPlans('monthly',{commercial:MP_CATALOG.seed()});
+  });
+  const dialog=page.locator('.mp-plan-dialog');
+  await expect(dialog.locator('dd')).toHaveText(['Plant','40 (set by Admin)','31','31/3/2027','1/1/2020 (set by Admin)','60','Annual','Inactive','Expired']);
+  await expect(dialog.getByRole('button',{name:'Downgrade'})).toBeDisabled();
+  await dialog.getByRole('button',{name:'Upgrade'}).click();
+  await expect(dialog.locator('[data-plan-selection]')).toContainText('manual payment');
+  await expect(dialog.locator('[data-mp-automatic]')).toHaveCount(0);
+});
