@@ -2,7 +2,13 @@ async function compressImage(base64,maxWidth,quality){return maxWidth=maxWidth||
 function fbListen(path, callback) {
   _fbListenUnsubs[path]?.();
   let dispose, stopped = false;
-  _fbListenUnsubs[path] = () => { stopped = true; dispose?.(); };
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    if (_fbListenUnsubs[path] === stop) delete _fbListenUnsubs[path];
+    dispose?.();
+  };
+  _fbListenUnsubs[path] = stop;
   Promise.resolve(window._fbAccess('onValue',path,snap => {
     if (stopped) return;
     try { callback(snap.exists() ? snap.val() : null); }
@@ -11,6 +17,7 @@ function fbListen(path, callback) {
     if (stopped) unsubscribe?.();
     else dispose = unsubscribe;
   }).catch(error => { if (!stopped) console.warn('[fbListen]',path,error); });
+  return stop;
 }
 function _stopVerifiedRoster() {
   for (const path of Object.keys(_fbListenUnsubs)) {
