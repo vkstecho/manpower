@@ -114,3 +114,25 @@ test('Test succeeds on the registered device even when automatic reminders have 
   await f.worker.refreshAccount('user');
   assert.deepEqual(f.data.shiftReminderQueue,{});
 });
+
+for (const lang of ['en','hi']) for (const privacy of [true,false]) {
+  test(lang+' reminder respects device detail preference '+privacy,async()=>{
+    const f=fixture(), device=f.data.pushDevices.device;
+    Object.assign(device,{lang,privacy});
+    device.prefs.reminder1Minutes=15;
+    await f.worker.refreshAccount('user');
+    f.clock('2027-01-01T00:00');
+    await f.worker.run();
+    await f.worker.run();
+    assert.equal(f.delivered.length,1);
+    const {title,body,route}=f.delivered[0].data;
+    assert.equal(route,'myshift');
+    if(privacy){
+      assert.equal(title,'ManPower');
+      assert.equal(body,lang==='hi'?'नई सूचना देखने के लिए खोलें।':'Open to see a new notification.');
+    }else{
+      assert.match(title,/15/);
+      assert.match(body,lang==='hi'?/N शिफ्ट 15 मिनट में रात 12:15/:/N shift begins in 15 minutes at 12:15 AM/);
+    }
+  });
+}

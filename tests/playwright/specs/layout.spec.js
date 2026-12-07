@@ -413,3 +413,78 @@ test('date boundaries at native Chromium browser zoom levels',async({playwright,
     }
   }finally{await context.close();}
 });
+
+test('Manager can review effective overrides and select a manual plan on mobile',async({page,baseURL})=>{
+  await page.setViewportSize({width:360,height:640});
+  await openIsolatedApp(page,baseURL);
+  await page.evaluate(async()=>{
+    _lang='en';
+    const commercial=MP_CATALOG.seed();
+    window._fbCall=async()=>({enabled:true,paidUntil:'2027-02-28',plan:{planId:'plant'},seatLimit:75,
+      managerEntitlementOverride:{seatLimitControlled:true,validTillControlled:true}});
+    window.fbGet=async()=>Object.fromEntries(Array.from({length:31},(_,i)=>[i,{managerUid:SESSION.authUid,companyId:SESSION.companyId}]));
+    window.MP_PUBLIC_OFFER={load:async()=>commercial};
+    await openMemberPayPlans('monthly',{});
+  });
+  const dialog=page.locator('.mp-plan-dialog');
+  await expect(dialog).toContainText('My Subscription');
+  await expect(dialog).toContainText('75 (set by Admin)');
+  await expect(dialog.locator('dd').nth(2)).toHaveText('31');
+  await expect(dialog.locator('dd').nth(3)).toHaveText('Unavailable');
+  await expect(dialog.getByRole('button',{name:'Downgrade'})).toBeDisabled();
+  await expect(dialog.getByRole('button',{name:'Renew'})).toBeEnabled();
+  await dialog.getByRole('button',{name:'Upgrade'}).click();
+  await expect(dialog.locator('[data-plan-selection]')).toContainText('Business · Monthly');
+  await dialog.locator('[data-plan-support]').scrollIntoViewIfNeeded();
+  await expect(dialog.locator('[data-plan-support]')).toBeInViewport();
+  await expect(dialog.locator('a[data-mp-checkout], [data-mp-automatic]')).toHaveCount(0);
+});
+
+test('My Shift renders confirmed edits, serializes rapid saves and retains a failed edit',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  const state=await page.evaluate(async()=>{
+    _lang='en';_currentTab='myshift';
+    const employee={id:'SYNMAN',name:'Synthetic'};
+    window.myEmp=()=>employee;window.canEditSchedule=()=>true;
+    window._ensureWriteAuth=async()=>true;
+    window._confirmSavedShifts=()=>{};window._saveShiftChangesBackground=async()=>{};
+    const key='SYNMAN_2026-12-31';
+    _cache.overrides={[key]:'G'};invalidateShiftCache();
+    const view=[];
+    window.renderMyShift=()=>view.push(getShift(employee,'2026-12-31'));
+    const calls=[];
+    let finish;
+    window._fbCall=(name,payload)=>new Promise((resolve,reject)=>{
+      calls.push(payload.updates[key]);finish=ok=>ok?resolve({ok:true}):reject(Error('offline'));
+    });
+    const stage=(from,to)=>stageSingleShiftChange(employee.id,employee.name,'2026-12-31',from,to);
+    async function waitFor(predicate){
+      for(let i=0;i<200;i++){if(predicate())return;await new Promise(r=>setTimeout(r,5));}
+      throw Error('Expected save lifecycle transition');
+    }
+    stage('G','D');await waitFor(()=>calls.length===1);
+    stage('G','N');finish(true);await waitFor(()=>calls.length===2);
+    const first=view.slice();
+    finish(true);await waitFor(()=>!_shiftSaveInFlight);
+    const shared=getShift(employee,'2026-12-31');
+    stage('N','A');await waitFor(()=>calls.length===3);
+    finish(false);await waitFor(()=>!_shiftSaveInFlight);
+    return {first,shared,visible:view.at(-1),calls,pending:_pendingShiftChanges['SYNMAN__2026-12-31'].newShift,
+      final:getShift(employee,'2026-12-31')};
+  });
+  expect(state).toMatchObject({shared:'N',visible:'N',calls:['D','N','A'],pending:'A',final:'N'});
+  expect(state.first).toContain('D');
+});
+
+test('notification detail opt-in is saved per account without changing reminder timing',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  await page.evaluate(()=>{_lang='en';MP_PUSH.openSettings()});
+  await expect(page.locator('#mp-push-details')).not.toBeChecked();
+  await page.locator('#mp-push-details').check();
+  await page.locator('#mp-push-save').click();
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('mp_push_prefs_'+SESSION.authUid))?.privacy)).toBe(false);
+  await page.evaluate(()=>{closeModal();_lang='hi';MP_PUSH.openSettings()});
+  await expect(page.locator('#mp-push-details')).toBeChecked();
+  await expect(page.locator('#mp-reminder-first-minutes')).toHaveValue('30');
+  await expect(page.locator('.mp-push-private')).toContainText('शिफ्ट और समय');
+});

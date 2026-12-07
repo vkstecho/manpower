@@ -90,7 +90,11 @@
     }catch(error){throw failure(error?.mpPushCode || failureCode(error,'fcm'));}
   }
   function register({explicit=false,prefs}={}){
-    if(work) return explicit ? work.then(result=>result || register({explicit,prefs})) : work;
+    if(work){
+      if(!explicit) return work;
+      const requestedUid=uid();
+      return work.catch(()=>false).then(()=>uid()===requestedUid && register({explicit,prefs}));
+    }
     if(!verified() || !configured() || !supported() || Notification.permission!=='granted') return Promise.resolve(false);
     const currentUid=uid(), started=epoch;
     const run=async()=>{
@@ -246,8 +250,9 @@
       '<div class="mp-reminder-row"><label for="mp-reminder-second-enabled"><input type="checkbox" id="mp-reminder-second-enabled" '+((current.prefs?.reminder2Enabled ?? current.prefs?.reminder5 ?? current.prefs?.shift)!==false?'checked':'')+'> '+t('दूसरा रिमाइंडर','Second reminder')+'</label>'+
       '<select id="mp-reminder-second-minutes" aria-label="'+t('दूसरे रिमाइंडर का समय','Second reminder timing')+'">'+[1,5,10,15,20,30].map(n=>'<option value="'+n+'" '+((current.prefs?.reminder2Minutes || 5)===n?'selected':'')+'>'+n+' '+t('मिनट पहले','minutes before')+'</option>').join('')+'</select></div>'+
       '<p id="mp-reminder-preview" role="status" aria-live="polite"></p></fieldset>'+
-      '<label class="mp-push-private"><input type="checkbox" id="mp-push-private" '+(current.privacy!==false?'checked':'')+'> '+
-      t('लॉक स्क्रीन पर सिर्फ सामान्य संदेश दिखाएँ','Show a generic message on the lock screen')+'</label>'+
+      '<label class="mp-push-private"><input type="checkbox" id="mp-push-details" '+(current.privacy===false?'checked':'')+'> '+
+      t('सूचनाओं में शिफ्ट और समय दिखाएँ','Show shift and time in notifications')+'</label><p>'+
+      t('शिफ्ट, समय और रिमाइंडर के मिनट देखने के लिए यह विकल्प चुनें और पसंद सहेजें। लॉक स्क्रीन पर फ़ोन की गोपनीयता सेटिंग लागू होती है।','To see the shift, start time and reminder interval, select this option and save preferences. Your phone controls lock-screen visibility.')+'</p>'+
       '<div class="mp-push-actions"><button type="button" id="mp-push-enable">'+t('सूचनाएँ चालू करें','Enable Notifications')+
       '</button><button type="button" id="mp-push-save">'+t('पसंद सहेजें','Save preferences')+
       '</button><button type="button" id="mp-push-test" disabled>'+t('परीक्षण सूचना भेजें','Send Test Notification')+
@@ -296,7 +301,7 @@
         reminder1Minutes:Number(panel.querySelector('#mp-reminder-first-minutes').value),
         reminder2Enabled:panel.querySelector('#mp-reminder-second-enabled').checked,
         reminder2Minutes:Number(panel.querySelector('#mp-reminder-second-minutes').value)},
-        privacy:panel.querySelector('#mp-push-private').checked};
+        privacy:!panel.querySelector('#mp-push-details').checked};
     };
     panel.querySelectorAll('#mp-reminder-first-enabled,#mp-reminder-second-enabled,#mp-reminder-first-minutes,#mp-reminder-second-minutes')
       .forEach(input=>input.addEventListener('change',preview));

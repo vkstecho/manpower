@@ -31,7 +31,7 @@
     if(!policy.textContent)policy.textContent=L('रिफंड नीति की पुष्टि के लिए सहायता टीम से संपर्क करें।','Contact support to confirm the refund policy.');
   }
 
-  async function openCustomerCarePage(){
+  async function openCustomerCarePage(selection=''){
     if(typeof closeNavMoreSheet==='function')closeNavMoreSheet();
     const user=window._fbAuth?.currentUser;
     const uid=user && !user.isAnonymous && user.uid;
@@ -42,6 +42,7 @@
         <h2 id="mp-care-title">${label}</h2>
       </header>
       <div class="mp-care-content">
+        ${typeof selection==='string' && selection ? '<p>'+escHtml(selection)+'</p>' : ''}
         <section class="mp-care-contact" aria-label="${L('संपर्क जानकारी','Contact information')}">
           <p data-care-name hidden></p>
           <p data-care-no-contact role="status">${L('संपर्क जानकारी लोड हो रही है…','Loading contact information…')}</p>
@@ -75,6 +76,11 @@
     const missing=section.querySelector('[data-care-no-contact]');
     missing.textContent=L('संपर्क जानकारी उपलब्ध नहीं है।','Contact information is unavailable.');
     updateInfo(section,privateContact || publicContact(offer));
+    if(typeof selection==='string' && selection){
+      const email=section.querySelector('[data-care-email]'), wa=section.querySelector('[data-care-whatsapp]');
+      if(!email.hidden) email.href+='?subject='+encodeURIComponent(selection);
+      if(!wa.hidden) wa.href+='?text='+encodeURIComponent(selection);
+    }
     videos.setOffer(offer);
   }
 
