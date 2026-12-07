@@ -224,6 +224,7 @@ function localizedShiftSaveError(message) {
 }
 
 let _shiftSaveInFlight = false;
+let _myShiftSaveAgain = false;
 function _showSaveError(message) {
   const list = document.getElementById(_currentTab === 'myshift' ? 'saveBarListMy' : 'saveBarList');
   if (!list) return;
@@ -548,6 +549,9 @@ async function saveAllShiftChanges(opts = {}) {
   const restoreBtn = () => { if(saveBtn){ saveBtn.innerHTML=origBtnHtml; saveBtn.disabled=false; }};
   _shiftSaveInFlight = true;
   const uid = SESSION.authUid;
+  const company = myCompanyId();
+  const sameContext = () => uid === SESSION.authUid && uid === window._fbAuth?.currentUser?.uid && company === myCompanyId();
+  let confirmed = false;
   showSaving();
 
   try{
@@ -575,8 +579,10 @@ async function saveAllShiftChanges(opts = {}) {
       return;
     }
 
+    if (!sameContext()) return;
     const {requestId,previouslyCommitted} = await _submitShiftSave(updates,metaUpdates);
-    if (SESSION.authUid !== uid || window._fbAuth?.currentUser?.uid !== uid) return;
+    if (!sameContext()) return;
+    confirmed = true;
     document.getElementById('saveBarPermErr')?.remove();
 
     // Half-day / detail meta (history for single-click info)
@@ -604,6 +610,9 @@ async function saveAllShiftChanges(opts = {}) {
       catch (error) { console.warn('[WhatsApp queue]',error); }
       setTimeout(()=>void _saveShiftChangesBackground(savedEntries).catch(error=>console.warn('[save follow-up]',error)),0);
     }
+    if (_currentTab === 'myshift') {
+      try { renderMyShift(); } catch (error) { console.warn('[my shift render]',error.name); }
+    }
     _refreshTabs(['schedule','myshift','home']);
   } catch (error) {
     console.warn('[shift save]',error.code || error.message);
@@ -618,6 +627,10 @@ async function saveAllShiftChanges(opts = {}) {
   } finally {
     _shiftSaveInFlight = false;
     restoreBtn();
+    if (confirmed && stayOnMyShift && sameContext() && _myShiftSaveAgain) {
+      _myShiftSaveAgain = false;
+      if (Object.keys(_pendingShiftChanges).length) void saveAllShiftChanges({stayOnMyShift:true});
+    } else _myShiftSaveAgain = false;
   }
 }
 
@@ -1958,7 +1971,7 @@ function stageSingleShiftChange(empId, empName, date, currentShift, newShift, co
   const fromMyShift = (typeof _currentTab!=='undefined' && _currentTab==='myshift');
   const canEdit = (typeof canEditSchedule==='function') && canEditSchedule();
 
-  if(newShift === currentShift && !coMeta?.timeOnly && !coMeta?._timeOnly){
+  if(!(_shiftSaveInFlight && fromMyShift) && newShift === currentShift && !coMeta?.timeOnly && !coMeta?._timeOnly){
     delete _pendingShiftChanges[key];
     const cellEl = document.querySelector(`[data-pending="${key}"]`);
     if(cellEl){
@@ -1995,6 +2008,8 @@ function stageSingleShiftChange(empId, empName, date, currentShift, newShift, co
   // ── Manager / authorized: from My Shift → save here (no jump to Schedule) ──
   if(fromMyShift && canEdit && !window._msBulkCommit){
     _pendingShiftChanges[key] = { empId, empName, date, newShift, currentShift, coMeta: coMeta||null };
+    _updateSaveBar();
+    if (_shiftSaveInFlight) { _myShiftSaveAgain = true; return; }
     // Auto-save here; the queue excludes the verified actor’s own shifts.
     toast(L('⏳ शिफ्ट सहेजी जा रही है…','⏳ Saving shift…'));
     saveAllShiftChanges({stayOnMyShift:true}).catch(e=>{

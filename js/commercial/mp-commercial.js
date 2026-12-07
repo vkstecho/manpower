@@ -274,9 +274,82 @@
   window.addEventListener('focus',checkReturningPayment);
   document.addEventListener('visibilitychange',checkReturningPayment);
 
+  async function openManagerSubscription(user,period,snapshot) {
+    const identity = _commercialIdentityKey();
+    const close = '<button type="button" class="cancel-btn" onclick="closeModal()">'+L('बंद करें','Close')+'</button>';
+    openModal('<section class="mp-plan-dialog modal-scroll-body"><header class="mp-plan-heading"><h2>'+L('मेरी सदस्यता','My Subscription')+'</h2>'+close+'</header><div data-subscription-body role="status">'+L('लोड हो रहा है…','Loading…')+'</div></section>');
+    const body = document.querySelector('[data-subscription-body]');
+    const [cfg, offer, entitlement, employees] = await Promise.all([
+      snapshot || _loadPaymentSettings(true), MP_PUBLIC_OFFER.load(), _loadCommercialEntitlement(),
+      fbGet('employees').catch(()=>undefined)
+    ]);
+    if (!body.isConnected || identity !== _commercialIdentityKey() || SESSION.authUid !== user.uid) return;
+    const cat = MP_CATALOG.read(cfg.commercial,{strictLinks:false}) || MP_CATALOG.read(offer,{strictLinks:false});
+    const plans = (cat?.plans || []).filter(plan=>plan.id !== 'individual');
+    const current = plans.find(plan=>plan.id === entitlement?.plan?.planId);
+    const inactive = ['resigned','removed','left','left_team','inactive','revoked','archived','pending'];
+    const usage = employees && SESSION.companyId ? Object.entries(employees).filter(([id,emp])=>
+      id !== SESSION.empObjId && emp?.managerUid === user.uid && emp.companyId === SESSION.companyId &&
+      !inactive.includes(emp.status) && emp.isTeamManager !== true && emp.role !== 'manager').length : null;
+    const unknown = L('जानकारी उपलब्ध नहीं','Unavailable');
+    const hi = _lang === 'hi';
+    const valid = Date.parse(entitlement?.paidUntil);
+    const date = Number.isFinite(valid) ? new Date(valid).toLocaleDateString(hi?'hi-IN':'en-IN',{timeZone:'Asia/Kolkata'}) : unknown;
+    const override = entitlement?.managerEntitlementOverride;
+    const admin = L(' (एडमिन द्वारा निर्धारित)',' (set by Admin)');
+    const status = !entitlement ? unknown : Number.isFinite(valid) ?
+      (valid >= Date.now() ? L('सक्रिय','Active') : L('समाप्त','Expired')) :
+      entitlement.enabled === false ? L('सदस्यता आवश्यक नहीं','No subscription required') : L('वैधता दर्ज नहीं','No validity recorded');
+    const rows = [
+      [L('वर्तमान योजना','Current plan'),current ? (hi?current.hi:current.name) : entitlement?.plan?.planLabel || entitlement?.plan?.planId],
+      [L('प्रभावी टीम क्षमता','Effective team capacity'),entitlement?.seatLimit && String(entitlement.seatLimit)+(override?.seatLimitControlled?admin:'')],
+      [L('उपयोग में सीटें','Employee seats in use'),usage],
+      [L('सदस्यता की वैधता','Subscription validity'),override?.validTillControlled ? unknown : date],
+      [L('प्रभावी अंतिम तिथि','Effective valid upto'),date+(override?.validTillControlled?admin:'')],
+      [L('स्थिति','Status'),status]
+    ];
+    const summary = '<dl>'+rows.map(([key,value])=>'<dt>'+key+'</dt><dd>'+escHtml(String(value ?? unknown))+'</dd>').join('')+'</dl>';
+    const term = period === 'annual' ? 'annual' : 'monthly';
+    const terms = {monthly:L('मासिक','Monthly'),annual:L('वार्षिक','Annual')};
+    const buttons = Object.entries(terms).map(([key,label])=>'<button type="button" class="mp-plan-toggle" data-plan-period="'+key+'" aria-pressed="'+(term===key)+'">'+label+'</button>').join('');
+    const cards = plans.map(plan=>{
+      const action = current?.id === plan.id ? L('नवीनीकरण','Renew') : !current ? L('योजना चुनें','Select plan') :
+        plan.limit > current.limit ? L('अपग्रेड','Upgrade') : L('डाउनग्रेड','Downgrade');
+      const blocked = usage !== null && plan.limit < usage;
+      return '<article class="mp-plan-card"><div><strong>'+escHtml(hi?plan.hi:plan.name)+'</strong><div>'+plan.limit+' '+L('सीटें','seats')+' · ₹'+MP_CATALOG.amount(plan[term],hi?'hi':'en')+' · '+terms[term]+'</div></div>'+
+        '<button class="mp-plan-pay" type="button" data-select-plan="'+plan.id+'" aria-pressed="false" '+(blocked?'disabled':'')+'>'+action+'</button>'+
+        (blocked?'<p>'+L('उपयोग में सीटें इस योजना की सीमा से अधिक हैं।','Seats in use exceed this plan’s limit.')+'</p>':'')+'</article>';
+    }).join('');
+    body.innerHTML = summary + (plans.length ? '<div class="mp-plan-period">'+buttons+'</div><div class="mp-plan-list">'+cards+'</div>' :
+      '<p>'+L('प्रकाशित योजनाएँ उपलब्ध नहीं हैं।','Published plans unavailable.')+'</p>') +
+      '<div data-plan-selection aria-live="polite"></div><button class="cancel-btn" type="button" data-plan-support>'+L('सदस्यता सहायता','Subscription support')+'</button>';
+    let selection = '';
+    body.querySelector('[data-plan-support]').onclick=()=>openCustomerCarePage(selection);
+    for(const button of body.querySelectorAll('[data-plan-period]')) button.onclick=()=>openManagerSubscription(user,button.dataset.planPeriod,cfg);
+    for(const button of body.querySelectorAll('[data-select-plan]')) button.onclick=()=>{
+      if(identity !== _commercialIdentityKey()) return;
+      const plan = plans.find(row=>row.id===button.dataset.selectPlan);
+      for(const item of body.querySelectorAll('[data-select-plan]')) item.setAttribute('aria-pressed',String(item===button));
+      selection = (hi?plan.hi:plan.name)+' · '+terms[term]+' · ₹'+MP_CATALOG.amount(plan[term],hi?'hi':'en');
+      const output = body.querySelector('[data-plan-selection]');
+      output.textContent = selection+' — '+L('मैन्युअल भुगतान और सत्यापन के लिए सहायता से संपर्क करें।','Contact support for manual payment and verification.');
+      if(entitlement && usage !== null && cfg.enabled !== false && MP_CFG.PAYMENT_COLLECTION_ENABLED===true &&
+          cfg.manpowerMerchantAuthorized===true && cfg.paymentMode==='hosted_manual' && plan.links[term]){
+        const link=document.createElement('a');
+        link.href=plan.links[term]; link.target='_blank'; link.rel='noopener noreferrer';
+        link.textContent=L('भुगतान पेज खोलें','Open payment page'); output.append(' ',link);
+      }
+      output.scrollIntoView({block:'nearest'});
+    };
+  }
+
   async function openMemberPayPlans(period = 'monthly', snapshot = null) {
     const user = window._fbAuth?.currentUser;
     if (!user || user.isAnonymous) return;
+    if (SESSION.role === 'manager') {
+      if (SESSION.authUid === user.uid) return openManagerSubscription(user,period,snapshot);
+      return openModal('<p>'+L('सत्र की पुष्टि के लिए फिर साइन इन करें।','Sign in again to verify your account.')+'</p>');
+    }
     const label = L('सदस्यता योजनाएँ', 'Subscription plans');
     const close = '<button type="button" class="cancel-btn" onclick="closeModal()">'+L('बंद करें','Close')+'</button>';
     const support = '<button type="button" class="cancel-btn" onclick="openCustomerCarePage()">'+L('भुगतान और रिफंड सहायता','Payment and refund support')+'</button>';

@@ -28,6 +28,7 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
     await caches.open('manpower-v639-r42');
     await caches.open('manpower-v639-r43');
     await caches.open('manpower-v639-r44');
+    await caches.open('manpower-v639-r45');
     await (await caches.open('mp-integrity')).put('/synthetic-integrity-check', new Response('preserve'));
   });
   await page.goto('/app.html');
@@ -46,7 +47,8 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
   expect(state.caches).not.toContain('manpower-v639-r42');
   expect(state.caches).not.toContain('manpower-v639-r43');
   expect(state.caches).not.toContain('manpower-v639-r44');
-  expect(state.worker.cache).toBe('manpower-v639-r45');
+  expect(state.caches).not.toContain('manpower-v639-r45');
+  expect(state.worker.cache).toBe('manpower-v639-r46');
   expect(state.integrity).toBe('preserve');
   await context.setOffline(true);
   const response = await page.reload();
@@ -138,4 +140,42 @@ test('slow session restoration keeps the loader visible until login is ready', a
   await page.evaluate(() => window.finishSessionLookup());
   await expect(page.locator('#loginMobile')).toBeVisible();
   await expect(page.locator('#loadingScreen')).toBeHidden();
+});
+
+test('worker displays each bound reminder once with an open or closed app',async({page,context,baseURL})=>{
+  const origin=new URL(baseURL).origin;
+  await context.route(url=>url.origin!==origin,route=>route.abort());
+  await context.grantPermissions(['notifications'],{origin});
+  // Keep a separate browser target to deliver a synthetic push after closing the app.
+  const control=await context.newPage();
+  const cdp=await context.newCDPSession(control);
+  let registrationId;
+  cdp.on('ServiceWorker.workerRegistrationUpdated',({registrations})=>{
+    for(const row of registrations) if(row.scopeURL===origin+'/')registrationId=row.registrationId;
+  });
+  await cdp.send('ServiceWorker.enable');
+  await page.goto('/app.html');
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  const worker=context.serviceWorkers().find(row=>new URL(row.url()).pathname==='/sw.js');
+  const binding='a'.repeat(32);
+  await worker.evaluate(async binding=>MP_PUSH_SHARED.edit('device',()=>({binding,expires:Date.now()+60000})),binding);
+  await expect.poll(()=>registrationId).toBeTruthy();
+  for(const [index,body] of ['Your G shift begins in 30 minutes at 09:00 AM.','आपकी N शिफ्ट 15 मिनट में रात 10:00 बजे शुरू होगी।'].entries()){
+    if(index===0)await page.bringToFront();else await page.close();
+    const event=String(index+1).repeat(32);
+    const data={mp:'1',binding,event,route:'myshift',expires:String(Date.now()+60000),
+      title:index?'शिफ्ट शुरू होने वाली है':'Shift Starting Soon',body};
+    const payload=JSON.stringify({data});
+    await cdp.send('ServiceWorker.deliverPushMessage',{origin,registrationId,data:payload});
+    const visible=()=>worker.evaluate(async tag=>(await self.registration.getNotifications({tag})).map(n=>[n.title,n.body,n.data.route]),'mp-push-'+event);
+    await expect.poll(visible).toEqual([[data.title,body,'myshift']]);
+    // Closing the original makes any duplicate presentation observable.
+    await worker.evaluate(async tag=>(await self.registration.getNotifications({tag})).forEach(n=>n.close()),'mp-push-'+event);
+    await cdp.send('ServiceWorker.deliverPushMessage',{origin,registrationId,data:payload});
+    // A later push acts as a processing barrier.
+    const next={...data,event:(index?'d':'c').repeat(32)};
+    await cdp.send('ServiceWorker.deliverPushMessage',{origin,registrationId,data:JSON.stringify({data:next})});
+    await expect.poll(()=>worker.evaluate(async tag=>(await self.registration.getNotifications({tag})).length,'mp-push-'+next.event)).toBe(1);
+    expect(await visible()).toEqual([]);
+  }
 });

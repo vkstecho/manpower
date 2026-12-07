@@ -176,9 +176,7 @@ function _renderProfileSubscription(card, entitlement, pending=false) {
     : L(daysLeft+' दिन बाकी',daysLeft+' days left');
   const date = hasExpiry ? paidUntil.toLocaleDateString(typeof mpLocale==='function'?mpLocale():'en-IN',
     {day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}) : '';
-  let plan = typeof _formatSubscriptionLine==='function'
-    ? _formatSubscriptionLine(entitlement?.plan || SESSION, window._paymentSettingsCache || {})
-    : entitlement?.plan?.planLabel || SESSION.planLabel || '';
+  let plan = entitlement?.plan?.planLabel || entitlement?.plan?.planId || '';
   if(Number.isSafeInteger(entitlement?.seatLimit)&&entitlement.seatLimit>0){
     plan=[plan,L('टीम सीमा: ','Team limit: ')+entitlement.seatLimit].filter(Boolean).join(' · ');
   }
@@ -331,7 +329,7 @@ function showProfile(){
       </button>`:''}
 
       <button type="button" id="profileSubscription" class="profile-subscription" onclick="typeof openMemberPayPlans==='function'&&openMemberPayPlans()">
-        <span class="profile-subscription-label">${L('भुगतान वैध तक','Paid till')} · ${L('टैप करें भुगतान के लिए','Tap to pay')}</span>
+        <span class="profile-subscription-label">${L('मेरी सदस्यता','My Subscription')}</span>
         <span role="status" data-profile-subscription-status></span>
         <span data-profile-subscription-date></span>
         <span data-profile-subscription-plan></span>
