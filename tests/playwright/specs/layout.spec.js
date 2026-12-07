@@ -488,3 +488,21 @@ test('notification detail opt-in is saved per account without changing reminder 
   await expect(page.locator('#mp-reminder-first-minutes')).toHaveValue('30');
   await expect(page.locator('.mp-push-private')).toContainText('शिफ्ट और समय');
 });
+
+test('backup preserves array and sparse numeric day keys across December and January',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  const shifts=await page.evaluate(async()=>{
+    const sheets={};
+    window.ensureXlsx=async()=>{};
+    window.XLSX={utils:{
+      aoa_to_sheet:rows=>rows,
+      book_new:()=>({}),
+      book_append_sheet:(_,rows,name)=>{sheets[name]=rows;}
+    },writeFile:()=>{}};
+    const schedules={'2025_12':{E1:{30:'N'}},'2026_01':{E1:['D']}};
+    await downloadBackupExcel({members:[{id:'E1',name:'Fixture'}],schedules});
+    const [headers,employee]=sheets.Backup;
+    return ['2025-12-30','2025-12-31','2026-01-01'].map(date=>employee[headers.indexOf(date)]);
+  });
+  expect(shifts).toEqual(['','N','D']);
+});

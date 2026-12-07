@@ -226,7 +226,7 @@
       dateCols.forEach(function(c){
         var monthData = schedules[c.mk]||{};
         var arr = monthData[mem.id] || monthData[mem.empId] || monthData[String(mem.empId||'').trim()] || [];
-        var val = Array.isArray(arr) ? (arr[c.dayIdx]||'') : '';
+        var val = arr && typeof arr === 'object' && Object.hasOwn(arr,c.dayIdx) ? arr[c.dayIdx] : '';
         row.push(val);
       });
       rows.push(row);
