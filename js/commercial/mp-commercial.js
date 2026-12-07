@@ -274,23 +274,48 @@
   window.addEventListener('focus',checkReturningPayment);
   document.addEventListener('visibilitychange',checkReturningPayment);
 
+  function retireSubscriptionView(body) {
+    if (!body?.isConnected) return;
+    body.replaceChildren();
+    const refresh = document.createElement('button');
+    refresh.type = 'button';
+    refresh.className = 'cancel-btn';
+    refresh.textContent = L('सदस्यता की जानकारी फिर लोड करें','Reload subscription details');
+    refresh.onclick = () => openMemberPayPlans();
+    body.append(refresh);
+    delete body.dataset.loaded;
+  }
+  document.addEventListener('mp-entitlement-invalidated',()=>{
+    retireSubscriptionView(document.querySelector('[data-subscription-body]'));
+  });
+  document.addEventListener('mp-entitlement-reloaded',()=>{
+    retireSubscriptionView(document.querySelector('[data-subscription-body][data-loaded]'));
+  });
+
   async function openManagerSubscription(user,period,snapshot) {
     const identity = _commercialIdentityKey();
+    const epoch = _commercialEpoch;
     const close = '<button type="button" class="cancel-btn" onclick="closeModal()">'+L('बंद करें','Close')+'</button>';
     openModal('<section class="mp-plan-dialog modal-scroll-body"><header class="mp-plan-heading"><h2>'+L('मेरी सदस्यता','My Subscription')+'</h2>'+close+'</header><div data-subscription-body role="status">'+L('लोड हो रहा है…','Loading…')+'</div></section>');
     const body = document.querySelector('[data-subscription-body]');
+    const sameSession = () => body.isConnected && epoch === _commercialEpoch &&
+      identity === _commercialIdentityKey() && SESSION.authUid === user.uid && !window._fbAuth?.currentUser?.isAnonymous;
     const [cfg, offer, entitlement] = await Promise.all([
       snapshot || _loadPaymentSettings(true), MP_PUBLIC_OFFER.load(), _loadCommercialEntitlement()
     ]);
-    if (!body.isConnected || identity !== _commercialIdentityKey() || SESSION.authUid !== user.uid) return;
+    if (!sameSession()) return;
     const cat = MP_CATALOG.read(cfg.commercial,{strictLinks:false}) || MP_CATALOG.read(offer,{strictLinks:false});
     const plans = (cat?.plans || []).filter(plan=>plan.id !== 'individual');
     const sub = entitlement?.subscription;
     const planId = sub ? sub.plan?.id : entitlement?.plan?.planId;
     const planLabel = sub ? sub.plan?.label : entitlement?.plan?.planLabel;
     const current = plans.find(plan=>plan.id === planId);
-    const employees = sub ? null : await fbGet('employees').catch(()=>undefined);
-    if (!body.isConnected || identity !== _commercialIdentityKey()) return;
+    const employees = sub || !entitlement ? null : await fbGet('employees').catch(()=>undefined);
+    if (!sameSession()) return;
+    if (entitlement !== window._verifiedCommercialEntitlement && window._verifiedCommercialEntitlement) {
+      retireSubscriptionView(body);
+      return;
+    }
     const inactive = ['resigned','removed','left','left_team','inactive','revoked','archived','pending'];
     const rosterUsage = employees && SESSION.companyId ? Object.entries(employees).filter(([id,emp])=>
       id !== SESSION.empObjId && emp?.managerUid === user.uid && emp.companyId === SESSION.companyId &&
@@ -331,25 +356,40 @@
       [L('स्थिति','Status'),status]
     ];
     const summary = '<dl>'+rows.map(([key,value])=>'<dt>'+key+'</dt><dd>'+escHtml(String(value ?? unknown))+'</dd>').join('')+'</dl>';
-    const term = period === 'annual' ? 'annual' : 'monthly';
+    let term = period === 'annual' ? 'annual' : 'monthly';
     const terms = {monthly:L('मासिक','Monthly'),annual:L('वार्षिक','Annual')};
     const buttons = Object.entries(terms).map(([key,label])=>'<button type="button" class="mp-plan-toggle" data-plan-period="'+key+'" aria-pressed="'+(term===key)+'">'+label+'</button>').join('');
     const cards = plans.map(plan=>{
       const action = current?.id === plan.id ? L('नवीनीकरण','Renew') : !current ? L('योजना चुनें','Select plan') :
         plan.limit > current.limit ? L('अपग्रेड','Upgrade') : L('डाउनग्रेड','Downgrade');
       const blocked = usage !== null && plan.limit < usage;
-      return '<article class="mp-plan-card"><div><strong>'+escHtml(hi?plan.hi:plan.name)+'</strong><div>'+plan.limit+' '+L('सीटें','seats')+' · ₹'+MP_CATALOG.amount(plan[term],hi?'hi':'en')+' · '+terms[term]+'</div></div>'+
+      return '<article class="mp-plan-card"><div><strong>'+escHtml(hi?plan.hi:plan.name)+'</strong><div>'+plan.limit+' '+L('सीटें','seats')+' · <span data-plan-price="'+plan.id+'">₹'+MP_CATALOG.amount(plan[term],hi?'hi':'en')+' · '+terms[term]+'</span></div></div>'+
         '<button class="mp-plan-pay" type="button" data-select-plan="'+plan.id+'" aria-pressed="false" '+(blocked?'disabled':'')+'>'+action+'</button>'+
         (blocked?'<p>'+L('उपयोग में सीटें इस योजना की सीमा से अधिक हैं।','Seats in use exceed this plan’s limit.')+'</p>':'')+'</article>';
     }).join('');
     body.innerHTML = summary + (plans.length ? '<div class="mp-plan-period">'+buttons+'</div><div class="mp-plan-list">'+cards+'</div>' :
       '<p>'+L('प्रकाशित योजनाएँ उपलब्ध नहीं हैं।','Published plans unavailable.')+'</p>') +
       '<div data-plan-selection aria-live="polite"></div><button class="cancel-btn" type="button" data-plan-support>'+L('सदस्यता सहायता','Subscription support')+'</button>';
+    body.dataset.loaded = 'true';
+    function viewIsCurrent() {
+      if (sameSession() && body.dataset.loaded && (!entitlement || _currentCommercialEntitlement() === entitlement)) return true;
+      retireSubscriptionView(body);
+      return false;
+    }
     let selection = '';
-    body.querySelector('[data-plan-support]').onclick=()=>openCustomerCarePage(selection);
-    for(const button of body.querySelectorAll('[data-plan-period]')) button.onclick=()=>openManagerSubscription(user,button.dataset.planPeriod,cfg);
+    body.querySelector('[data-plan-support]').onclick=()=>{ if(viewIsCurrent()) openCustomerCarePage(selection); };
+    for(const button of body.querySelectorAll('[data-plan-period]')) button.onclick=()=>{
+      if (!viewIsCurrent() || term === button.dataset.planPeriod) return;
+      term = button.dataset.planPeriod;
+      for(const toggle of body.querySelectorAll('[data-plan-period]')) toggle.setAttribute('aria-pressed',String(toggle===button));
+      for(const plan of plans) body.querySelector('[data-plan-price="'+plan.id+'"]').textContent =
+        '₹'+MP_CATALOG.amount(plan[term],hi?'hi':'en')+' · '+terms[term];
+      selection = '';
+      body.querySelector('[data-plan-selection]').replaceChildren();
+      for(const item of body.querySelectorAll('[data-select-plan]')) item.setAttribute('aria-pressed','false');
+    };
     for(const button of body.querySelectorAll('[data-select-plan]')) button.onclick=()=>{
-      if(identity !== _commercialIdentityKey()) return;
+      if(!viewIsCurrent()) return;
       const plan = plans.find(row=>row.id===button.dataset.selectPlan);
       for(const item of body.querySelectorAll('[data-select-plan]')) item.setAttribute('aria-pressed',String(item===button));
       selection = (hi?plan.hi:plan.name)+' · '+terms[term]+' · ₹'+MP_CATALOG.amount(plan[term],hi?'hi':'en');
@@ -359,6 +399,7 @@
           cfg.manpowerMerchantAuthorized===true && cfg.paymentMode==='hosted_manual' && plan.links[term]){
         const link=document.createElement('a');
         link.href=plan.links[term]; link.target='_blank'; link.rel='noopener noreferrer';
+        link.onclick=event=>{ if(!viewIsCurrent()) event.preventDefault(); };
         link.textContent=L('भुगतान पेज खोलें','Open payment page'); output.append(' ',link);
       }
       output.scrollIntoView({block:'nearest'});

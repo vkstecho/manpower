@@ -531,3 +531,40 @@ test('only verified Manager purchase expiry supplies the purchased date',async({
   await expect(page.locator('#modalBody')).toContainText('Your Manager handles the team subscription');
   await expect(page.getByText('Purchased validity',{exact:true})).toHaveCount(0);
 });
+
+for(const legacy of [true,false]){
+  test('billing switches are local and discard stale Manager data: '+(legacy?'legacy':'structured'),async({page,baseURL})=>{
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(async legacy=>{
+      _lang='en';
+      window.billingReads={calls:0,rosters:0};
+      window.fixtureCapacity=31;
+      window.fbGet=async path=>{if(path==='employees')billingReads.rosters++;return {}};
+      window._fbCall=async()=>{billingReads.calls++;return {enabled:true,seatLimit:fixtureCapacity,
+        ...(!legacy && {subscription:{effective:{capacity:fixtureCapacity},usage:{activeEmployees:0}}})}};
+      await openMemberPayPlans('monthly',{commercial:MP_CATALOG.seed()});
+    },legacy);
+    const dialog=page.locator('.mp-plan-dialog');
+    for(const period of ['annual','monthly','annual']){
+      await dialog.locator('[data-plan-period="'+period+'"]').click();
+      await expect(dialog.locator('[data-plan-price=team]')).toContainText(period==='annual'?'Annual':'Monthly');
+    }
+    expect(await page.evaluate(()=>billingReads)).toEqual({calls:1,rosters:legacy?1:0});
+    await page.evaluate(()=>{fixtureCapacity=54;_invalidateCommercialEntitlement()});
+    await expect(dialog.locator('dd')).toHaveCount(0);
+    await dialog.getByRole('button',{name:'Reload subscription details'}).click();
+    await expect(dialog.locator('dd').nth(1)).toHaveText('54');
+    await page.evaluate(async()=>{fixtureCapacity=55;await _loadCommercialEntitlement()});
+    await expect(dialog.locator('dd')).toHaveCount(0);
+    await dialog.getByRole('button',{name:'Reload subscription details'}).click();
+    await expect(dialog.locator('dd').nth(1)).toHaveText('55');
+    await page.evaluate(()=>{
+      SESSION.authUid='new-user';SESSION.role='member';window._fbAuth.currentUser.uid='new-user';
+      document.dispatchEvent(new CustomEvent('mp-firebase-auth',{detail:{uid:'new-user'}}));
+    });
+    await expect(dialog.locator('dd')).toHaveCount(0);
+    await dialog.getByRole('button',{name:'Reload subscription details'}).click();
+    await expect(page.locator('#modalBody')).toContainText('Your Manager handles the team subscription');
+    expect(await page.evaluate(()=>billingReads.calls)).toBe(4);
+  });
+}
