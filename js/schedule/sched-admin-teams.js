@@ -3,8 +3,23 @@
  * Extracted from app-schedule.js (v6.0.53) for AI navigability.
  * Globals unchanged — load after app-schedule core helpers, before Min Manpower UI.
  */
-async function openApproveMemberModal(mobile){const key=_registrationPhoneKey(mobile);let u=null;try{u=await fbGet("mobileUsers/"+key)}catch(e){}
-if(!u){try{const all=await fbGet("mobileUsers")||{};const hit=Object.entries(all).find(([k,v])=>("function"==typeof _normMobileKey?_normMobileKey(k):String(k||"").replace(/\D/g,"").slice(-10))===key);if(hit)u=hit[1];}catch(e2){}}
+async function openApproveMemberModal(mobile){
+const key=_registrationPhoneKey(mobile);
+if (!key) return void toast(L('❌ मोबाइल नंबर अमान्य है','❌ Invalid mobile number'));
+let u;
+try {
+  // The approval list supplies the actual profile key, including legacy phone formats.
+  u = await fbGet('mobileUsers/'+key);
+  if (!u && mobile !== key) u = await fbGet('mobileUsers/'+mobile);
+  if (!u) {
+    const all = await fbGet('mobileUsers');
+    const hit = Object.entries(all || {}).find(([stored])=>(typeof _normMobileKey==='function' ?
+      _normMobileKey(stored) : String(stored).replace(/\D/g,'').slice(-10))===key);
+    u = hit?.[1];
+  }
+} catch (error) {
+  return void toast(L('सदस्य की जानकारी लोड नहीं हुई। दोबारा कोशिश करें।','Member details could not be loaded. Please retry.'));
+}
 if(!u)return void toast(L('❌ सदस्य डेटा नहीं मिला','❌ Member data not found'));
 // v6.0.60: prefer real name — never prefill phone digits as "Name"
 function _apprPickName(rec, fallbackKey){
