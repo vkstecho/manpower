@@ -97,3 +97,19 @@ body.light #loginScreen.show .role-pick-card .role-pick-sub { color:#475569 !imp
 #loadingScreen .load-text,#loadingScreen [role="status"] { color:var(--text) !important; -webkit-text-fill-color:var(--text) !important; opacity:1 !important; }
 body.light #loadingScreen { background:#F8FAFC !important; color:#0F172A !important; }
 body.light #loadingScreen .load-text,body.light #loadingScreen [role="status"] { color:#0F172A !important; -webkit-text-fill-color:#0F172A !important; }
+
+#loginScreen #loginStepManagerReg input.inp-field {
+  --registration-input-bg: #1e3251;
+  --registration-input-text: #f8fafc;
+  background: var(--registration-input-bg) !important;
+  color: var(--registration-input-text) !important;
+  -webkit-text-fill-color: var(--registration-input-text) !important;
+  caret-color: var(--registration-input-text) !important;
+}
+body.light #loginScreen #loginStepManagerReg input.inp-field {
+  --registration-input-bg: #fff;
+  --registration-input-text: #0f172a;
+}
+#loginScreen #loginStepManagerReg input.inp-field:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--registration-input-bg) inset !important;
+}
