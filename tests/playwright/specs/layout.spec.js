@@ -489,6 +489,37 @@ test('notification detail opt-in is saved per account without changing reminder 
   await expect(page.locator('.mp-push-private')).toContainText('शिफ्ट और समय');
 });
 
+test('Manager registration text contrast and schedule employee display codes',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  await page.evaluate(()=>{
+    document.getElementById('loginScreen').classList.add('show');
+    document.getElementById('loginScreen').style.setProperty('display','flex','important');
+    document.getElementById('loginStepManagerReg').style.display='flex';
+  });
+  for(const light of [true,false]){
+    await page.evaluate(light=>document.body.classList.toggle('light',light),light);
+    const input=page.locator('#mgrName');
+    await input.fill('Synthetic Manager');
+    const [text,bg]=await input.evaluate(el=>{
+      const style=getComputedStyle(el);
+      return [style.webkitTextFillColor,style.backgroundColor];
+    });
+    const luminance=color=>color.match(/\d+/g).slice(0,3).map(Number).reduce((total,n,i)=>{
+      const s=n/255;
+      return total+[.2126,.7152,.0722][i]*(s<=.04045?s/12.92:((s+.055)/1.055)**2.4);
+    },0);
+    const values=[luminance(text),luminance(bg)].sort((a,b)=>a-b);
+    expect((values[1]+.05)/(values[0]+.05)).toBeGreaterThanOrEqual(4.5);
+  }
+  const codes=await page.evaluate(()=>{
+    const key='-0123456789abcdefghi';
+    _cache.employees=[{id:key,empId:key,name:'Synthetic Manager',companyId:'synthetic',managerUid:'synthetic-manager',status:'active'}];
+    renderSchedule();
+    return [document.querySelector('#schedTbl .emp-id')?.textContent,scheduleEmployeeCode({id:key,empId:'STAFF-17'})];
+  });
+  expect(codes).toEqual(['','STAFF-17']);
+});
+
 test('Manager subscription uses callable base, effective values and usage independently',async({page,baseURL})=>{
   await openIsolatedApp(page,baseURL);
   await page.setViewportSize({width:360,height:640});

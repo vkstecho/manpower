@@ -718,7 +718,7 @@ async function _loginRosterMemberAfterOtp(mobile, empMatch){
   return true;
 }
 
-async function launchVerifiedRosterSession(mobile, expectedEmployeeId = null, restoring = false) {
+async function launchVerifiedRosterSession(mobile, expectedEmployeeId = null, restoring = false, recoveryUid = null) {
   await window._fbAuthStateReady?.();
   const user = window._fbAuth?.currentUser;
   const fullPhone = _registrationPhone(mobile);
@@ -727,6 +727,7 @@ async function launchVerifiedRosterSession(mobile, expectedEmployeeId = null, re
   const identity = await window._fbCall('getMyRosterIdentity',{includeDetails:true});
   if (identity.uid !== user.uid || window._fbAuth?.currentUser?.uid !== user.uid ||
       (expectedEmployeeId && identity.employeeId !== expectedEmployeeId)) return false;
+  if (recoveryUid && (identity.uid !== recoveryUid || !identity.manager || identity.admin)) return false;
   if (identity.admin) return _launchAsHardAdmin(fullPhone, identity.uid, restoring);
   if (!identity.employeeId) return false;
   const [employee, profiles] = Object.hasOwn(identity,'employee') ? [identity.employee, identity.profiles] : await Promise.all([
@@ -735,6 +736,9 @@ async function launchVerifiedRosterSession(mobile, expectedEmployeeId = null, re
   ]);
   const approved = Object.entries(profiles || {}).filter(([,row]) => row?.status === 'approved');
   const [profileKey, profile] = profiles?.[mobile] ? [mobile,profiles[mobile]] : approved.length === 1 ? approved[0] : ['',null];
+  if (recoveryUid && (profile?.accountUid !== recoveryUid || profile.status !== 'approved' ||
+      profile.role !== 'manager' || (profile.empObjId || profile.employeeId) !== identity.employeeId ||
+      !identity.companyKey || employee?.companyId !== identity.companyKey)) return false;
   const profileValues = {};
   if (profile?.profileUpdatedAt) for (const field of ['name','dob','joiningDate','salary','monthlySalary','woff','designation','sec','mc','machine','resp','responsibility','photoUrl']) {
     if (Object.hasOwn(profile,field)) profileValues[field] = profile[field];
@@ -972,13 +976,28 @@ async function _submitManagerReg(){
   if(submitButton){submitButton.disabled=true;submitButton.setAttribute('aria-busy','true');}
   try {
     if(!window._managerRegistrationRequestId) window._managerRegistrationRequestId=_newRegistrationRequestId();
-    const result = await window._fbCall('registerManagerCompany', {
-      name: field('mgrName'), displayName: field('mgrCompany'),
-      designation: designation === 'Others' ? field('mgrDesignationOther') : designation,
-      section: section === 'Others' ? field('mgrDepartmentOther') : section,
-      requestId:window._managerRegistrationRequestId
-    });
-    if (!await launchVerifiedRosterSession(_loginMobile, result.employeeId)) {
+    const registrationUid = window._fbAuth?.currentUser?.uid;
+    const mobile = _loginMobile;
+    let result;
+    try {
+      result = await window._fbCall('registerManagerCompany', {
+        name: field('mgrName'), displayName: field('mgrCompany'),
+        designation: designation === 'Others' ? field('mgrDesignationOther') : designation,
+        section: section === 'Others' ? field('mgrDepartmentOther') : section,
+        requestId:window._managerRegistrationRequestId
+      });
+      if (!result?.employeeId) throw new Error('Incomplete registration response');
+    } catch (error) {
+      const code = String(error?.code || '').replace(/^functions\//, '');
+      if (!['internal','deadline-exceeded','unavailable'].includes(code) || !registrationUid ||
+          window._fbAuth?.currentUser?.uid !== registrationUid) throw error;
+      // A failed acknowledgement may follow a durable commit. Only server identity
+      // and an approved linked Manager profile can confirm that workspace.
+      const recovered = await launchVerifiedRosterSession(mobile, null, false, registrationUid);
+      if (!recovered) throw error;
+    }
+    if (result && (window._fbAuth?.currentUser?.uid !== registrationUid ||
+        !await launchVerifiedRosterSession(mobile, result.employeeId))) {
       if(errorEl){
         errorEl.textContent=L('पंजीकरण सुरक्षित है, लेकिन कार्यस्थान लोड नहीं हुआ। इसी बटन से दोबारा कोशिश करें; OTP फिर से नहीं चाहिए।',
           'Registration is saved, but the workspace did not load. Retry this button; you do not need another OTP.');
@@ -989,10 +1008,10 @@ async function _submitManagerReg(){
     const analyticsUid=window._fbAuth?.currentUser?.uid;
     if(analyticsUid){
       void window.MP_LAUNCH_ANALYTICS?.trackOnce('manager_registration_success',analyticsUid);
-      if(result.trialStarted===true) void window.MP_LAUNCH_ANALYTICS?.trackOnce('trial_started',analyticsUid);
+      if(result?.trialStarted===true) void window.MP_LAUNCH_ANALYTICS?.trackOnce('trial_started',analyticsUid);
     }
     window._managerRegistrationRequestId=null;
-    window.MP_LAUNCH_ONBOARDING?.start({trial:result.trialStarted===true});
+    window.MP_LAUNCH_ONBOARDING?.start({trial:result?.trialStarted===true});
   } catch (error) {
     if(errorEl){
       const code=String(error?.code||'').toLowerCase();
@@ -1009,6 +1028,9 @@ async function _submitManagerReg(){
           : code.includes('unauthenticated')
             ? L('सत्यापित सत्र समाप्त हो गया। मोबाइल को दोबारा सत्यापित करके कोशिश करें।',
               'Your verified session expired. Verify the mobile again and retry.')
+            : ['internal','deadline-exceeded','unavailable'].includes(code.replace(/^functions\//,''))
+              ? L('पंजीकरण की पुष्टि नहीं हुई। इसी बटन से दोबारा कोशिश करें। सहायता संदर्भ: ',
+                'Registration could not be confirmed. Retry with this button. Support reference: ')+reference
             : L('पंजीकरण पूरा नहीं हो सका। फिर कोशिश करें। सहायता से संपर्क करते समय यह संदर्भ दें: ',
               'Registration could not be completed. Retry, and share this support reference if it continues: ')+reference;
       errorEl.textContent=message;
