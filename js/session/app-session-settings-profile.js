@@ -81,27 +81,27 @@ function openEditProfileModal(){
       <button type="button" class="cancel-btn" style="display:inline-flex;align-items:center;gap:6px;margin:0 4px" onclick="document.getElementById('profilePhotoInput').click()">📷 ${L('फोटो लगाएं','Set photo')}</button>
       ${photo||_profilePhotoData?`<button type="button" class="cancel-btn" style="display:inline-flex;color:#f43f5e;margin:0 4px" onclick="clearProfilePhoto()">🗑️</button>`:''}
     </div>
-    <div class="field"><label>${L('नाम','Name')}</label>
+    <div class="field"><label for="profileNameInput">${L('नाम','Name')}</label>
       <input class="inp-field" id="profileNameInput" value="${escHtml(esc(SESSION.name||emp.name||''))}" maxlength="60"></div>
-    <div class="field"><label>${L('जन्म तिथि (DOB)','Date of Birth')}</label>
+    <div class="field"><label for="profileDobInput">${L('जन्म तिथि (DOB)','Date of Birth')}</label>
       <input class="inp-field" type="date" id="profileDobInput" value="${esc(toDateInput(emp.dob||''))}"></div>
-    <div class="field"><label>${L('जॉइनिंग डेट','Date of Joining')}</label>
+    <div class="field"><label for="profileDojInput">${L('जॉइनिंग डेट','Date of Joining')}</label>
       <input class="inp-field" type="date" id="profileDojInput" value="${esc(toDateInput(emp.joiningDate||emp.doj||''))}"></div>
-    <div class="field"><label>${L('सैलरी (मासिक)','Salary (monthly)')}</label>
+    <div class="field"><label for="profileSalaryInput">${L('सैलरी (मासिक)','Salary (monthly)')}</label>
       <input class="inp-field" type="number" id="profileSalaryInput" value="${esc(emp.salary||emp.monthlySalary||'')}" placeholder="₹"></div>
-    <div class="field"><label>${L('वीकली ऑफ','Weekly Off')}</label>
+    <div class="field"><label for="profileWoffInput">${L('वीकली ऑफ','Weekly Off')}</label>
       <select class="inp-field" id="profileWoffInput">
         ${[{v:'',l:'—'},{v:'SUN',l:L('रवि (SUN)','Sunday')},{v:'MON',l:L('सोम (MON)','Monday')},{v:'TUE',l:L('मंगल (TUE)','Tuesday')},{v:'WED',l:L('बुध (WED)','Wednesday')},{v:'THU',l:L('गुरु (THU)','Thursday')},{v:'FRI',l:L('शुक्र (FRI)','Friday')},{v:'SAT',l:L('शनि (SAT)','Saturday')}].map(d=>`<option value="${d.v}" ${(emp.woff||'')===d.v?'selected':''}>${d.l}</option>`).join('')}
       </select></div>
-    <div class="field"><label>${L('पद','Designation')}</label>
+    <div class="field"><label for="profileDesigInput">${L('पद','Designation')}</label>
       <input class="inp-field" id="profileDesigInput" value="${escHtml(esc(emp.designation||''))}" maxlength="40"></div>
-    <div class="field"><label>${L('Emp ID','Emp ID')}</label>
+    <div class="field"><label for="profileEmpIdInput">${L('Emp ID','Emp ID')}</label>
       <input class="inp-field" id="profileEmpIdInput" readonly value="${escHtml(esc(emp.empId||SESSION.empId||''))}" maxlength="20"></div>
-    <div class="field"><label>${L('विभाग','Department')}</label>
+    <div class="field"><label for="profileSecInput">${L('विभाग','Department')}</label>
       <input class="inp-field" id="profileSecInput" value="${escHtml(esc(emp.sec||''))}" maxlength="40" placeholder="from Excel Department"></div>
-    <div class="field"><label>${L('मशीन','Machine')}</label>
+    <div class="field"><label for="profileMcInput">${L('मशीन','Machine')}</label>
       <input class="inp-field" id="profileMcInput" value="${esc(emp.mc||emp.machine||'')}" maxlength="40"></div>
-    <div class="field"><label>${L('ज़िम्मेदारी','Responsibility')}</label>
+    <div class="field"><label for="profileRespInput">${L('ज़िम्मेदारी','Responsibility')}</label>
       <input class="inp-field" id="profileRespInput" value="${escHtml(esc(emp.resp||emp.responsibility||''))}" maxlength="40"></div>
     <div style="font-size:11px;color:var(--muted2);margin-bottom:12px;line-height:1.5">
       ${L('टीम रिकॉर्ड प्रबंधक के नियंत्रण में हैं।','Team records are managed by your Manager.')}

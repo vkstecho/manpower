@@ -138,9 +138,8 @@
     try {
       var mobile = document.getElementById('loginMobile');
       if (mobile) {
-        mobile.setAttribute('aria-label', '10-digit mobile number');
         mobile.setAttribute('autocomplete', 'tel');
-        mobile.setAttribute('inputmode', 'numeric');
+        mobile.setAttribute('inputmode', 'tel');
         if (!mobile.getAttribute('aria-describedby')) {
           var hint = document.getElementById('loginMobileHint');
           if (hint) {
@@ -151,18 +150,12 @@
       }
       var otp = document.getElementById('otpInput');
       if (otp) {
-        otp.setAttribute('aria-label', '6-digit OTP');
         otp.setAttribute('inputmode', 'numeric');
         otp.setAttribute('autocomplete', 'one-time-code');
       }
-      var sendBtn = document.getElementById('sendOtpBtn');
-      if (sendBtn && !sendBtn.getAttribute('aria-label')) sendBtn.setAttribute('aria-label', 'Send OTP');
-      var verifyBtn = document.getElementById('verifyOtpBtn');
-      if (verifyBtn && !verifyBtn.getAttribute('aria-label')) verifyBtn.setAttribute('aria-label', 'Verify OTP');
       var loginScreen = document.getElementById('loginScreen');
       if (loginScreen && !loginScreen.getAttribute('role')) {
         loginScreen.setAttribute('role', 'main');
-        loginScreen.setAttribute('aria-label', 'Login');
       }
     } catch (e) {
       console.warn('[a11y] login', e && e.message);

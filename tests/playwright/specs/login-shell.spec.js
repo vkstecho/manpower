@@ -16,7 +16,7 @@ test('landing page links to the application login', async ({ page, context, base
   await expect(page).toHaveURL(new URL('/app.html', baseURL).href);
   const mobile = page.locator('#loginMobile');
   await expect(mobile).toBeVisible();
-  await expect(mobile).toHaveAccessibleName(/mobile number/i);
+  await expect(mobile).toHaveAccessibleName(/mobile number|मोबाइल नंबर/i);
 });
 
 test('worker replaces the previous cache and recovers a cached shell offline', async ({ page, context, baseURL }) => {
@@ -29,6 +29,7 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
     await caches.open('manpower-v639-r43');
     await caches.open('manpower-v639-r44');
     await caches.open('manpower-v639-r45');
+    await caches.open('manpower-v639-r48');
     await (await caches.open('mp-integrity')).put('/synthetic-integrity-check', new Response('preserve'));
   });
   await page.goto('/app.html');
@@ -48,8 +49,16 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
   expect(state.caches).not.toContain('manpower-v639-r43');
   expect(state.caches).not.toContain('manpower-v639-r44');
   expect(state.caches).not.toContain('manpower-v639-r45');
-  expect(state.worker.cache).toBe('manpower-v639-r48');
+  expect(state.caches).not.toContain('manpower-v639-r48');
+  expect(state.worker.cache).toBe('manpower-v639-r49');
   expect(state.integrity).toBe('preserve');
+  const offlineScripts = await page.evaluate(async cacheName => {
+    const cache = await caches.open(cacheName);
+    const scripts = ['app-work-diary.js', 'sched-work-hours.js', 'app-announce.js', 'app-team-skills.js', 'app-team-ops-layer.js'];
+    const entries = (await cache.keys()).map(entry => new URL(entry.url).pathname.split('/').pop());
+    return scripts.filter(script => !entries.includes(script));
+  }, state.worker.cache);
+  expect(offlineScripts).toEqual([]);
   await context.setOffline(true);
   const response = await page.reload();
   expect(response.ok()).toBe(true);
