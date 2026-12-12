@@ -185,6 +185,17 @@ function _renderProfileSubscription(card, entitlement, pending=false) {
   card.querySelector('[data-profile-subscription-date]').textContent = date;
   card.querySelector('[data-profile-subscription-plan]').textContent = pending || !entitlement ? '' : plan;
 }
+function _profileResignationAction(){
+  if (isGuest() || isPendingMember() || (!isAdmin() && !isMgr() && !isSupervisor() &&
+      !['member','worker','supervisor'].includes(SESSION.role))) return '';
+  const canRecordTeam = isAdmin() || isMgr();
+  return `<button type="button" class="profile-action" onclick="closeModal();openResignationForm()">
+    <div class="pa-icon" aria-hidden="true">📝</div>
+    <div><div class="pa-label">${L('त्यागपत्र','Resignation')}</div>
+    <div class="pa-sub">${canRecordTeam ? L('त्यागपत्र दर्ज करने का फ़ॉर्म','Open the resignation form') : L('अपना त्यागपत्र जमा करने का फ़ॉर्म','Open your resignation form')}</div></div>
+    <div class="pa-arrow" aria-hidden="true">›</div>
+  </button>`;
+}
 function showProfile(){
  try{
   const e=myEmp();
@@ -252,6 +263,7 @@ function showProfile(){
         <div><div class="pa-label">${L('छुट्टियों की सूची','Holiday List')}</div><div class="pa-sub">${L('तारीख और कारण · Excel या भारत की छुट्टियाँ प्राप्त करें','Date + Reason · Excel / Auto-fetch All-India')}</div></div>
         <div class="pa-arrow">›</div>
       </button>
+      ${_profileResignationAction()}
       <button type="button" class="profile-action danger" onclick="openDeleteAccountModal()" style="border-color:rgba(244,63,94,.45);margin-top:8px">
         <div class="pa-icon" style="background:rgba(244,63,94,.15)">🗑️</div>
         <div><div class="pa-label">${typeof L==='function'?L('खाता हटाएँ','Delete Account'):'Delete Account'}</div><div class="pa-sub">${typeof L==='function'?L('इस mobile की registration हटाएं','Remove this mobile registration'):'Remove this mobile registration'}</div></div>
@@ -393,6 +405,7 @@ function showProfile(){
         <div><div class="pa-label">${typeof L==='function'?L('ग्राहक सहायता','Customer Care'):'Customer Care'}</div><div class="pa-sub">${typeof L==='function'?L('Help · Cancel · '+'refund policy','Help · Cancel · '+'refund policy'):'Help · Cancel · refund policy'}</div></div>
         <div class="pa-arrow">›</div>
       </button>
+      ${_profileResignationAction()}
       <button type="button" class="profile-action danger" onclick="openDeleteAccountModal()" style="border-color:rgba(244,63,94,.45);margin-top:8px">
         <div class="pa-icon" style="background:rgba(244,63,94,.15)">🗑️</div>
         <div><div class="pa-label">${typeof L==='function'?L('खाता हटाएँ','Delete Account'):'Delete Account'}</div><div class="pa-sub">${typeof L==='function'?L('इस mobile की registration हमेशा के लिए हटाएं','Permanently remove this mobile registration'):'Permanently remove this mobile registration'}</div></div>

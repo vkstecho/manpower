@@ -147,6 +147,23 @@ function renderTeam(search){
   // Fast path: if called from input, debounce; from listeners still coalesce
   _renderTeamTimer = setTimeout(()=>{ _renderTeamTimer=null; _renderTeamImpl(s); }, 80);
 }
+// Keep destructive roster changes in settings; the original preview and OTP
+// transaction still authorize and execute removal.
+function openTeamRosterSettings(){
+  const admin = isAdmin();
+  const manager = !admin && isMgr() && SESSION.role === 'manager';
+  if(!admin && !manager) return;
+  openModal(`<div class="modal-handle"></div>
+    <div class="modal-title">${L('रोस्टर सेटिंग','Roster settings')}</div>
+    ${admin ? `<button type="button" class="profile-action" onclick="closeModal();openAppLicenseAdmin()">
+      <div class="pa-icon" aria-hidden="true">🔑</div><div class="pa-label">${L('ऐप लाइसेंस और समाप्ति','App License / Expiry Date')}</div><div class="pa-arrow" aria-hidden="true">›</div>
+    </button>` : `<p style="color:var(--muted2);line-height:1.5">${L('सक्रिय रोस्टर से सदस्यों को हटाने से उनकी शिफ्ट और अवकाश का इतिहास बना रहेगा।','Removing members from the active roster preserves their shift and leave history.')}</p>
+    <button type="button" class="profile-action danger team-btn-delete" style="min-height:44px" onclick="closeModal();toast(L('टीम जाँची जा रही है…','Checking team…'));startDeleteAllMembersFlow()">
+      ${L('सभी सक्रिय सदस्यों को हटाने की समीक्षा (ओटीपी)','Review removal of all active members (OTP)')}
+    </button>`}
+    <button type="button" class="cancel-btn" onclick="closeModal()">${L('बंद करें','Close')}</button>`);
+}
+
 function _renderTeamImpl(search=''){
   try{
     const host = document.getElementById('teamPage') || document.getElementById('teamList') || document.getElementById('teamBody');
@@ -182,9 +199,8 @@ function _renderTeamImpl(search=''){
         ${(isAdmin()||isMgr())?`<button type="button" class="action-primary" style="flex:1;min-width:140px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#f8fafc;border:1px solid rgba(249,115,22,.5);font-weight:900;font-size:13px;padding:14px 12px;border-radius:12px;box-shadow:0 2px 8px rgba(15,23,42,.35)" onclick="toggleTeamMultiSelectMode()">${_teamMsMode?('☑️ '+L('चयन बंद','Exit select')):('☑️ '+L('मल्टी-सिलेक्ट','Multi-select'))}</button>`:''}
         <button class="action-primary team-btn-import" style="flex:1;min-width:140px;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border:none;font-weight:900;font-size:14px;padding:14px 12px;border-radius:12px;box-shadow:0 2px 8px rgba(22,163,74,.35)" onclick="openBulkImportTeam()">${L('📊 एक्सेल से टीम आयात','📊 Import Team from Excel')}</button>
       </div>
-      ${isAdmin()?`<div id="adminMgrBanner" style="margin-bottom:12px"></div>
-      <button type="button" onclick="openAppLicenseAdmin()" style="width:100%;margin-bottom:14px;padding:12px;border-radius:12px;border:1px solid rgba(124,58,237,.45);background:rgba(124,58,237,.1);color:#7c3aed;font-weight:900;font-size:13px;cursor:pointer">🔑 ${L('App License / Expiry Date','App License / Expiry Date')}</button>`:''}
-      ${SESSION.role==='manager'?`<button class="action-primary team-btn-delete" style="width:100%;margin-bottom:14px;background:linear-gradient(135deg,#e11d48,#be123c);color:#fff;border:none;font-weight:900;font-size:14px;padding:14px 12px;border-radius:12px;box-shadow:0 2px 8px rgba(225,29,72,.3)" onclick="startDeleteAllMembersFlow()">${L('🗑️ सभी सदस्य सक्रिय roster से हटाएँ (ओटीपी)','🗑️ Remove All Members from Active Roster (OTP)')}</button>`:''}` : '';
+      ${isAdmin()?`<div id="adminMgrBanner" style="margin-bottom:12px"></div>`:''}
+      ${(isAdmin() || SESSION.role==='manager')?`<button type="button" id="teamRosterSettingsBtn" class="action-secondary" style="margin-bottom:14px;min-height:44px" onclick="openTeamRosterSettings()">⚙️ ${L('रोस्टर सेटिंग','Roster settings')}</button>`:''}` : '';
 
   // Active employees (not resigned/left). When searching, do NOT require ms[] so name/mobile/code matches still show.
   const q = String(search||'').trim().toLowerCase();

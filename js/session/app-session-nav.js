@@ -189,8 +189,6 @@ async function buildNav(){
     {id:'schedule',  ico:'📋', lbl:'शेड्यूल',   lblEn:'Schedule',  roles:['worker','manager','supervisor','member']},
     {id:'leave',     ico:'🏖️', lbl:'अवकाश',    lblEn:'Leave',     roles:['worker','manager','member']},
     {id:'reports',   ico:'📋', lbl:'रिपोर्ट',   lblEn:'Reports',   roles:['worker','manager','supervisor','member']},
-    // Action (not a tab page) — sits beside Reports in nav / More sheet
-    {id:'resign',    ico:'📝', lbl:'त्यागपत्र',  lblEn:'Resign',    roles:['worker','manager','supervisor','member'], action:true},
     {id:'todo',      ico:'✅', lbl:'कार्य सूची',  lblEn:'To-Do',     roles:['guest','worker','manager','supervisor','member','pending_member']},
     {id:'diary',     ico:'📔', lbl:'वर्क डायरी', lblEn:'Work Diary', roles:['worker','manager','supervisor','member','pending_member','admin']},
     {id:'pending',   ico:'⏳', lbl:'पेंडिंग',   lblEn:'Pending',   roles:['admin','manager']},
@@ -222,8 +220,8 @@ async function buildNav(){
     : 'worker';
   let tabs;
   if(effectiveRole === 'admin'){
-    // Admin: no Reports tab — still show Resign beside Team/More
-    tabs = ALL_TABS.filter(t => (t.roles.includes('admin') || t.roles.includes('manager') || t.roles.includes('worker') || t.id==='resign') && t.id!=='reports');
+    // Admin: no Reports tab
+    tabs = ALL_TABS.filter(t => (t.roles.includes('admin') || t.roles.includes('manager') || t.roles.includes('worker')) && t.id!=='reports');
     const seen=new Set();
     tabs = tabs.filter(t => { if(seen.has(t.id)) return false; seen.add(t.id); return true; });
   } else if(effectiveRole === 'manager'){
@@ -255,7 +253,7 @@ async function buildNav(){
   if(!tabs || !tabs.length){
     tabs = [{id:'home', ico:'🏠', lbl:'होम', lblEn:'Home', roles:['worker']}];
   }
-  const _realTabs = tabs.filter(t=>!(t.action||t.id==='resign'));
+  const _realTabs = tabs;
   const keepDiary = document.body.classList.contains('wd-active') && _realTabs.some(t=>t.id==='diary');
   const firstTab = keepDiary ? 'diary' : (effectiveRole==='admin' && _realTabs.some(t=>t.id==='pending')) ? 'pending' : (_realTabs[0]&&_realTabs[0].id) || 'home';
   _currentTab = firstTab;
@@ -267,7 +265,7 @@ async function buildNav(){
   if(syncRow) syncRow.style.display = isGuest() ? 'none' : '';
 
   // Prefer primary tabs; overflow into More sheet (max 5 bottom items)
-  const PRIMARY_ORDER = ['home','myshift','schedule','leave','pending','team','todo','diary','reports','resign'];
+  const PRIMARY_ORDER = ['home','myshift','schedule','leave','pending','team','todo','diary','reports'];
   tabs = tabs.slice().sort((a,b)=>PRIMARY_ORDER.indexOf(a.id)-PRIMARY_ORDER.indexOf(b.id));
   const maxPrimary = 4;
   const primaryTabs = tabs.length <= 5 ? tabs : tabs.slice(0, maxPrimary);
@@ -279,12 +277,6 @@ async function buildNav(){
     const label = (_lg === 'hi')
       ? t.lbl
       : (t.lblEn || ((typeof mlT === 'function') ? mlT(t.lbl, _lg) : t.lbl) || t.lbl);
-    // Action items (e.g. Resign) sit beside Reports — open form, do not switch tab
-    if(t.action || t.id==='resign'){
-      return `<button class="nb" id="nb-${t.id}" type="button" onclick="event.preventDefault();try{closeNavMoreSheet&&closeNavMoreSheet()}catch(e){};try{openResignationForm()}catch(e){console.warn(e)}" aria-label="${label}">
-      <span class="nb-ico">${t.ico}</span><span style="font-size:12px;font-weight:800">${label}</span>
-    </button>`;
-    }
     return `<button class="nb${on?' on':''}" id="nb-${t.id}" onclick="goTab('${t.id}')" aria-label="${label}">
       <span class="nb-ico">${t.ico}</span><span style="font-size:12px;font-weight:800">${label}</span>
       ${t.id==='pending'?'<span class="nb-badge" id="pendingBadge" style="display:none">0</span>':''}
@@ -324,7 +316,7 @@ async function buildNav(){
     tabs.forEach((t,i)=>{
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'pc-nav-btn' + (t.id===firstTab && !(t.action||t.id==='resign')?' on':'');
+      btn.className = 'pc-nav-btn' + (t.id===firstTab?' on':'');
       btn.id = 'pc-nb-'+t.id;
       const _lg2 = (typeof _lang!=='undefined' && _lang) ? _lang : 'hi';
       const sLabel = (_lg2 === 'hi')
@@ -336,11 +328,7 @@ async function buildNav(){
       btn.innerHTML = `<span class="pc-nav-ico" aria-hidden="true">${t.ico}</span><span class="pc-nav-lbl">${sLabel}</span>`
         + (t.id==='pending' ? `<span class="pc-nav-badge" id="pcPendingBadge" style="display:none">0</span>` : '')
         + (t.id==='todo'    ? `<span class="pc-nav-badge" id="pcTodoBadge" style="display:none">0</span>` : '');
-      if(t.action || t.id==='resign'){
-        btn.onclick = ()=>{ try{ openResignationForm(); }catch(e){ console.warn(e); } };
-      } else {
-        btn.onclick = ()=>goTab(t.id);
-      }
+      btn.onclick = ()=>goTab(t.id);
       sidebar.insertBefore(btn, divider);
     });
     sidebar.querySelectorAll('.wd-nav-action').forEach(btn=>{

@@ -139,7 +139,8 @@ async function rejectMobileUser(mobile,name,requestVersion){
     renderMyTeamApprovals();
   } catch (error) { toast(error.message); }
 }
-function renderMyTeamApprovals(){const block=document.getElementById("myTeamApprovalsBlock"),el=document.getElementById("myTeamApprovalsSection");if(!block||!el)return;if(!((typeof isMgr==='function'&&isMgr())||SESSION.role==='manager'))return void(block.style.display="none");block.style.display="block";const myKey="function"==typeof _normMobileKey?_normMobileKey(SESSION.mobile||SESSION.uid||SESSION.phone||""):String(SESSION.mobile||"").replace(/\D/g,"").slice(-10),myIds=new Set([myKey,String(SESSION.uid||""),String(SESSION.empObjId||""),String(SESSION.mobile||"")].filter(Boolean).map(s=>{try{return"function"==typeof _normMobileKey?_normMobileKey(s):String(s).replace(/\D/g,"").slice(-10)}catch(e){return String(s)}}));fbGet("mobileUsers").then(data=>{if(!data)return void(el.innerHTML='<div class="empty-text" style="font-size:12px;padding:12px">No pending members</div>');const entries=Object.entries(data).filter(([k,v])=>{if(!v||"pending"!==v.status)return!1;if(v.role&&"member"!==v.role&&"pending_member"!==v.role)return!1;if(v.managerUid)return v.managerUid===SESSION.authUid;const midRaw=v.managerId||v.managerMobile||v.mgrId||"",mid="function"==typeof _normMobileKey?_normMobileKey(midRaw):String(midRaw).replace(/\D/g,"").slice(-10);const kNorm="function"==typeof _normMobileKey?_normMobileKey(k):String(k||"").replace(/\D/g,"").slice(-10);return!(!mid||!(myIds.has(mid)||mid===myKey||String(midRaw)===String(SESSION.uid)||String(midRaw)===String(SESSION.empObjId)||String(midRaw)===String(SESSION.mobile)))});entries.length?el.innerHTML=entries.map(([mobile,u])=>`\n      <div class="card" style="margin-bottom:10px">\n        <div class="card-row">\n          <div class="card-ico" style="background:rgba(96,165,250,.12)">👤</div>\n          <div class="card-body">\n            <div class="card-name">${escHtml(u.name)} <span style="font-size:10px;background:rgba(96,165,250,.15);color:#60a5fa;padding:2px 6px;border-radius:4px;margin-left:4px">MEMBER</span></div>\n            <div class="card-sub">📱 ${escHtml(u.mobile)} &nbsp;·&nbsp; 🏢 ${escHtml(u.company||"—")}${(u.empCode||u.empId)?(' &nbsp;·&nbsp; ID: '+escHtml(String(u.empCode||u.empId))):''}</div>\n            <div class="card-meta">${new Date(u.registeredAt).toLocaleString("function"==typeof mpLocale?mpLocale():"en-IN")}</div>\n          </div>\n        </div>\n        <div class="action-row">\n          <button class="act-btn approve" onclick="openApproveMemberModal('${mobile}')">✅ Approve</button>\n          <button class="act-btn reject"  onclick="rejectMobileUser('${mobile}','${escHtml(u.name)}','${escHtml(u.requestVersion || '')}')">❌ Reject</button>\n        </div>\n      </div>`).join(""):el.innerHTML='<div class="empty-text" style="font-size:12px;padding:12px">'+L("कोई pending member नहीं","No pending members")+"</div>"})}const managerRemovalKey='mp_pending_manager_removal_627';
+
+const managerRemovalKey='mp_pending_manager_removal_627';
 
 function confirmDeleteManagerWithTeam(uid,name){
   if(!isAdmin()) return;
@@ -1227,3 +1228,232 @@ try{
   window.adminRemoveRosterEmp = adminRemoveRosterEmp;
 }catch(e){}
 
+
+// Pending approvals: each queue is rendered only for its current authorized view.
+function _pendingUserUid() {
+  const user = window._fbAuth?.currentUser;
+  return user && !user.isAnonymous && user.uid === SESSION.authUid ? user.uid : '';
+}
+function _pendingNode(tag, classes, value) {
+  const node = document.createElement(tag);
+  if (classes) node.className = classes;
+  if (value != null) node.textContent = String(value);
+  return node;
+}
+function _pendingCard(name, details, actions = []) {
+  const card = _pendingNode('article', 'card');
+  card.append(_pendingNode('div', 'card-name', name));
+  details.filter(Boolean).forEach(detail => card.append(_pendingNode('div','card-sub',detail)));
+  if (actions.length) {
+    const uid = _pendingUserUid();
+    const buttons = _pendingNode('div', 'action-row');
+    for (const [label, kind, perform] of actions) {
+      const button = _pendingNode('button', 'act-btn '+kind, label);
+      button.type = 'button';
+      button.addEventListener('click', async () => {
+        if (!uid || _pendingUserUid() !== uid || button.disabled) return;
+        [...buttons.children].forEach(btn => {btn.disabled = true;});
+        try { await perform(); }
+        catch (_) { toast(L('कार्रवाई पूरी नहीं हुई। फिर प्रयास करें।','Could not complete the action. Try again.')); }
+        finally { [...buttons.children].forEach(btn => {btn.disabled = false;}); }
+      });
+      buttons.append(button);
+    }
+    card.append(buttons);
+  }
+  return card;
+}
+function _pendingStatus(host, text, retry) {
+  const status = _pendingNode('div', 'empty', null);
+  const message = _pendingNode('div','empty-text',text);
+  message.setAttribute('role','status');
+  status.append(message);
+  if (retry) {
+    const button = _pendingNode('button','act-btn edit',L('फिर प्रयास करें','Retry'));
+    button.type = 'button';
+    button.addEventListener('click',retry);
+    status.append(button);
+  }
+  host.replaceChildren(status);
+}
+function _pendingRenderRows(host, rows, renderCard) {
+  if (!rows.length) return _pendingStatus(host, L('कोई अनुरोध बाकी नहीं है।','No requests pending.'));
+  host.replaceChildren(...rows.map(renderCard));
+}
+const _pendingReads = new WeakMap();
+async function _pendingRead(hostId, authorized, path, toRows, card) {
+  const host = document.getElementById(hostId);
+  if (!host) return;
+  const uid = _pendingUserUid(), request = {};
+  _pendingReads.set(host,request);
+  const allowed = () => !!uid && uid === _pendingUserUid() && authorized() && _pendingReads.get(host) === request;
+  if (!allowed()) { host.replaceChildren(); return; }
+  _pendingStatus(host,L('लोड हो रहा है…','Loading…'));
+  try {
+    const snap = await fbGet(path);
+    if (!allowed()) return;
+    if (snap != null && typeof snap !== 'object') throw new Error('Invalid pending list');
+    const entries = Object.entries(snap || {});
+    _pendingRenderRows(host,toRows(entries.filter(([,row])=>row && row.status === 'pending')),card);
+  } catch (_) {
+    if (allowed()) _pendingStatus(host,L('अनुरोध लोड नहीं हुए।','Could not load requests.'),()=>
+      _pendingRead(hostId,authorized,path,toRows,card));
+  }
+}
+function _pendingDate(value) {
+  const date = new Date(value);
+  return value && Number.isFinite(+date)
+    ? date.toLocaleDateString(typeof mpLocale === 'function' ? mpLocale() : 'en-IN') : '';
+}
+function _pendingDecisionButtons(approve,reject) {
+  return [[L('स्वीकृत करें','Approve'),'approve',approve],[L('अस्वीकार करें','Reject'),'reject',reject]];
+}
+function _pendingSameManager(value) {
+  if (value == null || value === '') return false;
+  const ids = [SESSION.authUid,SESSION.uid,SESSION.empObjId,SESSION.mobile].filter(Boolean).map(String);
+  const raw = String(value);
+  if (ids.includes(raw)) return true;
+  // Only normalize values that look like phone numbers; never normalize arbitrary UIDs.
+  const phone = s => /^\+?[\d ()-]{10,18}$/.test(s) ? s.replace(/\D/g,'').slice(-10) : '';
+  const normalized = phone(raw);
+  return !!normalized && ids.some(id => phone(id) === normalized);
+}
+function _pendingOwnEmployee(empKey) {
+  if (empKey == null || empKey === '') return false;
+  if (isAdmin()) return true;
+  if (String(empKey) === String(SESSION.empObjId || '')) return true;
+  const employees = getEmps().filter(Boolean);
+  const key = String(empKey);
+  const exact = employees.filter(row => [row.id,row.empObjId].some(id=>id!=null && String(id)===key));
+  const matches = exact.length ? exact : employees.filter(row=>row.empId!=null && String(row.empId)===key);
+  const employee = matches.length === 1 ? matches[0] : null;
+  if (!employee) return false;
+  if (employee.managerUid) return employee.managerUid === (isMgr() ? SESSION.authUid : SESSION.managerUid);
+  if (employee.managerId || employee.managerMobile) return isMgr()
+    ? _pendingSameManager(employee.managerId || employee.managerMobile)
+    : String(employee.managerId || employee.managerMobile) === String(SESSION.managerId || '');
+  // The canonical roster read is already scoped; this accommodates employees
+  // without historical manager fields in that scoped result.
+  return true;
+}
+function _pendingShiftAllowed(row) {
+  if (!row || !canEditSchedule()) return false;
+  if (isAdmin()) return true;
+  const mine = row.managerUid ? row.managerUid === SESSION.authUid : _pendingSameManager(row.managerId);
+  return mine && _pendingOwnEmployee(row.empObjId || row.empId);
+}
+function _pendingRegistrationCard([mobile,row]) {
+  return _pendingCard(row.name || L('नया सदस्य','New member'),[row.company, _pendingDate(row.registeredAt)],
+    _pendingDecisionButtons(()=>openApproveMemberModal(mobile),()=>rejectMobileUser(mobile,row.name || '',row.requestVersion || '')));
+}
+function renderMyTeamApprovals() {
+  const manager = () => !isAdmin() && isMgr();
+  const group = document.getElementById('myTeamApprovalsBlock');
+  if (group) group.style.display = _pendingUserUid() && manager() ? '' : 'none';
+  return _pendingRead('myTeamApprovalsSection',manager,'mobileUsers',rows=>rows.filter(([,row])=>
+    (!row.role || ['member','pending_member'].includes(row.role)) &&
+    (row.managerUid ? row.managerUid === SESSION.authUid : _pendingSameManager(row.managerId || row.managerMobile || row.mgrId))),
+    _pendingRegistrationCard);
+}
+function renderManagerApprovals() {
+  return _pendingRead('mgrApprovalsSection',isAdmin,'mobileUsers',
+    rows=>rows.filter(([,row])=>row.role === 'manager'),_pendingRegistrationCard);
+}
+function renderPendingDevices() {
+  return _pendingRead('pendingDevices',isAdmin,'deviceChangeRequests',rows=>rows,([key,row])=>
+    _pendingCard(row.empName || L('सदस्य','Member'),[L('नया डिवाइस','New device'),_pendingDate(row.requestedAt)],
+      row.empObjId && row.newDeviceId
+        ? _pendingDecisionButtons(()=>approveDevice(key,row.empObjId,row.newDeviceId,row.empName || ''),()=>rejectDevice(key))
+        : []));
+}
+function renderPending() {
+  const host = document.getElementById('tab-pending');
+  if (!host) return;
+  const uid = _pendingUserUid(), admin = !!uid && isAdmin(), manager = !!uid && isMgr();
+  const leavesAllowed = !!uid && canApproveLeave();
+  const reportsAllowed = !!uid && canManageReports();
+  const shiftsAllowed = !!uid && canEditSchedule();
+  for (const [id,visible] of [['adminOnlyPendingBlock',admin],['myTeamApprovalsBlock',manager],
+    ['pendingLeavesGroup',leavesAllowed],['pendingReportsGroup',reportsAllowed],['pendingShiftChangesGroup',shiftsAllowed]]) {
+    const el = document.getElementById(id);
+    if (el) el.style.display = visible ? '' : 'none';
+  }
+  for (const [id,hi,en] of [
+    ['pageTitlePending','लंबित स्वीकृतियाँ','Pending approvals'],
+    ['pendingLeavesTitle','🌴 छुट्टी के अनुरोध','🌴 Leave requests'],
+    ['pendingShiftChangesTitle','📅 शिफ्ट बदलने के अनुरोध','📅 Shift change requests'],
+    ['pendingReportsTitle','📋 रिपोर्ट','📋 Reports'],
+    ['pendingLoginTitle','📱 लॉगिन अनुरोध (केवल व्यवस्थापक)','📱 Login requests (Admin only)'],
+    ['pendingDevicesTitle','📱 नए डिवाइस के अनुरोध','📱 New device requests'],
+    ['pendingManagersTitle','🔑 नए मैनेजर पंजीकरण','🔑 New manager registrations'],
+    ['pendingRegsTitle','👤 पुराने पंजीकरण','👤 Legacy registrations'],
+    ['myTeamPendingTitle','टीम में जुड़ने के अनुरोध','Team join requests']
+  ]) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = L(hi,en);
+  }
+  const leaveHost = document.getElementById('pendingLeaves');
+  if (leaveHost) {
+    if (!leavesAllowed) leaveHost.replaceChildren();
+    else if (_cache.leaves == null) _pendingStatus(leaveHost,L('लोड हो रहा है…','Loading…'));
+    else _pendingRenderRows(leaveHost,getLeaves().filter(row=>row?.status==='pending' && _pendingOwnEmployee(row.empId || row.empObjId)),row=>{
+      const key = row._key || row.id;
+      return _pendingCard(row.empName || L('सदस्य','Member'),
+        [row.leaveType || L('छुट्टी','Leave'), [...new Set([_pendingDate(row.from),_pendingDate(row.to)].filter(Boolean))].join(' → '), row.reason],
+        key ? _pendingDecisionButtons(()=>actLeave(key,'approved'),()=>actLeave(key,'rejected')) : []);
+    });
+  }
+  const reports = document.getElementById('pendingReports');
+  if (reports) {
+    if (!reportsAllowed) reports.replaceChildren();
+    else if (_cache.reports == null) _pendingStatus(reports,L('लोड हो रहा है…','Loading…'));
+    else _pendingRenderRows(reports,getReports().filter(row=>row?.status==='pending' && (admin ||
+      _pendingOwnEmployee(row.aboutId) || (!row.aboutId || row.aboutId==='all') &&
+        (_pendingOwnEmployee(row.reportedById) || _pendingSameManager(row.managerId)))),row=>{
+      const key = row._key || row.id;
+      const decision = async status => {
+        if (_pendingUserUid() !== uid || !canManageReports() || row.status !== 'pending') return;
+        await actReport(key,status);
+        if (_pendingUserUid() !== uid) return;
+        const latest = (_cache.reports || []).find(r=>(r._key || r.id)===key);
+        if (latest && latest.status==='pending') latest.status=status;
+        renderPending();
+      };
+      return _pendingCard(row.aboutName || row.reportedByName || L('रिपोर्ट','Report'),
+        [row.title, [REPORT_TYPES[row.type]?.label || L('रिपोर्ट','Report'),_pendingDate(row.date)].filter(Boolean).join(' · '), row.description],
+        key ? _pendingDecisionButtons(()=>decision('approved'),()=>decision('rejected')) : []);
+    });
+  }
+  const regs = document.getElementById('pendingRegs');
+  if (regs) {
+    if (!admin) regs.replaceChildren();
+    else _pendingRenderRows(regs,getRegs().filter(row=>row?.status==='pending'),row=>
+      _pendingCard(row.name || row.empId || L('पुराना पंजीकरण','Legacy registration'),
+        [_pendingDate(row.requestedAt),L('सदस्य को सत्यापित मोबाइल से पंजीकरण करने को कहें।','Ask the member to register with their verified mobile number.')]));
+  }
+  _renderPendingShiftChangeRequests();
+  renderMyTeamApprovals();
+  renderManagerApprovals();
+  renderPendingDevices();
+  _pendingRead('pendingLoginRequests',isAdmin,'loginRequests',rows=>rows,([key,row])=>
+    _pendingCard(row.empName || L('सदस्य','Member'),[_pendingDate(row.requestedAt),
+      row.type === 'device_transfer' ? L('डिवाइस बदलने का अनुरोध','Device transfer request') :
+        L('पुराना लॉगिन अनुरोध — सत्यापित मोबाइल से साइन इन करें।','Legacy request — sign in with a verified mobile number.')],
+      row.type === 'device_transfer' && row.empObjId && row.deviceId
+        ? _pendingDecisionButtons(async()=>{
+          if (_pendingUserUid() !== uid || !isAdmin() || !await _ensureWriteAuth() ||
+              _pendingUserUid() !== uid || !isAdmin()) return;
+          const latest=await fbGet('loginRequests/'+key);
+          if (_pendingUserUid() !== uid || !isAdmin() || latest?.status!=='pending' ||
+              latest.type!=='device_transfer' || latest.empObjId!==row.empObjId || latest.deviceId!==row.deviceId) return;
+          await approveDeviceTransfer(key,row.deviceId); renderPending();
+        },async()=>{
+          if (_pendingUserUid() !== uid || !isAdmin() || !await _ensureWriteAuth() ||
+              _pendingUserUid() !== uid || !isAdmin()) return;
+          const latest=await fbGet('loginRequests/'+key);
+          if (_pendingUserUid() !== uid || !isAdmin() || latest?.status!=='pending' ||
+              latest.type!=='device_transfer' || latest.empObjId!==row.empObjId || latest.deviceId!==row.deviceId) return;
+          await rejectDeviceTransfer(key); renderPending();
+        }) : []));
+  updatePendingBadge();
+}

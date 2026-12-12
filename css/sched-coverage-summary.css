@@ -1,0 +1,64 @@
+.mp-sched-coverage {
+  margin: 8px 0;
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+}
+.mp-sched-coverage[hidden] { display: none; }
+.mp-sched-coverage summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-height: 44px;
+  padding: 7px 10px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 800;
+}
+.mp-sched-coverage summary::before { content: '▸'; }
+.mp-sched-coverage[open] summary::before { content: '▾'; }
+#schedCoverageStatus {
+  margin-inline-start: auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+#schedCoverageStatus[data-status="short"],
+#schedCoverageRows [data-status="short"] .mp-sched-coverage-state {
+  background: #872020;
+  color: #fff;
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+#schedCoverageBody { padding: 0 10px 10px; }
+#schedCoverageDateBar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#schedCoverageDateBar label { font-weight: 700; }
+#schedCoverageDate {
+  color: var(--text);
+  background: var(--card2);
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  min-height: 44px;
+  max-width: 100%;
+  padding-inline: 8px;
+  font: inherit;
+}
+#schedCoverageDate:focus-visible, .mp-sched-coverage summary:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+#schedCoverageNote { margin: 7px 0; font-size: 12px; line-height: 1.45; }
+#schedCoverageRows { display: grid; gap: 5px; list-style: none; padding: 0; margin: 0; }
+#schedCoverageRows > li {
+  display: grid;
+  grid-template-columns: minmax(70px, 1.4fr) minmax(42px, .65fr) minmax(84px, 1fr);
+  gap: 4px 8px;
+  align-items: center;
+  padding: 5px 8px;
+  font-size: 12px;
+  background: var(--card2);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+#schedCoverageRows small { display: block; }
+.mp-sched-coverage-state { justify-self: start; }
+@media print { .mp-sched-coverage { display: none; } }
