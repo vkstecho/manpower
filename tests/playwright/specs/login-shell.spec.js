@@ -16,7 +16,7 @@ test('landing page links to the application login', async ({ page, context, base
   await expect(page).toHaveURL(new URL('/app.html', baseURL).href);
   const mobile = page.locator('#loginMobile');
   await expect(mobile).toBeVisible();
-  await expect(mobile).toHaveAccessibleName(/mobile number/i);
+  await expect(mobile).toHaveAccessibleName(/mobile number|मोबाइल नंबर/i);
 });
 
 test('worker replaces the previous cache and recovers a cached shell offline', async ({ page, context, baseURL }) => {
