@@ -743,5 +743,11 @@ test('Guide exposes the active machine step and text keyboard', async ({page,bas
   const name = page.locator('#mpW_mcName_0');
   await expect(name).toHaveAttribute('inputmode','text');
   await expect(name).toHaveAccessibleName(/machine|मशीन/i);
+  await name.fill('Synthetic press');
+  await page.locator('button[onclick="_mpCalcAddMachine()"]').click();
+  await expect(page.locator('#mpW_mcName_1')).toBeVisible();
+  await page.locator('button[onclick="_mpCalcGo(1)"]').click();
+  await page.locator('button[onclick="_mpCalcGo(-1)"]').click();
+  await expect(name).toHaveValue('Synthetic press');
   await expect(page.locator('#mpW_mcCount_0')).toHaveAttribute('inputmode','numeric');
 });

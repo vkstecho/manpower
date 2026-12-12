@@ -751,11 +751,6 @@ function _mpCalcStepBar(step){
 function _mpCalcRender(){
   var st = _mpCalcState;
   if(!st) return;
-  try{
-    if(document.getElementById("mpW_shifts")||document.getElementById("mpW_mcName_0")||document.getElementById("mpW_dgName_0")||document.getElementById("mpW_dpName_0")||document.getElementById("mpW_engBase"))
-      _mpCalcReadStep();
-  }catch(e){}
-  st = _mpCalcState;
   var step = st.step;
   var T = _mpT;
   var body = '';
