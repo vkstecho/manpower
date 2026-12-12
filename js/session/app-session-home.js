@@ -1509,8 +1509,8 @@ function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColo
 
   el.innerHTML = `
   <div class="ms-dl-bar" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">
-    <button type="button" onclick="openMyShiftRecordsPanel()" style="flex:1;min-width:140px;padding:10px 12px;border-radius:10px;border:1px solid rgba(249,115,22,.4);background:rgba(249,115,22,.12);color:#f97316;font-weight:800;font-size:12px;cursor:pointer">📥 ${L('शिफ्ट विवरण डाउनलोड करें','Shift Details Download')}</button>
-    <button type="button" onclick="openShiftCalendarDownload()" style="flex:1;min-width:140px;padding:10px 12px;border-radius:10px;border:1px solid rgba(14,165,233,.4);background:rgba(14,165,233,.12);color:#0ea5e9;font-weight:800;font-size:12px;cursor:pointer">📅 ${L('शिफ्ट कैलेंडर डाउनलोड करें','Shift Calendar Download')}</button>
+    <button type="button" onclick="openMyShiftRecordsPanel()" class="mp-download-action">📥 ${L('शिफ्ट विवरण डाउनलोड करें','Shift Details Download')}</button>
+    <button type="button" onclick="openShiftCalendarDownload()" class="mp-download-action">📅 ${L('शिफ्ट कैलेंडर डाउनलोड करें','Shift Calendar Download')}</button>
   </div>
   <div id="myShiftDlPanel"></div>
   <div class="ms-cal-wrap">

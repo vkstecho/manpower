@@ -690,3 +690,92 @@ for (const lang of ['en','hi']) for (const theme of ['light','dark']) {
     await expect(page.locator('.wd-ink-colors').first()).toHaveAccessibleName(hi?'चित्र के रंग':'Drawing colours');
   });
 }
+
+for (const [language, theme, width, days, valid, expired] of [
+  ['en', 'light', 320, 31, '2026-12-05', '2026-12-04'],
+  ['hi', 'dark', 390, 14, '2026-12-22', '2026-12-21'],
+  ['hi', 'light', 768, 31, '2026-12-05', '2026-12-04'],
+  ['en', 'dark', 1280, 14, '2026-12-22', '2026-12-21']
+]) {
+  test(`Comp-Off validates date before staging at ${width}px in ${language}/${theme}`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openIsolatedApp(page, baseURL);
+    await page.evaluate(async ({ language, theme, days }) => {
+      _lang = language;
+      localStorage.setItem('mp_theme', theme);
+      initTheme();
+      applyLang();
+      window.getShiftConfig = async () => ({ compOffLookbackDays: days });
+      window.getShiftConfigSync = () => ({ compOffLookbackDays: days });
+      window.staged = [];
+      window.stageSingleShiftChange = (...args) => window.staged.push(args);
+      await openCompOffDetails('SYNMAN', 'Asha Example', '2027-01-05', 'G');
+    }, { language, theme, days });
+    await page.locator('[data-val="OTHER"]').click();
+    const date = page.locator('#coManualDateInput');
+    const reason = page.locator('#coReasonText');
+    await reason.fill('Synthetic duty');
+    for (const invalid of ['', expired, '2027-01-05', '2027-01-06']) {
+      await date.fill(invalid);
+      await page.locator('#coConfirm').click();
+      await expect(date).toBeFocused();
+      await expect(date).toHaveAttribute('aria-invalid', 'true');
+      await expect(page.locator('#coDateError')).toContainText(invalid ? String(days) :
+        language === 'en' ? 'Select the date worked' : 'काम की तारीख चुनें');
+      await expect(reason).toHaveValue('Synthetic duty');
+      expect(await page.evaluate(() => window.staged)).toEqual([]);
+    }
+    await date.fill(valid);
+    await page.locator('#coConfirm').click();
+    await expect(page.locator('#compOffModal')).toHaveCount(0);
+    expect(await page.evaluate(() => window.staged)).toEqual([
+      ['SYNMAN', 'Asha Example', '2027-01-05', 'G', 'C/O', { workedDate: valid, reason: 'Synthetic duty', holiName: null }]
+    ]);
+  });
+}
+
+test('Guide exposes the active machine step and text keyboard', async ({page,baseURL}) => {
+  await page.setViewportSize({width: 320, height: 700});
+  await openIsolatedApp(page,baseURL);
+  await page.evaluate(() => { openMinManpowerCalc(); _mpCalcGo(1); });
+  await expect(page.locator('.mp-guide-steps li')).toHaveCount(6);
+  await expect(page.locator('.mp-guide-steps li').nth(1)).toHaveAttribute('aria-current','step');
+  const name = page.locator('#mpW_mcName_0');
+  await expect(name).toHaveAttribute('inputmode','text');
+  await expect(name).toHaveAccessibleName(/machine|मशीन/i);
+  await name.fill('Synthetic press');
+  await page.evaluate(() => { _lang = 'hi'; applyLang(); });
+  await expect(name).toHaveValue('Synthetic press');
+  await page.locator('button[onclick="_mpCalcAddMachine()"]').click();
+  await expect(page.locator('#mpW_mcName_1')).toBeVisible();
+  await page.locator('button[onclick="_mpCalcGo(1)"]').click();
+  await page.locator('button[onclick="_mpCalcGo(-1)"]').click();
+  await expect(name).toHaveValue('Synthetic press');
+  await expect(page.locator('#mpW_mcCount_0')).toHaveAttribute('inputmode','numeric');
+});
+
+for (const [lang,theme,width,height] of [['en','light',375,710],['hi','dark',430,740],['hi','light',412,780],['en','dark',844,390]]) {
+  test(`Leave balance scroll and Builder range fit at ${width}px in ${lang}/${theme}`, async ({page,baseURL}) => {
+    await page.setViewportSize({width,height});
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(async ({lang,theme}) => {
+      _lang=lang; localStorage.setItem('mp_theme',theme); initTheme(); applyLang();
+      window.canEditSchedule=()=>true;
+      window.fbGet=async key=>key.startsWith('leaveQuotas/')?{CL:13, CO:3}:null;
+      await openLeaveBalanceModal();
+    },{lang,theme});
+    const list=page.locator('.mp-balance-list');
+    await expect(list).toContainText(lang==='hi'?'आकस्मिक अवकाश':'Casual Leave');
+    await expect(list).toContainText('13');
+    await list.focus();
+    await list.press('End');
+    await page.locator('#overlay button.cancel-btn').click();
+    await page.evaluate(()=>openScheduleBuilder());
+    await page.locator('#sbRangeCustom').click();
+    for(const id of ['sb_dayFrom','sb_dayTo']){
+      const bounds=await page.locator('#'+id).boundingBox();
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x+bounds.width).toBeLessThanOrEqual(width);
+    }
+  });
+}

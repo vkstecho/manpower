@@ -87,12 +87,11 @@ function openScheduleBuilder(){
       </div>
     </div>
     <div id="sbCustomRangeFields" style="display:none;margin-bottom:14px">
-      <div style="display:flex;gap:10px;align-items:flex-end">
+      <div class="mp-builder-dates">
         <div class="field" style="flex:1;margin:0">
           <label for="sb_dayFrom" style="font-size:12px">${lb.from}</label>
           <select class="inp-field" id="sb_dayFrom"></select>
         </div>
-        <div style="padding-bottom:12px;color:var(--muted2);font-weight:800">→</div>
         <div class="field" style="flex:1;margin:0">
           <label for="sb_dayTo" style="font-size:12px">${lb.to}</label>
           <select class="inp-field" id="sb_dayTo"></select>
