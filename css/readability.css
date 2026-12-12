@@ -176,3 +176,29 @@ body.light { --ui-action:#7c2d12; --ui-action-bg:#fff7ed; --ui-action-border:#9a
 .mp-builder-dates { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr)); gap:.5rem }
 .mp-builder-dates select { width:100%; min-width:0 }
 .sb-range-btn { min-height:44px }
+
+/* Roster summaries and control rows share the same readable label scale. */
+#homeStats .stat-lbl, #tab-home .sec-count-lbl, #tab-home .stitle {
+  font:600 var(--ui-label)/1.45 var(--ui-font); color:var(--ui-secondary);
+  text-transform:none; letter-spacing:normal
+}
+#homeStats .stat-val, #profileSubscription { font-variant-numeric:tabular-nums }
+#tab-team .card-name, #tab-home .home-manpower-machine strong { overflow-wrap:anywhere }
+:is(#tab-team,#tab-reports) .chips { display:flex; flex-wrap:wrap; gap:.375rem }
+:is(#tab-team,#tab-reports) .chip, #tab-diary .wd-toolbar button,
+.mp-push-options label { min-height:44px!important }
+#tab-diary .wd-editor { scroll-margin-block:4rem; font-size:1rem }
+#shiftHandoverForm .ho-field { box-sizing:border-box; font-size:1rem!important; line-height:1.5 }
+.profile-action.mp-logout { color:var(--text); background:var(--card2); border-color:var(--border2) }
+.profile-action.mp-logout .pa-icon { background:var(--card) }
+#profileSubscription [data-profile-subscription-status], #profileSubscription [data-profile-subscription-plan] {
+  overflow-wrap:anywhere; line-height:1.5
+}
+#mp-excel-preview { padding-inline-start:1.75rem; overscroll-behavior:contain }
+#mp-excel-preview li { padding:.5rem; line-height:1.45; overflow-wrap:anywhere; border-bottom:1px solid var(--border2) }
+#mp-excel-preview li[data-status=failed] { color:var(--ui-alert); background:var(--ui-alert-bg) }
+#profileSubscription .profile-subscription-label,
+#profileSubscription [data-profile-subscription-date],
+#profileSubscription [data-profile-subscription-plan] {
+  font-size:var(--ui-label); color:var(--ui-secondary)
+}

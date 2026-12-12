@@ -194,9 +194,9 @@ function showProfile(){
       <div style="text-align:center;margin-bottom:18px">
         <div style="font-size:44px;margin-bottom:8px">🛡️</div>
         <div style="font-size:18px;font-weight:900;color:var(--text)">${escHtml(SESSION.name)}</div>
-        <div style="font-size:12px;color:var(--muted2);margin-top:4px">Admin — Full Access</div>
+        <div style="font-size:12px;color:var(--muted2);margin-top:4px">${L('प्रशासक — पूर्ण पहुँच','Admin — Full Access')}</div>
       </div>
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px">Quick Actions</div>
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px">${L('त्वरित कार्रवाइयाँ','Quick Actions')}</div>
       <button class="profile-action" onclick="closeModal();goTab('pending')">
         <div class="pa-icon" style="background:rgba(56,189,248,.12)">⏳</div>
         <div><div class="pa-label">Pending Approvals</div><div class="pa-sub">Login, Leave, Device requests</div></div>
@@ -254,15 +254,15 @@ function showProfile(){
       </button>
       <button type="button" class="profile-action danger" onclick="openDeleteAccountModal()" style="border-color:rgba(244,63,94,.45);margin-top:8px">
         <div class="pa-icon" style="background:rgba(244,63,94,.15)">🗑️</div>
-        <div><div class="pa-label">${typeof L==='function'?L('Delete Account','Delete Account'):'Delete Account'}</div><div class="pa-sub">${typeof L==='function'?L('इस mobile की registration हटाएं','Remove this mobile registration'):'Remove this mobile registration'}</div></div>
+        <div><div class="pa-label">${typeof L==='function'?L('खाता हटाएँ','Delete Account'):'Delete Account'}</div><div class="pa-sub">${typeof L==='function'?L('इस mobile की registration हटाएं','Remove this mobile registration'):'Remove this mobile registration'}</div></div>
         <div class="pa-arrow">›</div>
       </button>
       <button type="button" class="profile-action" onclick="window.MP_PUSH?.openSettings()">
       <div class="pa-icon" aria-hidden="true">🔔</div><div class="pa-label">${L('सूचना सेटिंग','Notification settings')}</div><div class="pa-arrow">›</div>
     </button>
-    <button class="profile-action danger" onclick="doLogout()" style="margin-top:4px">
-        <div class="pa-icon" style="background:rgba(244,63,94,.12)">🚪</div>
-        <div><div class="pa-label">Logout</div><div class="pa-sub">${typeof L==='function'?L('सभी sessions साफ़ करें','Clear all sessions'):'Clear all sessions'}</div></div>
+    <button class="profile-action mp-logout" onclick="doLogout()" style="margin-top:4px">
+        <div class="pa-icon">🚪</div>
+        <div><div class="pa-label">${L('लॉग आउट','Logout')}</div><div class="pa-sub">${typeof L==='function'?L('सभी sessions साफ़ करें','Clear all sessions'):'Clear all sessions'}</div></div>
         <div class="pa-arrow">›</div>
       </button>
     </div>`);
@@ -274,14 +274,14 @@ function showProfile(){
       <div style="font-size:12px;color:var(--muted2);margin-top:4px">Guest Access</div>
       <button type="button" class="profile-action danger" onclick="openDeleteAccountModal()" style="margin-top:12px;justify-content:center;border-color:rgba(244,63,94,.45)">
         <div class="pa-icon" style="background:rgba(244,63,94,.15)">🗑️</div>
-        <div><div class="pa-label">${typeof L==='function'?L('Delete Account','Delete Account'):'Delete Account'}</div></div>
+        <div><div class="pa-label">${typeof L==='function'?L('खाता हटाएँ','Delete Account'):'Delete Account'}</div></div>
       </button>
       <button type="button" class="profile-action" onclick="window.MP_PUSH?.openSettings()">
       <div class="pa-icon" aria-hidden="true">🔔</div><div class="pa-label">${L('सूचना सेटिंग','Notification settings')}</div><div class="pa-arrow">›</div>
     </button>
-    <button class="profile-action danger" onclick="doLogout()" style="margin-top:10px;justify-content:center">
-        <div class="pa-icon" style="background:rgba(244,63,94,.12)">🚪</div>
-        <div><div class="pa-label">Logout</div></div>
+    <button class="profile-action mp-logout" onclick="doLogout()" style="margin-top:10px;justify-content:center">
+        <div class="pa-icon">🚪</div>
+        <div><div class="pa-label">${L('लॉग आउट','Logout')}</div></div>
       </button>
     </div>`);
   } else {
@@ -395,15 +395,15 @@ function showProfile(){
       </button>
       <button type="button" class="profile-action danger" onclick="openDeleteAccountModal()" style="border-color:rgba(244,63,94,.45);margin-top:8px">
         <div class="pa-icon" style="background:rgba(244,63,94,.15)">🗑️</div>
-        <div><div class="pa-label">${typeof L==='function'?L('Delete Account','Delete Account'):'Delete Account'}</div><div class="pa-sub">${typeof L==='function'?L('इस mobile की registration हमेशा के लिए हटाएं','Permanently remove this mobile registration'):'Permanently remove this mobile registration'}</div></div>
+        <div><div class="pa-label">${typeof L==='function'?L('खाता हटाएँ','Delete Account'):'Delete Account'}</div><div class="pa-sub">${typeof L==='function'?L('इस mobile की registration हमेशा के लिए हटाएं','Permanently remove this mobile registration'):'Permanently remove this mobile registration'}</div></div>
         <div class="pa-arrow">›</div>
       </button>
       <button type="button" class="profile-action" onclick="window.MP_PUSH?.openSettings()">
       <div class="pa-icon" aria-hidden="true">🔔</div><div class="pa-label">${L('सूचना सेटिंग','Notification settings')}</div><div class="pa-arrow">›</div>
     </button>
-    <button class="profile-action danger" onclick="doLogout()">
-        <div class="pa-icon" style="background:rgba(244,63,94,.12)">🚪</div>
-        <div><div class="pa-label">Logout</div><div class="pa-sub">${typeof L==='function'?L('सभी sessions साफ़ करें','Clear all sessions'):'Clear all sessions'}</div></div>
+    <button class="profile-action mp-logout" onclick="doLogout()">
+        <div class="pa-icon">🚪</div>
+        <div><div class="pa-label">${L('लॉग आउट','Logout')}</div><div class="pa-sub">${typeof L==='function'?L('सभी sessions साफ़ करें','Clear all sessions'):'Clear all sessions'}</div></div>
         <div class="pa-arrow">›</div>
       </button>
     </div>`);
@@ -430,9 +430,9 @@ function showProfile(){
      <button type="button" class="profile-action" onclick="window.MP_PUSH?.openSettings()">
       <div class="pa-icon" aria-hidden="true">🔔</div><div class="pa-label">${L('सूचना सेटिंग','Notification settings')}</div><div class="pa-arrow">›</div>
     </button>
-    <button class="profile-action danger" onclick="doLogout()" style="margin-top:16px;justify-content:center">
-       <div class="pa-icon" style="background:rgba(244,63,94,.12)">🚪</div>
-       <div><div class="pa-label">Logout</div></div>
+    <button class="profile-action mp-logout" onclick="doLogout()" style="margin-top:16px;justify-content:center">
+       <div class="pa-icon">🚪</div>
+       <div><div class="pa-label">${L('लॉग आउट','Logout')}</div></div>
      </button>
    </div>`);
  }

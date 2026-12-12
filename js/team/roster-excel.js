@@ -314,7 +314,7 @@
           '</select></label>':'')+
         '<p>'+L('केवल भरी गई तारीखों की नियोजित शिफ्ट बदलेगी। खाली सेल, ओवरराइड, छुट्टी और C-Off सुरक्षित हैं।',
           'Only populated dates will change in the planned schedule. Blank cells, overrides, leave and C-Off are preserved.')+'</p>'+
-        '<p id="mp-excel-scope" role="status" aria-live="polite"></p><p id="mp-excel-disabled-reason" class="mp-excel-disabled-reason" role="note">'+L('जाँच पूरी होने और हर पंक्ति की त्रुटि ठीक होने तक आयात बंद रहेगा। मोबाइल नंबर का टकराव हो तो नंबर सुधारें या स्थानांतरण प्रक्रिया से सत्यापन करें।','Import is disabled until validation finishes and every row error is resolved. Conflicting mobile numbers must be corrected or verified through the transfer workflow.')+'</p><ul id="mp-excel-preview" style="max-height:40dvh;overflow:auto"></ul>'+
+        '<p id="mp-excel-scope" role="status" aria-live="polite"></p><p id="mp-excel-disabled-reason" class="mp-excel-disabled-reason" role="note">'+L('जाँच पूरी होने और हर पंक्ति की त्रुटि ठीक होने तक आयात बंद रहेगा। मोबाइल नंबर का टकराव हो तो नंबर सुधारें या स्थानांतरण प्रक्रिया से सत्यापन करें।','Import is disabled until validation finishes and every row error is resolved. Conflicting mobile numbers must be corrected or verified through the transfer workflow.')+'</p><ul tabindex="0" aria-label="'+L('पंक्ति सत्यापन','Row validation')+'" id="mp-excel-preview" style="max-height:40dvh;overflow:auto"></ul>'+
         '<button type="button" id="mp-confirm-excel" aria-describedby="mp-excel-disabled-reason" class="submit-btn" disabled>'+L('आयात की पुष्टि करें','Confirm Import')+'</button>'+
         '<button type="button" class="cancel-btn" onclick="closeModal()">'+L('रद्द करें','Cancel')+'</button>');
       const button=document.getElementById('mp-confirm-excel'), select=document.getElementById('mp-import-manager');
@@ -329,6 +329,7 @@
           const entry=results.get(row.row),li=document.createElement('li');
           const label={created:L('नया','New'),updated:L('मौजूदा','Existing'),skipped:L('छोड़ा','Skipped'),
             failed:L('विफल','Failed'),ready:L('जाँच बाकी','Awaiting validation')}[entry?.status || row.status];
+          li.dataset.status=entry?.status || row.status;
           li.textContent=L('पंक्ति','Row')+' '+row.row+' · '+[entry?.name || row.fields.name,row.fields.empId,label,
             entry?.message || row.message].filter(Boolean).join(' · ');
           return li;

@@ -779,3 +779,91 @@ for (const [lang,theme,width,height] of [['en','light',375,710],['hi','dark',430
     }
   });
 }
+
+for (const [role,lang,theme,width] of [
+  ['manager','en','light',320],['member','hi','dark',390],
+  ['independent','en','dark',768],['admin','hi','light',1280]
+]) {
+  test(`Profile and handover controls for ${role} at ${width}px`, async ({page,baseURL}) => {
+    await page.setViewportSize({width,height:844});
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(({role,lang,theme})=>{
+      SESSION.role=role==='independent'?'member':role; SESSION.individual=role==='independent';
+      SESSION.name='Synthetic Reviewer'; SESSION.authUid='';
+      const emp={id:'SYNMAN',name:SESSION.name,companyId:'synthetic',status:'active'};
+      window.getEmps=()=>[emp]; window.myEmp=()=>emp;
+      _lang=lang; localStorage.setItem('mp_theme',theme); initTheme(); applyLang();
+      showProfile();
+    },{role,lang,theme});
+    const logout=page.locator('#overlay [onclick="doLogout()"]');
+    await expect(logout).toHaveAccessibleName(lang==='hi'?/लॉग आउट/:/Logout/);
+    await expect(logout).not.toHaveClass(/danger/);
+    await expect(page.locator('#overlay [onclick="openDeleteAccountModal()"]')).toHaveClass(/danger/);
+    await page.evaluate(()=>{closeModal();openShiftHandoverForm();});
+    const field=page.locator('#shiftHandoverForm textarea').first();
+    await expect(field).toHaveAccessibleName(/\S/);
+    await field.fill('Synthetic handover');
+    await expect(field).toHaveValue('Synthetic handover');
+    await expect(page.locator('#hoPhoto')).toHaveAccessibleName(lang==='hi'?/फोटो/:/Photo/);
+  });
+}
+
+for (const [lang,width] of [['hi',360],['en',1280]]) {
+  test(`Generated Builder preview keeps weekly off at ${width}px`,async({page,baseURL})=>{
+    await page.setViewportSize({width,height:850});
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(lang=>{
+      _lang=lang;applyLang();
+      const emp={id:'fixture1',name:'Synthetic Operator',empId:'TEST01',status:'active',woff:'SUN',sec:'M1'};
+      window.getEmps=()=>[emp];window.getSchedules=()=>({});window.getLeaves=()=>[];
+      window.getShift=()=>'';window.loadCustomEmpOrder=async()=>{};window.canEditSchedule=()=>true;
+      window.previewWrites=[];
+      for(const key of ['fbSet','fbUpdate','fbPush','_fbCall'])window[key]=(...args)=>{window.previewWrites.push(key);throw Error('Unexpected fixture write');};
+      openScheduleBuilder();
+    },lang);
+    await page.locator('#sb_month').selectOption('2027-01');
+    await page.locator('#sbOpenBtn').click();
+    const sunday=page.locator('#sb_tbody [data-day="2"]').first();
+    await expect(sunday).toBeAttached();
+    await page.locator('button[onclick^="autoGenSchedule"]').click();
+    await expect(sunday).toHaveAttribute('data-val','O');
+    await expect(page.locator('#sb_tbody [data-day="3"]').first()).toHaveAttribute('data-val',/^[A-Z]+$/);
+    await expect(page.locator('#sbSaveBtn')).toBeVisible();
+    expect(await page.evaluate(()=>window.previewWrites)).toEqual([]);
+  });
+}
+
+for (const [lang,theme,width] of [['en','light',320],['hi','dark',390],['hi','light',768],['en','dark',1280]]) {
+  test(`Dashboard, navigation filters and diary controls fit at ${width}px`,async({page,baseURL})=>{
+    await page.setViewportSize({width,height:850});
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(({lang,theme})=>{
+      _lang=lang;localStorage.setItem('mp_theme',theme);initTheme();applyLang();
+    },{lang,theme});
+    for(const [tab,selector] of [['home','#homeSectionTitle'],['team','.chip'],['reports','.chip'],['diary','#wdPrevDay']]){
+      await page.evaluate(tab=>{
+        document.querySelectorAll('.tab.on').forEach(el=>el.classList.remove('on'));
+        document.getElementById('tab-'+tab).classList.add('on');
+      },tab);
+      const control=page.locator('#tab-'+tab+' '+selector).first();
+      await expect(control).toBeVisible();
+      const rect=await control.boundingBox();
+      expect(rect.x+rect.width).toBeLessThanOrEqual(width+1);
+      if(tab==='home') expect(await control.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(12);
+      else expect(rect.height,tab).toBeGreaterThanOrEqual(44);
+      if(tab==='team'){
+        await page.evaluate(()=>renderTeam());
+        const selected=page.locator('#teamFilter button[aria-pressed="true"]');
+        await selected.focus(); await selected.press('Enter');
+        await expect(selected).toBeFocused();
+      }
+    }
+    const otp=page.locator('#otpInput');
+    await expect(otp).toHaveAttribute('autocomplete','one-time-code');
+    await expect(otp).toHaveAttribute('aria-labelledby','loginOtpTitle');
+    await expect(page.locator('#loginOtpTitle')).toHaveText(lang==='hi'?'OTP डालें':'Enter OTP');
+    await page.evaluate(()=>MP_PUSH.openSettings());
+    await expect(page.locator('#mp-push-details')).not.toBeChecked();
+    expect((await page.locator('.mp-push-private').boundingBox()).height).toBeGreaterThanOrEqual(44);
+  });
+}

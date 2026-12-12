@@ -161,7 +161,20 @@ function _renderTeamImpl(search=''){
   }catch(e){}
 
   try{ renderAdminManagerBanner(); }catch(e){}
-  _renderDynamicChips('teamFilter', _buildTeamSectionChips(), _teamSec, 'setTeamSec');
+  const filters = document.getElementById('teamFilter');
+  const hadFocus = filters.contains(document.activeElement);
+  const choices = _buildTeamSectionChips();
+  filters.replaceChildren(...(Array.isArray(choices) ? choices : choices.primary || []).map(choice => {
+    const button = document.createElement('button');
+    const selected = choice.code === _teamSec;
+    button.type = 'button';
+    button.className = selected ? 'chip on' : 'chip';
+    button.setAttribute('aria-pressed', String(selected));
+    button.textContent = choice.label;
+    button.onclick = () => setTeamSec(choice.code, button);
+    return button;
+  }));
+  if (hadFocus) filters.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
   document.getElementById('teamAddBtn').innerHTML = isAdminOrMgr()
     ? `<div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
         <button class="action-primary team-btn-add" style="flex:1;min-width:140px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#fff;border:none;font-weight:900;font-size:14px;padding:14px 12px;border-radius:12px;box-shadow:0 2px 8px rgba(234,88,12,.35)" onclick="openAddEmpForm()">+ ${L("नया कर्मचारी जोड़ें","Add employee")}</button>

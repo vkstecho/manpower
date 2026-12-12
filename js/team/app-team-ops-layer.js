@@ -649,8 +649,8 @@
       var fieldsHtml = fields.map(function (f, i) {
         var lab = _L(f.labelHi || f.label, f.label);
         return '<div style="margin-bottom:12px">' +
-          '<label style="font-size:12px;font-weight:800;color:var(--muted2)">' + (i + 1) + '. ' + _esc(lab) + '</label>' +
-          '<textarea class="ho-field" data-id="' + _esc(f.id) + '" rows="2" style="width:100%;margin-top:6px;padding:10px;border-radius:10px;border:1px solid var(--border2);background:var(--bg2);color:var(--text);font-family:inherit;font-size:13px" placeholder="' + _esc(lab) + '"></textarea>' +
+          '<label for="ho-field-' + i + '" style="font-size:12px;font-weight:800;color:var(--muted2)">' + (i + 1) + '. ' + _esc(lab) + '</label>' +
+          '<textarea id="ho-field-' + i + '" class="ho-field" data-id="' + _esc(f.id) + '" rows="2" style="width:100%;margin-top:6px;padding:10px;border-radius:10px;border:1px solid var(--border2);background:var(--bg2);color:var(--text);font-family:inherit;font-size:13px" placeholder="' + _esc(lab) + '"></textarea>' +
         '</div>';
       }).join('');
 
@@ -671,13 +671,13 @@
           '</div>' +
           fieldsHtml +
           '<div style="margin-bottom:14px">' +
-            '<label style="font-size:12px;font-weight:800;color:var(--muted2)">' + _L('फोटो (वैकल्पिक)', 'Photo (optional)') + '</label>' +
+            '<label for="hoPhoto" style="font-size:12px;font-weight:800;color:var(--muted2)">' + _L('फोटो (वैकल्पिक)', 'Photo (optional)') + '</label>' +
             '<input type="file" id="hoPhoto" accept="image/*" capture="environment" style="display:block;margin-top:8px;font-size:13px;color:var(--text)">' +
             '<div id="hoPhotoPrev" style="margin-top:8px"></div>' +
           '</div>' +
         '</div>' +
         '<div style="padding:12px;border-top:1px solid var(--border)">' +
-          '<button type="button" id="hoSubmit" style="width:100%;padding:14px;border-radius:12px;border:none;background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#fff;font-weight:900;font-size:14px;cursor:pointer;font-family:inherit">' +
+          '<button type="button" id="hoSubmit" style="width:100%;padding:14px;border-radius:12px;border:none;background:var(--ui-action-bg);color:var(--ui-action);font-weight:900;font-size:14px;cursor:pointer;font-family:inherit">' +
             _L('✅ हैंडओवर सबमिट · अगली शिफ्ट को सूचना', '✅ Submit handover · notify incoming') +
           '</button></div>';
 

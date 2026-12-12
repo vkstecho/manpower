@@ -18,13 +18,13 @@
     <input type="text" id="teamSearchInp" placeholder="Search name, mobile or emp code…" oninput="renderTeam(this.value)">
   </div>
   <div class="chips" id="teamFilter">
-    <div class="chip on" onclick="setTeamSec('ALL',this)" data-i18n-all>All</div>
-    <div class="chip" onclick="setTeamSec('M1',this)">M-1</div>
-    <div class="chip" onclick="setTeamSec('M2',this)">M-2</div>
-    <div class="chip" onclick="setTeamSec('S1',this)">Slitter-1</div>
-    <div class="chip" onclick="setTeamSec('S2',this)">Slitter-2</div>
-    <div class="chip" onclick="setTeamSec('SUP',this)">Supervisor</div>
-    <div class="chip" onclick="setTeamSec('MGR',this)">Manager</div>
+    <button type="button" aria-pressed="true" class="chip on" onclick="setTeamSec('ALL',this)" data-i18n-all>All</button>
+    <button type="button" aria-pressed="false" class="chip" onclick="setTeamSec('M1',this)">M-1</button>
+    <button type="button" aria-pressed="false" class="chip" onclick="setTeamSec('M2',this)">M-2</button>
+    <button type="button" aria-pressed="false" class="chip" onclick="setTeamSec('S1',this)">Slitter-1</button>
+    <button type="button" aria-pressed="false" class="chip" onclick="setTeamSec('S2',this)">Slitter-2</button>
+    <button type="button" aria-pressed="false" class="chip" onclick="setTeamSec('SUP',this)">Supervisor</button>
+    <button type="button" aria-pressed="false" class="chip" onclick="setTeamSec('MGR',this)">Manager</button>
   </div>
   <div id="teamList"></div></div>
 
