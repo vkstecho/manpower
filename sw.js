@@ -1,4 +1,4 @@
-importScripts('/js/notifications/push-shared.js?v=6.39-r48');
+importScripts('/js/notifications/push-shared.js?v=6.39-r49');
 
 /* Man Power — Service Worker v6.39
    Strategies:
@@ -9,23 +9,23 @@ importScripts('/js/notifications/push-shared.js?v=6.39-r48');
    - Keeps mp-integrity cache (session token) across version bumps
 */
 const SW_VERSION = '6.39';
-const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r48';
+const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r49';
 const KEEP_CACHES = new Set([CACHE, 'mp-integrity']);
 
 const PRECACHE = [
   './',
   './index.html',
   './app.html',
-  './css/readability.css?v=6.39-r48',
-  './css/app.css?v=6.39-r48',
-  './css/auth-contrast-r38.css?v=6.39-r48',
+  './css/readability.css?v=6.39-r49',
+  './css/app.css?v=6.39-r49',
+  './css/auth-contrast-r38.css?v=6.39-r49',
   './css/launch.css',
 './js/core/app.js',
-  './js/notifications/push-shared.js?v=6.39-r48',
-  './js/notifications/push-client.js?v=6.39-r48',
+  './js/notifications/push-shared.js?v=6.39-r49',
+  './js/notifications/push-client.js?v=6.39-r49',
   './js/core/app-core.js',
   './js/core/form-actions.js',
-  './js/auth/app-login.js?v=6.39-r48',
+  './js/auth/app-login.js?v=6.39-r49',
   './js/auth/app-login-device.js',
   './js/auth/app-session-auth.js',
   './js/session/app-session-nav.js',
@@ -40,7 +40,7 @@ const PRECACHE = [
   './js/session/pay-admin.js',
   './js/session/app-session-payment.js',
   './js/auth/app-login-session.js',
-  './js/schedule/app-schedule.js?v=6.39-r48',
+  './js/schedule/app-schedule.js?v=6.39-r49',
   './js/schedule/sched-admin-teams.js',
   './js/team/app-team.js',
   './js/team/app-team-import-core.js',
@@ -53,7 +53,7 @@ const PRECACHE = [
   './js/schedule/sched-auto-coverage.js',
   './js/team/app-team-import.js',
   './js/team/app-team-print.js',
-'./js/schedule/sched-offline-queue.js?v=6.39-r48',
+'./js/schedule/sched-offline-queue.js?v=6.39-r49',
   './js/config/firebase-init.js',
   './js/commercial/mp-commercial.js',
   './js/core/polyfill.js',
@@ -65,7 +65,7 @@ const PRECACHE = [
   './js/commercial/customer-care.js',
   './js/commercial/catalog.js',
   './js/commercial/launch-page.js',
-  './js/commercial/launch-analytics.js?v=6.39-r48',
+  './js/commercial/launch-analytics.js?v=6.39-r49',
   './js/commercial/launch-onboarding.js',
   './js/core/a11y.js',
   './js/schedule/sched-clipboard.js',
@@ -74,24 +74,24 @@ const PRECACHE = [
   './js/i18n/i18n_locale.js',
   './js/i18n/i18n_ml.js',
   './manifest.json',
-  './assets/vkslogo512.png?v=6.39-r48',
-  './assets/icon-180.png?v=6.39-r48',
-  './assets/icon-192.png?v=6.39-r48',
-  './assets/icon-512.png?v=6.39-r48',
-  './assets/icon-maskable-192.png?v=6.39-r48',
-  './assets/icon-maskable-512.png?v=6.39-r48',
-  './assets/mp-logo-transparent.png?v=6.39-r48',
-  './assets/og-manpower.png?v=6.39-r48',
-  './assets/manpower-wordmark-dark-background.png?v=6.39-r48',
-  './assets/favicon.ico?v=6.39-r48',
-  './assets/favicon-16.png?v=6.39-r48',
-  './assets/favicon-32.png?v=6.39-r48',
-  './assets/favicon-48.png?v=6.39-r48',
-  './assets/favicon-64.png?v=6.39-r48',
-  './assets/favicon-96.png?v=6.39-r48',
-  './assets/favicon-128.png?v=6.39-r48',
-  './assets/favicon-144.png?v=6.39-r48',
-  './assets/favicon-152.png?v=6.39-r48',
+  './assets/vkslogo512.png?v=6.39-r49',
+  './assets/icon-180.png?v=6.39-r49',
+  './assets/icon-192.png?v=6.39-r49',
+  './assets/icon-512.png?v=6.39-r49',
+  './assets/icon-maskable-192.png?v=6.39-r49',
+  './assets/icon-maskable-512.png?v=6.39-r49',
+  './assets/mp-logo-transparent.png?v=6.39-r49',
+  './assets/og-manpower.png?v=6.39-r49',
+  './assets/manpower-wordmark-dark-background.png?v=6.39-r49',
+  './assets/favicon.ico?v=6.39-r49',
+  './assets/favicon-16.png?v=6.39-r49',
+  './assets/favicon-32.png?v=6.39-r49',
+  './assets/favicon-48.png?v=6.39-r49',
+  './assets/favicon-64.png?v=6.39-r49',
+  './assets/favicon-96.png?v=6.39-r49',
+  './assets/favicon-128.png?v=6.39-r49',
+  './assets/favicon-144.png?v=6.39-r49',
+  './assets/favicon-152.png?v=6.39-r49',
   './myshift.html',
   './schedule.html',
   './leave.html',
@@ -335,7 +335,7 @@ self.addEventListener('push',event=>{
     try {payload=event.data?.json()?.data;} catch (_) {return;}
     if(!await MP_PUSH_SHARED.accept(payload).catch(()=>false)) return;
     await self.registration.showNotification(String(payload.title || 'ManPower').slice(0,120),{
-      body:String(payload.body || '').slice(0,200),icon:'/assets/icon-192.png?v=6.39-r48',
+      body:String(payload.body || '').slice(0,200),icon:'/assets/icon-192.png?v=6.39-r49',
       tag:'mp-push-'+payload.event,renotify:false,
       data:{binding:payload.binding,route:payload.route,...(payload.activation && {activation:payload.activation})}
     });
