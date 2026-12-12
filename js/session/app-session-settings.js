@@ -835,6 +835,10 @@ async function mpEnsureScheduleMonth(mk){
   const priorMonth = priorSchedules?.[mk];
   const uid = window._fbAuth?.currentUser?.uid;
   const month = await fbGet('schedules/'+mk);
+  if (month != null && (typeof month !== 'object' ||
+      Object.values(month).some(row => row != null && typeof row !== 'object'))) {
+    throw new Error('Invalid canonical schedule month');
+  }
   if (!uid || window._fbAuth?.currentUser?.uid !== uid) throw new Error('Firebase account changed');
   if (_cache.schedules !== priorSchedules || _cache.schedules?.[mk] !== priorMonth) {
     return _cache.schedules?.[mk] || null;
