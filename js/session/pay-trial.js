@@ -7,6 +7,7 @@ function _invalidateCommercialEntitlement() {
   _commercialRequest = null;
   window._verifiedCommercialEntitlement = null;
   window._userPaymentPaidUntil = null;
+  document.dispatchEvent(new Event('mp-entitlement-invalidated'));
 }
 document.addEventListener('mp-firebase-auth',event=>{
   if (_commercialUid !== event.detail?.uid) {
@@ -26,6 +27,7 @@ function _loadCommercialEntitlement() {
         typeof entitlement.enabled !== 'boolean') return null;
     const verified = {...entitlement,uid:user.uid,identity,checkedAt:Date.now()};
     window._verifiedCommercialEntitlement = verified;
+    document.dispatchEvent(new Event('mp-entitlement-reloaded'));
     SESSION.paymentPaidUntil = verified.paidUntil;
     SESSION.paidUntil = verified.paidUntil;
     SESSION.paymentSource = verified.source;
