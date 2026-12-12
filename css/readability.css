@@ -133,3 +133,28 @@ body.light #schedTbl .count-total td.ecol { background-color:#0f172a!important }
   outline: 2px solid var(--text);
   outline-offset: -3px;
 }
+
+/* Shared actions and readable numbers in the roster and time-off views. */
+:root { --ui-action:#ffedd5; --ui-action-bg:#71340e; --ui-action-border:#fdba74 }
+body.light { --ui-action:#7c2d12; --ui-action-bg:#fff7ed; --ui-action-border:#9a3412 }
+.ms-dl-bar .mp-download-action {
+  flex:1 1 9rem; min-height:44px; padding:.625rem .75rem; border-radius:.625rem;
+  border:1px solid var(--ui-action-border); background:var(--ui-action-bg); color:var(--ui-action);
+  font:650 var(--ui-body)/1.45 var(--ui-font); cursor:pointer
+}
+#tab-schedule .sched-nav button, #tab-schedule #customRangeBtn { min-height:44px!important; min-width:44px }
+#tab-schedule .sched-nav .sched-lbl, #tab-myshift .ms-cal-wrap { font-variant-numeric:tabular-nums }
+#tab-schedule .leg { font-size:var(--ui-label); line-height:1.5 }
+:is(#tab-schedule,#tab-myshift,#compOffModal) :is(button,input):focus-visible {
+  outline:3px solid var(--text); outline-offset:-3px
+}
+#compOffModal label { display:block; font:650 var(--ui-body)/1.5 var(--ui-font); color:var(--text) }
+#compOffModal #coHeading { font:700 1.25rem/1.4 var(--ui-font)!important }
+#compOffModal .co-date-card { text-align:start; font-family:inherit; min-height:44px }
+#compOffModal[data-co-theme] :is(#coManualDateInput,#coReasonText) {
+  background:var(--card)!important; color:var(--text)!important; font:400 1rem/1.5 var(--ui-font)!important;
+  max-width:100%; box-sizing:border-box
+}
+#compOffModal input::placeholder { color:var(--ui-secondary); opacity:1 }
+#coDateError { padding:.5rem .75rem; background:var(--ui-alert-bg); color:var(--ui-alert); border-inline-start:3px solid currentColor }
+#compOffModal [aria-invalid=true] { border-color:var(--ui-alert)!important }

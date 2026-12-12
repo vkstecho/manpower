@@ -1493,6 +1493,8 @@ async function openCompOffDetails(empId, empName, coDate, currentShift){
   modalDiv.id='compOffModal';
   modalDiv.className='mp-comp-off-dialog';
   const coLight = document.body.classList.contains('light') || document.documentElement.classList.contains('light') || document.body.dataset.theme==='light' || document.documentElement.dataset.theme==='light';
+  modalDiv.setAttribute('role','dialog');
+  modalDiv.setAttribute('aria-labelledby','coHeading');
   modalDiv.dataset.coTheme=coLight?'light':'dark';
   if(!document.getElementById('mpCoThemeStyle')){
     const st=document.createElement('style');st.id='mpCoThemeStyle';st.textContent=`
@@ -1516,8 +1518,8 @@ async function openCompOffDetails(empId, empName, coDate, currentShift){
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px">
         <div style="width:42px;height:42px;background:#713f12;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900;color:#fde68a;flex-shrink:0">CO</div>
         <div>
-          <div style="font-size:18px;font-weight:900;color:#fff">Comp Off Details</div>
-          <div style="font-size:14px;color:#94a3b8;font-weight:600">${empName} · ${coDateFmt}</div>
+          <div style="font-size:18px;font-weight:900;color:#fff" id="coHeading">${L('प्रतिपूरक अवकाश','Comp-Off details')}</div>
+          <div style="font-size:14px;color:#94a3b8;font-weight:600">${escHtml(empName)} · ${coDateFmt}</div>
         </div>
       </div>
 
@@ -1528,26 +1530,28 @@ async function openCompOffDetails(empId, empName, coDate, currentShift){
         <input type="hidden" id="coWorkedIsHoli" value="">
         <input type="hidden" id="coWorkedHoliName" value="">
         <div id="coDateCards" style="display:flex;flex-direction:column;gap:6px;max-height:180px;overflow-y:auto;padding:2px">
-          ${dateOpts.map(o=>`<div class="co-date-card" onclick="selectCoDate(this,'${o.ds}',${o.isHoli},'${escHtml((o.holiName||'').replace(/'/g,'\\&#39;'))}',${o.isWoff})" data-val="${o.ds}"
+          ${dateOpts.map(o=>`<button type="button" aria-pressed="false" class="co-date-card" onclick="selectCoDate(this,'${o.ds}',${o.isHoli},'${escHtml((o.holiName||'').replace(/'/g,'\\&#39;'))}',${o.isWoff})" data-val="${o.ds}"
             style="padding:14px 16px;border-radius:12px;border:2px solid #475569;background:#0f172a;cursor:pointer;display:flex;align-items:center;gap:12px;transition:all .15s">
             <span style="font-size:22px;flex-shrink:0">${o.isHoli?'🎉':'📅'}</span>
-            <div>
+            <span>
               <span style="font-size:16px !important;font-weight:900 !important;color:#fde68a !important;display:block">${escHtml(o.isHoli?o.holiName:'W-OFF')} — ${escHtml(o.label.split('(')[0].trim())}</span>
               <span style="font-size:14px !important;color:#22c55e !important;font-weight:700;display:block;margin-top:3px">✅ ${o.shift} Shift worked</span>
-            </div>
-          </div>`).join('')}
-          <div class="co-date-card" onclick="selectCoDate(this,'OTHER',false,'',false)" data-val="OTHER"
+            </span>
+          </button>`).join('')}
+          <button type="button" aria-pressed="false" class="co-date-card" onclick="selectCoDate(this,'OTHER',false,'',false)" data-val="OTHER"
             style="padding:14px 16px;border-radius:12px;border:2px solid #475569;background:#0f172a;cursor:pointer;display:flex;align-items:center;gap:12px">
             <span style="font-size:22px">📝</span>
-            <span style="font-size:16px !important;font-weight:800 !important;color:#cbd5e1 !important">Other (manually enter)</span>
-          </div>
+            <span style="font-size:16px !important;font-weight:800 !important;color:#cbd5e1 !important">${L('अन्य तारीख चुनें','Choose another date')}</span>
+          </button>
         </div>
         <div id="coManualDate" style="display:none;margin-top:8px">
-          <input type="date" id="coManualDateInput" style="width:100%;padding:12px;border-radius:10px;background:#0f172a !important;border:1.5px solid #475569;color:#fff !important;font-size:15px" min="${(()=>{const x=new Date(String(coDate)+'T12:00:00');x.setDate(x.getDate()-lookbackDays);return [x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-')})()}" max="${(()=>{const x=new Date(String(coDate)+'T12:00:00');x.setDate(x.getDate()-1);return [x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-')})()}">
+          <label for="coManualDateInput">${L("काम की तारीख","Date worked")}</label>
+          <input type="date" aria-describedby="coDateError" id="coManualDateInput" style="width:100%;padding:12px;border-radius:10px;background:#0f172a !important;border:1.5px solid #475569;color:#fff !important;font-size:15px" min="${(()=>{const x=new Date(String(coDate)+'T12:00:00');x.setDate(x.getDate()-lookbackDays);return [x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-')})()}" max="${(()=>{const x=new Date(String(coDate)+'T12:00:00');x.setDate(x.getDate()-1);return [x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-')})()}">
         </div>
       </div>
 
-      <div style="font-size:14px;font-weight:800;color:#e2e8f0;letter-spacing:.5px;margin-bottom:8px">${typeof L==='function'?L('कारण *','Reason *'):'Reason *'}</div>
+      <p id="coDateError" role="alert" hidden></p>
+      <label for="coReasonText">${L('कारण','Reason')}</label>
       <div id="coReasonArea" style="margin-bottom:14px">
         <div id="coReasonBtns" style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:8px">
           <button onclick="selectCoReason(this,(typeof L==='function'?L((typeof L==='function'?L('W-Off पर बुलाया गया','Called on weekly off'):'Called on weekly off'),'Called on weekly off'):'Called on weekly off'))" style="padding:10px 14px;border-radius:10px;border:1.5px solid #475569;background:#0f172a;color:#e2e8f0;font-size:14px;font-weight:700;cursor:pointer">🔔 ${typeof L==='function'?L('W-Off पर बुलाया','Called on Weekly Off'):'Called on Weekly Off'}</button>
@@ -1562,18 +1566,26 @@ async function openCompOffDetails(empId, empName, coDate, currentShift){
 
       <div style="display:flex;gap:10px">
         <button onclick="document.getElementById('compOffModal')?.remove()" style="flex:1;padding:13px;border-radius:10px;border:1px solid #334155;background:none;color:#64748b;font-size:14px;cursor:pointer">${typeof L==='function'?L('रद्द करें','Cancel'):'Cancel'}</button>
-        <button onclick="confirmCompOff('${empId}','${empName}','${coDate}','${currentShift}')" style="flex:2;padding:13px;border-radius:10px;border:none;background:linear-gradient(135deg,#713f12,#92400e);color:#fde68a;font-size:14px;font-weight:900;cursor:pointer">${typeof L==='function'?L('✅ C-Off Mark करें','✅ Mark C-Off'):'✅ Mark C-Off'}</button>
+        <button id="coConfirm" style="flex:2;padding:13px;border-radius:10px;border:none;background:linear-gradient(135deg,#713f12,#92400e);color:#fde68a;font-size:14px;font-weight:900;cursor:pointer">${typeof L==='function'?L('✅ C-Off Mark करें','✅ Mark C-Off'):'✅ Mark C-Off'}</button>
       </div>
     </div>`;
+  modalDiv.querySelector('#coConfirm').onclick = () => confirmCompOff(empId, empName, coDate, currentShift);
+  modalDiv.querySelector('#coManualDateInput').oninput = () => {
+    clearCoDateError();
+    updateCoSummary();
+  };
   document.body.appendChild(modalDiv);
 }
 
 function selectCoDate(card, val, isHoli, holiName, isWoff){
+  clearCoDateError();
   // Deselect all
   document.querySelectorAll('.co-date-card').forEach(c=>{
+    c.setAttribute('aria-pressed','false');
     c.classList.remove('co-selected'); c.style.borderColor=''; c.style.background='';
   });
   // Select this one
+  card.setAttribute('aria-pressed','true');
   card.classList.add('co-selected');
   document.getElementById('coWorkedDate').value = val;
   // Store metadata in hidden fields so confirmCompOff/updateCoSummary can read them
@@ -1632,12 +1644,19 @@ function updateCoSummary(){
     const holiName = document.getElementById('coWorkedHoliName')?.value || '';
     const wdFmt = new Date(workedDate).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
     summaryEl.style.display='block';
-    summaryEl.innerHTML=`<b>📋 C-Off Summary:</b><br>
-      ${typeof L==='function'?L('काम किया: ','Worked: '):'Worked: '}${isHoli?'🎉 '+holiName+' — ':'📅 W-OFF — '}${wdFmt}<br>
-      ${reason?((typeof L==='function'?L('कारण: ','Reason: '):'Reason: ')+reason):''}`;
+    summaryEl.innerHTML=`<b>${L('प्रतिपूरक अवकाश का विवरण','Comp-Off summary')}</b><br>
+      ${typeof L==='function'?L('काम किया: ','Worked: '):'Worked: '}${isHoli?'🎉 '+escHtml(holiName)+' — ':'📅 W-OFF — '}${wdFmt}<br>
+      ${reason?((typeof L==='function'?L('कारण: ','Reason: '):'Reason: ')+escHtml(reason)):''}`;
   } else {
     summaryEl.style.display='none';
   }
+}
+
+function clearCoDateError(){
+  const error = document.getElementById('coDateError');
+  error.hidden = true;
+  error.textContent = '';
+  document.querySelector('#compOffModal [aria-invalid]')?.removeAttribute('aria-invalid');
 }
 
 function confirmCompOff(empId, empName, coDate, currentShift){
@@ -1645,16 +1664,21 @@ function confirmCompOff(empId, empName, coDate, currentShift){
   let workedDate = sel?.value==='OTHER' ? (document.getElementById('coManualDateInput')?.value||'') : sel?.value||'';
   const reason = document.getElementById('coReasonText')?.value?.trim()||'';
   const allowedDays=_mpCompOffLookbackDays();
-  if(!_mpCoDutyDateAllowed(workedDate,coDate,allowedDays)){
-    alert(typeof L==='function'?L('C-Off के लिए काम की तारीख पिछले '+allowedDays+' दिनों में और C-Off की तारीख से पहले होनी चाहिए।','Duty date must be within '+allowedDays+' days before the C-Off date.'):'Duty date is outside the permitted C-Off window.');
+  if (!workedDate || !_mpCoDutyDateAllowed(workedDate,coDate,allowedDays)) {
+    const error = document.getElementById('coDateError');
+    error.textContent = !workedDate
+      ? L('काम की तारीख चुनें।','Select the date worked.')
+      : L('अवकाश की तारीख से पहले के '+allowedDays+' दिनों में काम की तारीख चुनें।',
+          'Choose a date in the '+allowedDays+' days before the Comp-Off date.');
+    error.hidden = false;
+    const control = sel.value === 'OTHER' ? document.getElementById('coManualDateInput') :
+      document.querySelector('#coDateCards button');
+    control.setAttribute('aria-invalid','true');
+    control.setAttribute('aria-describedby','coDateError');
+    control.focus();
     return;
   }
 
-  
-  if(!workedDate||workedDate==='OTHER'){
-    alert(typeof L==='function'?L('कृपया वो दिन चुनें जब काम किया था','Please select the day they worked'):'Please select the day they worked'); return;
-  }
-  
   // Get holiday name if applicable (stored in hidden field by selectCoDate)
   const holiName = document.getElementById('coWorkedHoliName')?.value || null;
   
