@@ -79,3 +79,29 @@ test('approval looks up known keys before legacy discovery and stops on read fai
     assert.equal(result?.name,denied?undefined:'Fixture');
   }
 });
+
+test('a size-limited history batch retries smaller canonical reads in original order', async () => {
+  const sizes = [];
+  const read = reader('synthetic', async (name, request) => {
+    assert.equal(name, 'readRosterData');
+    const paths = request.paths || [request.path];
+    sizes.push(paths.length);
+    if (paths.length > 2) {
+      throw Object.assign(new Error('fixture size limit'), {code:'functions/resource-exhausted'});
+    }
+    const values = paths.map(path => path.join('/'));
+    return request.paths ? {values} : {value:values[0]};
+  });
+  const paths = ['shiftHistory','schedules','overrides','shiftCellMeta','leaves'].map(key => [key]);
+  const results = await Promise.all(paths.map(read));
+  assert.deepEqual(results.map(row => row.val()), paths.map(path => path[0]));
+  assert.deepEqual(sizes, [5,3,2,1,2]);
+});
+
+test('an unchanged-only response cannot replace canonical data on an uncertified scope', async () => {
+  let response = {unchanged:true};
+  const read = reader('synthetic', async () => response);
+  await assert.rejects(read(['schedules','2025_12']), /Incomplete roster response/);
+  response = {value:{employee:['N']}};
+  assert.deepEqual((await read(['schedules','2025_12'])).val(), response.value);
+});
