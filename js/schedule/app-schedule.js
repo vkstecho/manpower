@@ -743,15 +743,9 @@ function _mpCalcStepBar(step){
     _mpT('इंजीनियरिंग','Engineering'),
     _mpT('सारांश','Summary')
   ];
-  return '<div style="display:flex;gap:4px;margin-bottom:14px;flex-wrap:wrap">'+labels.map(function(lb,i){
-    var on = i===step;
-    var done = i<step;
-    return '<div style="flex:1;min-width:48px;text-align:center;padding:6px 4px;border-radius:8px;font-size:10px;font-weight:800;'+
-      (on?'background:rgba(249,115,22,.2);color:#fb923c;border:1px solid rgba(249,115,22,.45)':
-        done?'background:rgba(34,197,94,.12);color:#4ade80;border:1px solid rgba(34,197,94,.25)':
-        'background:var(--card2);color:var(--muted2);border:1px solid var(--border2)')+'">'+
-      (i+1)+'. '+lb+'</div>';
-  }).join('')+'</div>';
+  return '<ol class="mp-guide-steps">'+labels.map(function(label,index){
+    return '<li'+(index===step?' aria-current="step"':'')+'>'+label+'</li>';
+  }).join('')+'</ol>';
 }
 
 function _mpCalcRender(){
@@ -785,7 +779,8 @@ function _mpCalcRender(){
       '<div style="font-size:12px;color:var(--muted2);margin-bottom:10px;line-height:1.5">'+T('Excel से मशीन नाम लोड हुए। हर प्रकार की मशीन के लिए संख्या और प्रति शिफ्ट लोग भरें। कुछ मशीनों पर कम लोग लग सकते हैं।','Machine names loaded from your Excel. For each type enter how many machines and people needed per machine per shift.')+'</div>';
     st.machines.forEach(function(m,i){
       body += '<div style="padding:10px;border-radius:10px;border:1px solid var(--border2);background:var(--card2);margin-bottom:8px">'+
-        '<input class="inp-field" id="mpW_mcName_'+i+'" value="'+String(m.name||'').replace(/"/g,'&quot;')+'" placeholder="'+T('मशीन नाम','Machine name')+'" style="margin-bottom:6px">'+
+        '<label for="mpW_mcName_'+i+'">'+T('मशीन नाम','Machine name')+'</label>'+
+        '<input class="inp-field" type="text" inputmode="text" id="mpW_mcName_'+i+'" value="'+String(m.name||'').replace(/"/g,'&quot;')+'" placeholder="'+T('मशीन नाम','Machine name')+'" style="margin-bottom:6px">'+
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
         '<div><div style="font-size:10px;font-weight:700;color:var(--muted2);margin-bottom:4px">'+T('संख्या','Count')+'</div>'+
         '<input class="inp-field" type="number" id="mpW_mcCount_'+i+'" min="0" value="'+m.count+'" inputmode="numeric"></div>'+

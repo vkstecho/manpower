@@ -158,3 +158,14 @@ body.light { --ui-action:#7c2d12; --ui-action-bg:#fff7ed; --ui-action-border:#9a
 #compOffModal input::placeholder { color:var(--ui-secondary); opacity:1 }
 #coDateError { padding:.5rem .75rem; background:var(--ui-alert-bg); color:var(--ui-alert); border-inline-start:3px solid currentColor }
 #compOffModal [aria-invalid=true] { border-color:var(--ui-alert)!important }
+
+.mp-guide-steps {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));
+  gap:.25rem; padding:0; margin:0 0 1rem; list-style-position:inside;
+  font:550 var(--ui-label)/1.5 var(--ui-font); color:var(--text)
+}
+.mp-guide-steps li { padding:.375rem .5rem; border:1px solid var(--border2); border-radius:.5rem }
+.mp-guide-steps [aria-current=step] {
+  color:var(--ui-action); background:var(--ui-action-bg);
+  border:2px solid var(--ui-action-border); font-weight:700
+}

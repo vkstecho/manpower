@@ -1546,7 +1546,7 @@ async function openCompOffDetails(empId, empName, coDate, currentShift){
         </div>
         <div id="coManualDate" style="display:none;margin-top:8px">
           <label for="coManualDateInput">${L("काम की तारीख","Date worked")}</label>
-          <input type="date" aria-describedby="coDateError" id="coManualDateInput" style="width:100%;padding:12px;border-radius:10px;background:#0f172a !important;border:1.5px solid #475569;color:#fff !important;font-size:15px" min="${(()=>{const x=new Date(String(coDate)+'T12:00:00');x.setDate(x.getDate()-lookbackDays);return [x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-')})()}" max="${(()=>{const x=new Date(String(coDate)+'T12:00:00');x.setDate(x.getDate()-1);return [x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-')})()}">
+          <input type="date" aria-describedby="coDateError" id="coManualDateInput" style="width:100%;padding:12px;border-radius:10px;background:#0f172a;border:1.5px solid #475569;color:#fff;font-size:15px" min="${(()=>{const x=new Date(String(coDate)+'T12:00:00');x.setDate(x.getDate()-lookbackDays);return [x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-')})()}" max="${(()=>{const x=new Date(String(coDate)+'T12:00:00');x.setDate(x.getDate()-1);return [x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-')})()}">
         </div>
       </div>
 
@@ -1559,7 +1559,7 @@ async function openCompOffDetails(empId, empName, coDate, currentShift){
           <button onclick="selectCoReason(this,(typeof L==='function'?L('Extra shift ली','Took extra shift'):'Took extra shift'))" style="padding:10px 14px;border-radius:10px;border:1.5px solid #475569;background:#0f172a;color:#e2e8f0;font-size:14px;font-weight:700;cursor:pointer">⏰ Extra Shift</button>
           <button onclick="selectCoReason(this,'Emergency duty')" style="padding:10px 14px;border-radius:10px;border:1.5px solid #475569;background:#0f172a;color:#e2e8f0;font-size:14px;font-weight:700;cursor:pointer">🚨 Emergency</button>
         </div>
-        <input id="coReasonText" placeholder="${typeof L==='function'?L('या कारण लिखें...','Or write reason...'):'Or write reason...'}" style="width:100%;padding:12px;border-radius:10px;background:#0f172a !important;border:1.5px solid #475569;color:#fff !important;font-size:15px;box-sizing:border-box;font-weight:600">
+        <input id="coReasonText" placeholder="${typeof L==='function'?L('या कारण लिखें...','Or write reason...'):'Or write reason...'}" style="width:100%;padding:12px;border-radius:10px;background:#0f172a;border:1.5px solid #475569;color:#fff;font-size:15px;box-sizing:border-box;font-weight:600">
       </div>
 
       <div id="coSummary" style="display:none;background:rgba(113,63,18,.15);border:1px solid rgba(253,230,138,.2);border-radius:10px;padding:12px;margin-bottom:16px;font-size:12px;color:#fde68a;line-height:1.7"></div>
