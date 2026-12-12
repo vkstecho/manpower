@@ -26,7 +26,9 @@
     dmy:'Day / month / year', mdy:'Month / day / year', review:'Check before continuing', matchedDates:'View detected date columns',
     skipDuplicates:'Continue without the duplicate date columns',
     show:'Show my roster', imported:'Imported roster', draft:'Next-month draft', editMapping:'Edit column choices', generate:'Draft next month',
-    showImported:'Back to imported roster', viewMonth:'View month', draftLabel:'Draft only. Check it before use.',
+    showImported:'Back to imported roster', viewMonth:'Source month',
+    draftPeriod:(source,target)=>`Use ${source} to draft ${target}.`,
+    draftNoAssignments:'No shifts could be drafted from this month. Try another source month or a roster with more consistent shift history. The imported roster is unchanged.', draftLabel:'Draft only. Check it before use.',
     draftLimits:'This demo uses patterns in the workbook. It does not check machine staffing, labour rules, or future leave. Nothing is published or shared.',
     gridTip:'Scroll sideways for more dates. A dash is an empty or unassigned shift.',
     previous:'Previous employees', next:'Next employees',
@@ -55,10 +57,10 @@
     base_month_required:'Some date headings need a roster month to determine the calendar date.',
     header_ambiguous:'Multiple rows look like date headers. Check the header row before continuing.',
     ignored_rows:'Rows without a usable employee name were skipped.',
-    unknown_shift_codes:'Some cells contain unfamiliar codes. They are shown as entered but not used in the next-month draft.',
+    unknown_shift_codes:'Some cells contain unfamiliar codes. They stay visible in the imported roster. The draft leaves affected weekdays unassigned.',
     no_shift_values:'No shift values were found under the selected dates.',
     draft_unassigned:'Some draft shifts were left blank because there was not enough usable history.',
-    draft_no_history:'Some employees have no usable pattern in the latest imported month.',
+    draft_no_history:'Some employees have no usable pattern in the selected source month.',
     invalid_header:'Enter a header row within this worksheet.',
     invalid_name:'Select a usable employee-name column.',
     invalid_dates:'Review the date columns and try again.',
@@ -86,7 +88,9 @@
     dmy:'दिन / महीना / वर्ष', mdy:'महीना / दिन / वर्ष', review:'आगे बढ़ने से पहले जाँचें', matchedDates:'पहचाने गए तारीख कॉलम देखें',
     skipDuplicates:'दोहराए गए तारीख कॉलम के बिना आगे बढ़ें',
     show:'मेरा रोस्टर दिखाएँ', imported:'इम्पोर्ट किया गया रोस्टर', draft:'अगले महीने का ड्राफ्ट', editMapping:'कॉलम बदलें', generate:'अगले महीने का ड्राफ्ट बनाएँ',
-    showImported:'इम्पोर्ट किया रोस्टर देखें', viewMonth:'महीना देखें', draftLabel:'यह ड्राफ्ट है। इस्तेमाल से पहले जाँचें।',
+    showImported:'इम्पोर्ट किया रोस्टर देखें', viewMonth:'स्रोत महीना',
+    draftPeriod:(source,target)=>`${source} की शिफ्ट से ${target} का ड्राफ्ट बनाएँ।`,
+    draftNoAssignments:'इस महीने से कोई शिफ्ट तय नहीं हो सकी। दूसरा महीना या अधिक नियमित शिफ्ट वाला रोस्टर आज़माएँ। इम्पोर्ट किया गया रोस्टर नहीं बदला है।', draftLabel:'यह ड्राफ्ट है। इस्तेमाल से पहले जाँचें।',
     draftLimits:'यह डेमो फ़ाइल में दिखे पैटर्न इस्तेमाल करता है। यह मशीन की स्टाफिंग, श्रम नियम या भविष्य की छुट्टियाँ नहीं जाँचता। कुछ भी प्रकाशित या साझा नहीं किया जाता।',
     gridTip:'और तारीखें देखने के लिए बगल में स्क्रॉल करें। डैश का मतलब शिफ्ट खाली है या तय नहीं है।',
     previous:'पिछले कर्मचारी', next:'अगले कर्मचारी',
@@ -115,10 +119,10 @@
     base_month_required:'कुछ शीर्षकों की पूरी तारीख तय करने के लिए रोस्टर का महीना ज़रूरी है।',
     header_ambiguous:'एक से अधिक पंक्तियाँ तारीख का शीर्षक लगती हैं। आगे बढ़ने से पहले जाँचें।',
     ignored_rows:'जिन पंक्तियों में उपयोग योग्य नाम नहीं था, उन्हें छोड़ दिया गया।',
-    unknown_shift_codes:'कुछ शिफ्ट कोड पहचाने नहीं गए। वे जैसे हैं वैसे दिखेंगे, लेकिन ड्राफ्ट में इस्तेमाल नहीं होंगे।',
+    unknown_shift_codes:'कुछ शिफ्ट कोड पहचाने नहीं गए। वे इम्पोर्ट किए गए रोस्टर में दिखेंगे। ड्राफ्ट में उनसे जुड़े सप्ताह के दिन खाली रहेंगे।',
     no_shift_values:'चुनी हुई तारीखों के नीचे शिफ्ट नहीं मिली।',
     draft_unassigned:'पर्याप्त उपयोग योग्य इतिहास न होने से ड्राफ्ट में कुछ शिफ्ट खाली रखी गईं।',
-    draft_no_history:'कुछ कर्मचारियों के लिए इम्पोर्ट किए गए सबसे नए महीने में उपयोग योग्य पैटर्न नहीं मिला।',
+    draft_no_history:'कुछ कर्मचारियों के लिए चुने गए स्रोत महीने में उपयोग योग्य पैटर्न नहीं मिला।',
     invalid_header:'वर्कशीट के अंदर की शीर्षक पंक्ति डालें।',
     invalid_name:'कर्मचारी के नाम का सही कॉलम चुनें।',
     invalid_dates:'तारीख के कॉलम जाँचें और फिर कोशिश करें।',
@@ -147,6 +151,7 @@
   let page = 0;
   let sampleActive = false;
   let errorCode = '';
+  let generationCode = '';
   let busy = false;
   const PAGE_SIZE = 30;
 
@@ -188,6 +193,11 @@
     errorCode = code;
     $('error').hidden = !code;
     $('error').textContent = code ? t(code) : '';
+  }
+  function setGenerationStatus(code = '') {
+    generationCode = code;
+    $('generation-status').hidden = !code;
+    $('generation-status').textContent = code ? t(code) : '';
   }
   function setBusy(value) {
     busy = value;
@@ -255,7 +265,7 @@
     page = 0;
     $('roster-file').value = $('header-row').value = $('base-month').value = $('date-order').value = '';
     ['roster-grid','roster-sheet','name-column','month-picker','date-list'].forEach(id => $(id).replaceChildren());
-    ['map-summary','grid-summary','draft-summary','page-summary'].forEach(id => $(id).textContent = '');
+    ['map-summary','grid-summary','draft-summary','draft-period','page-summary'].forEach(id => $(id).textContent = '');
     ['map-warnings','import-warnings'].forEach(id => {
       $(id).hidden = true;
       $(id).querySelector('ul').replaceChildren();
@@ -265,6 +275,7 @@
     $('duplicate-confirm').hidden = true;
     $('date-settings').open = $('date-preview').open = false;
     setError();
+    setGenerationStatus();
     setBusy(false);
     setStage('file',focus);
   }
@@ -417,6 +428,13 @@
       [...new Set(roster.dates.map(d=>d.slice(0,7)))].sort().reverse().forEach(value => appendOption($('month-picker'),value,monthLabel(value)));
       $('month-picker').value = selected;
     }
+    let target = draftActive ? draft.month : '';
+    if (!draftActive) {
+      try { target = E.nextMonth(selected); } catch {}
+    }
+    $('draft-period').textContent = target
+      ? t('draftPeriod')(monthLabel(draftActive ? draft.sourceMonth : selected),monthLabel(target)) : t('invalid_month');
+    $('make-draft').disabled = !target;
     $('grid-summary').textContent = t('importedInfo')(active.employees.length, dates.length, monthLabel(selected));
     warnings('import-warnings', active.warnings);
     if (draftActive) {
@@ -507,6 +525,7 @@
   $('show-roster').addEventListener('click',()=>{
     if (!mapping || $('show-roster').disabled) return;
     setError();
+    setGenerationStatus();
     try {
       roster = E.importRoster(rows, {...options(), headerRow:mapping.headerRow, nameColumn:Number($('name-column').value), dateColumns:mapping.dateColumns});
       draft = null;
@@ -519,25 +538,31 @@
     } catch(e) { setError(e?.code || 'unexpected'); }
   });
   $('make-draft').addEventListener('click',()=>{
-    if (!roster) return;
-    setError();
+    if (!roster || $('make-draft').disabled) return;
+    setGenerationStatus();
     try {
-      draft = E.generateNext(roster);
+      const result = E.generateNext(roster,month);
+      if (!result.summary.generated) {
+        setGenerationStatus('draftNoAssignments');
+        return;
+      }
+      draft = result;
       draftActive = true;
       page = 0;
       renderRoster();
       $('result-title').focus();
-    } catch (e) { setError(e?.code || 'invalid_roster'); }
+    } catch (e) { setGenerationStatus(e?.code || 'invalid_roster'); }
   });
   $('show-imported').addEventListener('click',()=>{
     draftActive = false;
     page = 0;
     setError();
+    setGenerationStatus();
     renderRoster();
     $('result-title').focus();
   });
   $('edit-map').addEventListener('click',()=>{setError();setStage('mapping');});
-  $('month-picker').addEventListener('change',()=>{month=$('month-picker').value; page=0; renderRoster();});
+  $('month-picker').addEventListener('change',()=>{month=$('month-picker').value; page=0; setGenerationStatus(); renderRoster();});
   $('prev-page').addEventListener('click',()=>{if (page) {page--; renderRoster();}});
   $('next-page').addEventListener('click',()=>{page++;renderRoster();});
   ['reset-mapping','reset-result'].forEach(id=>$(id).addEventListener('click',()=>reset()));
@@ -551,6 +576,7 @@
     if (sampleActive && $('roster-sheet').options.length) $('roster-sheet').options[0].textContent = t('sampleSheet');
     if ($('name-column').options.length) $('name-column').options[0].textContent = t('pickName');
     setError(errorCode);
+    setGenerationStatus(generationCode);
     setBusy(busy);
     if (stage === 'mapping') {
       if (!mapping && !busy && rows.length) $('map-summary').textContent = t('invalid_header');

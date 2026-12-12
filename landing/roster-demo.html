@@ -91,10 +91,12 @@
       <p id="grid-summary" class="note"></p>
       <div class="warning" id="import-warnings" hidden><strong data-text="review">Check before continuing</strong><ul></ul></div>
       <div class="actions toolbar">
-        <button type="button" class="button primary" id="make-draft" data-text="generate">Draft next month</button>
+        <label id="month-filter"><span data-text="viewMonth">Source month</span><select id="month-picker" aria-describedby="draft-period"></select></label>
+        <button type="button" class="button primary" id="make-draft" aria-describedby="draft-period" data-text="generate">Draft next month</button>
         <button type="button" class="button" id="show-imported" data-text="showImported" hidden>Back to imported roster</button>
-        <label id="month-filter"><span data-text="viewMonth">View month</span><select id="month-picker"></select></label>
       </div>
+      <p id="draft-period" class="note" role="status"></p>
+      <p id="generation-status" class="note" role="status" hidden></p>
       <div class="notice" id="draft-note" hidden>
         <strong data-text="draftLabel">Draft only. Check it before use.</strong>
         <p id="draft-summary" role="status"></p>

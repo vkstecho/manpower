@@ -140,3 +140,31 @@ test('bounds raw grids and employee counts, rejects invalid manual mappings',()=
   const bulk=[['Name','2026-12-01'],...Array.from({length:501},(_,i)=>['Fixture Operator '+i,'A'])];
   assert.throws(()=>demo.importRoster(bulk),{code:'too_many_employees'});
 });
+
+test('a future placeholder never advances the default source or borrows older shifts for an empty chosen month',()=>{
+  const dec=daysIn(2026,12,31).slice(11);
+  const roster=demo.importRoster([['Name',...dec,'2027-01-01'],['Fixture Operator',...dec.map(()=> 'A'),'TBD']]);
+  assert.equal(roster.latestMonth,'2026-12');
+  assert.equal(roster.employees[0].shifts.at(-1),'TBD');
+  const proposed=demo.generateNext(roster);
+  assert.equal(proposed.sourceMonth,'2026-12');
+  assert.equal(proposed.month,'2027-01');
+  assert.equal(proposed.summary.generated,31);
+  const explicit=demo.generateNext(roster,'2027-01');
+  assert.equal(explicit.month,'2027-02');
+  assert.equal(explicit.summary.generated,0);
+  assert.throws(()=>demo.generateNext(roster,'2026-11'),{code:'invalid_month'});
+});
+
+test('an unfamiliar weekday code prevents both rotation and stable fallback from filling that weekday',()=>{
+  const dec=daysIn(2026,12,31);
+  const roster=demo.importRoster([['Name',...dec],['Fixture Operator',...dec.map(d=>{
+    if (d==='2026-12-26') return 'A2';
+    return new Date(d).getUTCDay()===6?'O':'A';
+  })]]);
+  const proposed=demo.generateNext(roster);
+  assert.equal(roster.employees[0].shifts[25],'A2');
+  assert.equal(proposed.summary.weeklyOff,0);
+  assert.equal(proposed.summary.blank,5);
+  assert.ok(proposed.dates.every((d,i)=>proposed.employees[0].shifts[i]===(new Date(d).getUTCDay()===6?'':'A')));
+});

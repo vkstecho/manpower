@@ -270,6 +270,8 @@
     return {value:raw,known:false};
   }
 
+  const isEvidence = code => ordinary.has(code) || code === 'O';
+
   function importRoster(rows, options={}) {
     verifyGrid(rows);
     const detection=detect(rows,options);
@@ -291,7 +293,7 @@
     }).sort((a,b)=>a.date.localeCompare(b.date));
     const dates=cols.map(col=>col.date);
     const employees=[], warnings=detection.warnings.filter(x=>!['ambiguous_name','name_not_found','no_dates','header_ambiguous'].includes(x.code));
-    let skipped=0, unknown=0, observed=0, lastPopulated=-1;
+    let skipped=0, unknown=0, observed=0, lastPopulated=-1, lastEvidence=-1;
     for (let i=r+1;i<rows.length;i++) {
       const row=rows[i], person=shortText(row[name],121);
       if (!isPersonName(person) || exactNames.has(words(person))) {
@@ -302,6 +304,7 @@
         const normalized=normalizeShift(row[col.column]);
         if (!normalized.known) unknown++;
         if (normalized.value) {observed++;lastPopulated=Math.max(lastPopulated,index);}
+        if (isEvidence(normalized.value)) lastEvidence=Math.max(lastEvidence,index);
         return normalized.value;
       });
       if (employees.length>=limits.employees) fail('too_many_employees');
@@ -313,7 +316,7 @@
     if (skipped) warnings.push({code:'ignored_rows',count:skipped});
     if (unknown) warnings.push({code:'unknown_shift_codes',count:unknown});
     if (!observed) warnings.push({code:'no_shift_values'});
-    return {dates,employees,warnings,latestMonth:dates[lastPopulated<0?dates.length-1:lastPopulated].slice(0,7)};
+    return {dates,employees,warnings,latestMonth:dates[lastEvidence>=0?lastEvidence:lastPopulated>=0?lastPopulated:dates.length-1].slice(0,7)};
   }
 
   const absoluteDay = key=>Math.floor(Date.parse(key+'T00:00:00Z')/DAY);
@@ -322,19 +325,19 @@
   function historyPlan(history, cutoff) {
     const recent=history.filter(row=>row.day>=cutoff-55);
     const byWeekday=Array.from({length:7},()=>[]);
-    const knownOff=new Set(), daysWithWork=new Set();
+    const knownOff=new Set(), uncertainDays=new Set();
     for (const {day,code} of recent) {
       const dow=mod(day+4,7); // 1970-01-01 was Thursday.
       byWeekday[dow].push(code);
-      if (ordinary.has(code)) daysWithWork.add(dow);
+      if (code && !isEvidence(code) && !nonWorking.has(code)) uncertainDays.add(dow);
     }
     byWeekday.forEach((codes,dow)=>{
-      if (codes.filter(c=>c==='O').length>=3&&!daysWithWork.has(dow)) knownOff.add(dow);
+      if (codes.filter(c=>c==='O').length>=3&&!codes.some(code=>ordinary.has(code))&&!uncertainDays.has(dow)) knownOff.add(dow);
     });
 
     // Prove a cycle from consistent observations in *each* phase, not just
     // two adjacent weeks resembling each other. Earliest viable period wins.
-    const evidence=recent.filter(x=>ordinary.has(x.code)||x.code==='O');
+    const evidence=recent.filter(x=>isEvidence(x.code));
     let rotation=null;
     for (let p=2;p<=14;p++) {
       if (evidence.length<Math.max(12,2*p)) continue;
@@ -353,33 +356,43 @@
     const last3=stable.slice(-3);
     const fallback=last3.length===3&&last3.every(x=>x.code===last)&&
       stable.filter(x=>x.code===last).length/stable.length>=.8 ? last : '';
-    return {knownOff,rotation,fallback,hasHistory:evidence.length>0};
+    return {knownOff,uncertainDays,rotation,fallback};
   }
 
-  function generateNext(roster) {
+  function nextMonth(current) {
+    const source=parseMonth(current);
+    if (!source) fail('invalid_month');
+    const year=source.y+Number(source.m===12), m=source.m%12+1;
+    if (year > MAX_YEAR) fail('invalid_month');
+    return monthKey(year,m);
+  }
+
+  function generateNext(roster, current=roster?.latestMonth) {
     if (!roster || !Array.isArray(roster.dates)||!Array.isArray(roster.employees)||!roster.dates.length||
         roster.dates.length>limits.dates||!roster.employees.length||roster.employees.length>limits.employees||
         roster.dates.some(d=>!parseKnownKey(d))||new Set(roster.dates).size!==roster.dates.length||
         roster.employees.some(e=>!e||!Array.isArray(e.shifts)||e.shifts.length!==roster.dates.length)) fail('invalid_roster');
-    const filled=roster.dates.filter((_,i)=>roster.employees.some(e=>normalizeShift(e.shifts[i]).value));
-    const last=(filled.length?filled:roster.dates).reduce((a,b)=>a>b?a:b);
-    const current=last.slice(0,7), sourceMonth=parseMonth(current);
-    if (!sourceMonth || (roster.latestMonth!=null && roster.latestMonth!==current)) fail('invalid_month');
-    const target=new Date(Date.UTC(sourceMonth.y,sourceMonth.m,1));
-    const year=target.getUTCFullYear(), m=target.getUTCMonth()+1;
-    if (year > MAX_YEAR) fail('invalid_month');
-    const month=monthKey(year,m);
+    const month=nextMonth(current);
+    const sourceDates=roster.dates.filter(d=>d.startsWith(current+'-'));
+    if (!sourceDates.length) fail('invalid_month');
+    const filled=roster.dates.filter((d,i)=>d.startsWith(current+'-') && roster.employees.some(e=>normalizeShift(e.shifts[i]).value));
+    const cutoff=absoluteDay((filled.length?filled:sourceDates).reduce((a,b)=>a>b?a:b));
+    const firstSourceDay=absoluteDay(current+'-01');
+    const {y:year,m}=parseMonth(month);
     const size=new Date(Date.UTC(year,m,0)).getUTCDate();
     const dates=Array.from({length:size},(_,i)=>month+'-'+pad(i+1));
     const summary={employees:roster.employees.length,generated:0,blank:0,weeklyOff:0,patterns:0,fallbacks:0};
-    const historyDays=roster.dates.map(absoluteDay), cutoff=absoluteDay(last), targetDays=dates.map(absoluteDay);
+    const historyDays=roster.dates.map(absoluteDay), targetDays=dates.map(absoluteDay);
     let none=0;
     const employees=roster.employees.map(employee=>{
       const history=historyDays.map((day,i)=>({day,code:normalizeShift(employee.shifts[i]).value})).filter(row=>row.day<=cutoff).sort((a,b)=>a.day-b.day);
       const plan=historyPlan(history,cutoff);
-      if (!plan.hasHistory) none++;
+      const hasHistory=history.some(row=>row.day>=firstSourceDay && isEvidence(row.code));
+      if (!hasHistory) none++;
       const shifts=targetDays.map(day=>{
-        if (plan.knownOff.has(mod(day+4,7))) { summary.weeklyOff++;summary.generated++;return 'O'; }
+        const weekday=mod(day+4,7);
+        if (!hasHistory || plan.uncertainDays.has(weekday)) {summary.blank++;return '';}
+        if (plan.knownOff.has(weekday)) { summary.weeklyOff++;summary.generated++;return 'O'; }
         if (plan.rotation) {
           summary.patterns++;summary.generated++;
           const code=plan.rotation[mod(day,plan.rotation.length)];
@@ -394,8 +407,8 @@
     const warnings=[];
     if (summary.blank) warnings.push({code:'draft_unassigned',count:summary.blank});
     if (none) warnings.push({code:'draft_no_history',count:none});
-    return {dates,employees,warnings,latestMonth:month,month,summary};
+    return {dates,employees,warnings,latestMonth:month,month,sourceMonth:current,summary};
   }
 
-  return Object.freeze({limits,detect,importRoster,generateNext});
+  return Object.freeze({limits,detect,importRoster,nextMonth,generateNext});
 });

@@ -64,8 +64,9 @@ test('local workbook worksheet selection and shuffled Excel serial dates do not 
   await expect(code).toHaveCount(1);
   await expect(page.locator('#roster-grid img')).toHaveCount(0);
   await page.getByRole('button',{name:'Draft next month'}).click();
-  await expect(page.locator('#grid-summary')).toContainText('December 2026');
-  await expect(page.locator('#roster-grid')).not.toContainText('<img');
+  await expect(page.locator('#draft-period')).toContainText('draft December 2026');
+  await expect(page.locator('#generation-status')).toContainText('No shifts could be drafted');
+  await expect(code).toBeVisible();
   await expect(page.locator('#roster-grid table')).toHaveCount(1);
   await expect(page.evaluate(()=>[localStorage.length,sessionStorage.length])).resolves.toEqual([0,0]);
   const origin = new URL(page.url()).origin;
@@ -113,4 +114,30 @@ test('local 1904-style sheets and mobile layout are handled without guessing',as
   await page.getByLabel('Header row').press('Tab');
   await expect(page.locator('#map-summary')).toContainText('within this worksheet');
   await expect(page.getByRole('button',{name:'Show my roster'})).toBeDisabled();
+});
+
+test('shows the exact source and target, preserves placeholders, and leaves unknown Saturdays blank',async({page})=>{
+  await page.goto(route);
+  const days=Array.from({length:31},(_,i)=>'2026-12-'+String(i+1).padStart(2,'0'));
+  const assignments=days.map(d=>d==='2026-12-26'?'A2':new Date(d).getUTCDay()===6?'O':'A');
+  await page.getByLabel('Choose Excel file').setInputFiles(workbook([['Roster',[
+    ['Operator Name',...days,'2027-01-01'],['Synthetic Operator',...assignments,'TBD']
+  ]]]));
+  await page.getByRole('button',{name:'Show my roster'}).click();
+  const month=page.getByLabel('Source month');
+  const generate=page.getByRole('button',{name:'Draft next month'});
+  await expect(month).toHaveValue('2026-12');
+  await expect(page.locator('#draft-period')).toHaveText('Use December 2026 to draft January 2027.');
+  await expect(page.getByText('A2',{exact:true})).toBeVisible();
+  await month.selectOption('2027-01');
+  await expect(page.getByText('TBD',{exact:true})).toBeVisible();
+  await expect(page.locator('#draft-period')).toHaveText('Use January 2027 to draft February 2027.');
+  await generate.click();
+  await expect(page.locator('#generation-status')).toContainText('No shifts could be drafted');
+  await expect(page.getByRole('heading',{name:'Imported roster'})).toBeVisible();
+  await month.selectOption('2026-12');
+  await generate.click();
+  await expect(page.locator('#grid-summary')).toContainText('January 2027');
+  await expect(page.locator('#roster-grid td[data-shift=empty]')).toHaveCount(5);
+  await expect(page.locator('#roster-grid td[data-shift=off]')).toHaveCount(0);
 });
