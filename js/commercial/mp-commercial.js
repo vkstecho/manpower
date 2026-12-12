@@ -367,7 +367,7 @@
         '<button class="mp-plan-pay" type="button" data-select-plan="'+plan.id+'" aria-pressed="false" '+(blocked?'disabled':'')+'>'+action+'</button>'+
         (blocked?'<p>'+L('उपयोग में सीटें इस योजना की सीमा से अधिक हैं।','Seats in use exceed this plan’s limit.')+'</p>':'')+'</article>';
     }).join('');
-    body.innerHTML = summary + (plans.length ? '<div class="mp-plan-period">'+buttons+'</div><div class="mp-plan-list">'+cards+'</div>' :
+    body.innerHTML = summary + (plans.length ? '<div class="mp-plan-period" role="group" aria-label="'+L('बिलिंग अवधि','Billing period')+'">'+buttons+'</div><div class="mp-plan-list">'+cards+'</div>' :
       '<p>'+L('प्रकाशित योजनाएँ उपलब्ध नहीं हैं।','Published plans unavailable.')+'</p>') +
       '<div data-plan-selection aria-live="polite"></div><button class="cancel-btn" type="button" data-plan-support>'+L('सदस्यता सहायता','Subscription support')+'</button>';
     body.dataset.loaded = 'true';
@@ -443,7 +443,7 @@
         +(automatic?'<button type="button" class="mp-plan-pay" data-mp-automatic data-mp-checkout="'+plan.id+'" data-period="'+term+'">'+L('Razorpay से भुगतान करें','Pay with Razorpay')+'</button>':
           hostedManual&&link?'<a class="mp-plan-pay" data-mp-checkout="'+plan.id+'" data-period="'+term+'" href="'+escHtml(link)+'" target="_blank" rel="noopener noreferrer">'+L('Razorpay से भुगतान करें','Pay with Razorpay')+'</a>':'<button type="button" class="mp-plan-pay mp-plan-contact" onclick="openCustomerCarePage()">'+L('सहायता से संपर्क करें','Contact support')+'</button>')+'</article>';
     }).join('');
-    const tabs = '<div class="mp-plan-period" role="group" aria-label="Billing period"><button class="mp-plan-toggle" type="button" aria-pressed="'+(term==='monthly')+'" data-plan-period="monthly">'+L('मासिक','Monthly')+'</button>'
+    const tabs = '<div class="mp-plan-period" role="group" aria-label="'+L('बिलिंग अवधि','Billing period')+'"><button class="mp-plan-toggle" type="button" aria-pressed="'+(term==='monthly')+'" data-plan-period="monthly">'+L('मासिक','Monthly')+'</button>'
       +'<button class="mp-plan-toggle" type="button" aria-pressed="'+(term==='annual')+'" data-plan-period="annual">'+L('वार्षिक','Annual')+' · '+cat.annualDiscountPct+'% '+L('छूट','off')+'</button></div>';
     openModal('<section class="mp-plan-dialog"><header class="mp-plan-heading"><div class="modal-title">'+label+'</div>'+close+'</header>'+tabs+'<div class="mp-plan-list">'+rows+'</div>'
       +'<p>'+escHtml(MP_CATALOG.taxCopy(cat.taxMode,hi))+'</p><p>'+(automatic?L('Razorpay से भुगतान की पुष्टि होते ही आपकी सदस्यता सक्रिय हो जाती है। अपने आप अगला भुगतान नहीं होगा।','Your subscription activates after Razorpay confirms payment. It does not renew automatically.'):

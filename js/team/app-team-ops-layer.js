@@ -499,7 +499,7 @@
 
   function _currentEmp() {
     const id=SESSION?.empObjId;
-    return id && _emps().find(row=>row.id===id) || _currentEmpForSession();
+    return id ? _emps().find(row=>row && row.id===id) || null : null;
   }
 
   /** Incoming operators: same section, next shift code (same day for D→N, else next day) */
@@ -631,10 +631,23 @@
     });
   }
 
+  function showMissingHandoverEmployee() {
+    openModal('<h2 class="modal-title">'+_L('शिफ्ट हैंडओवर','Shift Handover')+'</h2>'+
+      '<p role="status">'+_L('आपके खाते से जुड़ा कर्मचारी रिकॉर्ड उपलब्ध नहीं है। फिर प्रयास करें या अपने प्रबंधक से संपर्क करें।',
+        'Your linked employee record is unavailable. Try again or contact your manager.')+'</p>'+
+      '<button type="button" id="hoRetry" class="submit-btn">'+_L('फिर प्रयास करें','Try again')+'</button>'+
+      '<button type="button" class="cancel-btn" onclick="closeModal()">'+_L('बंद करें','Close')+'</button>');
+    const retry = document.getElementById('hoRetry');
+    retry.onclick = function () { closeModal(); openShiftHandoverForm(); };
+    retry.focus();
+  }
+
   function openShiftHandoverForm() {
     var me = _currentEmp();
     var existing = document.getElementById('shiftHandoverForm');
     if (existing) existing.remove();
+    if (!me) return showMissingHandoverEmployee();
+    const account = SESSION.authUid;
 
     loadHandoverFields().then(function (fields) {
       var ov = document.createElement('div');
@@ -649,8 +662,8 @@
       var fieldsHtml = fields.map(function (f, i) {
         var lab = _L(f.labelHi || f.label, f.label);
         return '<div style="margin-bottom:12px">' +
-          '<label style="font-size:12px;font-weight:800;color:var(--muted2)">' + (i + 1) + '. ' + _esc(lab) + '</label>' +
-          '<textarea class="ho-field" data-id="' + _esc(f.id) + '" rows="2" style="width:100%;margin-top:6px;padding:10px;border-radius:10px;border:1px solid var(--border2);background:var(--bg2);color:var(--text);font-family:inherit;font-size:13px" placeholder="' + _esc(lab) + '"></textarea>' +
+          '<label for="ho-field-' + i + '" style="font-size:12px;font-weight:800;color:var(--muted2)">' + (i + 1) + '. ' + _esc(lab) + '</label>' +
+          '<textarea id="ho-field-' + i + '" class="ho-field" data-id="' + _esc(f.id) + '" rows="2" style="width:100%;margin-top:6px;padding:10px;border-radius:10px;border:1px solid var(--border2);background:var(--bg2);color:var(--text);font-family:inherit;font-size:13px" placeholder="' + _esc(lab) + '"></textarea>' +
         '</div>';
       }).join('');
 
@@ -671,13 +684,13 @@
           '</div>' +
           fieldsHtml +
           '<div style="margin-bottom:14px">' +
-            '<label style="font-size:12px;font-weight:800;color:var(--muted2)">' + _L('फोटो (वैकल्पिक)', 'Photo (optional)') + '</label>' +
+            '<label for="hoPhoto" style="font-size:12px;font-weight:800;color:var(--muted2)">' + _L('फोटो (वैकल्पिक)', 'Photo (optional)') + '</label>' +
             '<input type="file" id="hoPhoto" accept="image/*" capture="environment" style="display:block;margin-top:8px;font-size:13px;color:var(--text)">' +
             '<div id="hoPhotoPrev" style="margin-top:8px"></div>' +
           '</div>' +
         '</div>' +
         '<div style="padding:12px;border-top:1px solid var(--border)">' +
-          '<button type="button" id="hoSubmit" style="width:100%;padding:14px;border-radius:12px;border:none;background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#fff;font-weight:900;font-size:14px;cursor:pointer;font-family:inherit">' +
+          '<button type="button" id="hoSubmit" style="width:100%;padding:14px;border-radius:12px;border:none;background:var(--ui-action-bg);color:var(--ui-action);font-weight:900;font-size:14px;cursor:pointer;font-family:inherit">' +
             _L('✅ हैंडओवर सबमिट · अगली शिफ्ट को सूचना', '✅ Submit handover · notify incoming') +
           '</button></div>';
 
@@ -712,6 +725,10 @@
       }
 
       document.getElementById('hoSubmit').onclick = async function () {
+        if (SESSION.authUid !== account || _currentEmp()?.id !== me.id) {
+          ov.remove();
+          return showMissingHandoverEmployee();
+        }
         var btn = document.getElementById('hoSubmit');
         if (btn) { btn.disabled = true; btn.textContent = _L('सेव हो रहा है…', 'Saving…'); }
         var answers = {};
@@ -874,6 +891,10 @@
       var body = document.getElementById('hoHistBody');
       if (!body) return;
       var me = _currentEmp();
+      if (!me) {
+        body.textContent = _L('आपके खाते से जुड़ा कर्मचारी रिकॉर्ड उपलब्ध नहीं है।','Your linked employee record is unavailable.');
+        return;
+      }
       var meId = me && me.id ? String(me.id) : '';
       var meName = me && me.name ? String(me.name) : '';
       var who = '';

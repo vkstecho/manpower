@@ -16,7 +16,7 @@ test('landing page links to the application login', async ({ page, context, base
   await expect(page).toHaveURL(new URL('/app.html', baseURL).href);
   const mobile = page.locator('#loginMobile');
   await expect(mobile).toBeVisible();
-  await expect(mobile).toHaveAccessibleName(/mobile number/i);
+  await expect(mobile).toHaveAccessibleName(/mobile number|मोबाइल नंबर/i);
 });
 
 test('worker replaces the previous cache and recovers a cached shell offline', async ({ page, context, baseURL }) => {
@@ -29,7 +29,8 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
     await caches.open('manpower-v639-r43');
     await caches.open('manpower-v639-r44');
     await caches.open('manpower-v639-r45');
-    await caches.open('manpower-v639-r48');
+    await caches.open('manpower-v639-r52');
+    localStorage.setItem('mp_sched_offline_quarantine_synthetic',JSON.stringify([{day:3,shift:'B'}]));
     await (await caches.open('mp-integrity')).put('/synthetic-integrity-check', new Response('preserve'));
   });
   await page.goto('/app.html');
@@ -49,8 +50,8 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
   expect(state.caches).not.toContain('manpower-v639-r43');
   expect(state.caches).not.toContain('manpower-v639-r44');
   expect(state.caches).not.toContain('manpower-v639-r45');
-  expect(state.caches).not.toContain('manpower-v639-r48');
-  expect(state.worker.cache).toBe('manpower-v639-r50');
+  expect(state.caches).not.toContain('manpower-v639-r52');
+  expect(state.worker.cache).toBe('manpower-v639-r53');
   expect(state.integrity).toBe('preserve');
   const offlineScripts = await page.evaluate(async cacheName => {
     const cache = await caches.open(cacheName);
@@ -63,6 +64,7 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
   const response = await page.reload();
   expect(response.ok()).toBe(true);
   expect(response.fromServiceWorker()).toBe(true);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('mp_sched_offline_quarantine_synthetic')))).toEqual([{day:3,shift:'B'}]);
   await expect(page.locator('#sessionLoadRetry')).toBeVisible();
   await context.setOffline(false);
   await expect(page).toHaveURL(new URL('/app.html', baseURL).href);
@@ -72,9 +74,15 @@ for (const width of [360, 1280]) {
   test(`phone verification and language switching at ${width}px`, async ({ page, baseURL }) => {
     await page.setViewportSize({width, height: 850});
     await page.route(url => url.origin !== new URL(baseURL).origin, route => route.abort());
-    await page.route('**/js/config/firebase-init.js*', route => route.abort());
+    await page.route('**/js/config/firebase-init.js*', route => route.fulfill({
+      contentType:'text/javascript',
+      body:`window._fbAuth = {currentUser:null};window._fbReady = true;
+        window._fbAuthStateReady = async () => {};
+        document.dispatchEvent(new Event('firebase-ready'));`
+    }));
     await page.goto('/app.html');
     await page.waitForFunction(() => typeof _fbSendPhoneOtp === 'function');
+    await expect(page.locator('#loadingScreen')).toBeHidden();
     await page.evaluate(() => {
       showStep(1);
       window.MP_LAUNCH_ANALYTICS.configure('G-TEST1234');
@@ -121,7 +129,11 @@ for (const width of [360, 1280]) {
     await page.evaluate(() => window.acceptRequest());
     await expect(page.locator('#loginStep2')).toBeVisible();
     await checkLabels(2);
-    await page.evaluate(() => { _otpResendAt = 0; void _sendOTP(true); });
+    await page.evaluate(() => { _otpResendAt = 0; });
+    const resend = page.locator('#otpResendBtn');
+    await expect(resend).toBeVisible();
+    expect((await resend.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await resend.click();
     await page.waitForFunction(() => window.authCounts.requests === 3);
     await page.evaluate(() => window.failRequest());
     await expect(page.locator('#loginErr2')).toContainText(/security|hostname|domain/i);

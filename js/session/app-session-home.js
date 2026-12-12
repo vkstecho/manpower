@@ -437,7 +437,7 @@ function openMyShiftRecordsPanel(){
   host.dataset.open = '1';
   host.innerHTML = `
     <div style="background:var(--panel);border:1px solid var(--border2);border-radius:12px;padding:12px;margin-bottom:12px">
-      <div style="font-size:13px;font-weight:900;margin-bottom:8px">📥 ${L('Shift Details Download','Shift Details Download')}</div>
+      <div style="font-size:13px;font-weight:900;margin-bottom:8px">📥 ${L('शिफ्ट विवरण डाउनलोड करें','Shift Details Download')}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
         <div>
           <label style="font-size:10px;color:var(--muted2);font-weight:700">${L('प्रकार','Type')}</label>
@@ -565,18 +565,18 @@ function openShiftCalendarDownload(){
     months.push(`<option value="${key}"${sel}>${label}</option>`);
   }
   openModal(`<div class="modal-handle"></div>
-    <div class="modal-title">📅 ${L('Shift Calendar Download','Shift Calendar Download')}</div>
-    <div style="font-size:12px;color:var(--muted2);margin-bottom:12px">${L('महीना रेंज चुनें — Print जैसा रंग + Man Power / VKS Tech branding','Pick month range — same colours as Print + Man Power / VKS Tech branding')}</div>
+    <div class="modal-title">📅 ${L('शिफ्ट कैलेंडर डाउनलोड करें','Shift Calendar Download')}</div>
+    <div style="font-size:12px;color:var(--muted2);margin-bottom:12px">${L('कैलेंडर के लिए महीनों की अवधि चुनें।','Choose the months to include in your calendar.')}</div>
     <div class="field" style="margin-bottom:10px">
-      <label>${L('से (From)','From month')}</label>
+      <label for="scDlMonthFrom">${L('शुरुआती महीना','From month')}</label>
       <select id="scDlMonthFrom" class="inp-field">${months.join('')}</select>
     </div>
     <div class="field" style="margin-bottom:14px">
-      <label>${L('तक (To)','To month')}</label>
+      <label for="scDlMonthTo">${L('अंतिम महीना','To month')}</label>
       <select id="scDlMonthTo" class="inp-field">${months.join('')}</select>
     </div>
-    <div style="font-size:11px;color:var(--muted2);margin-bottom:10px">${L('एक महीना = From और To एक ही रखें। अधिकतम 12 महीने।','One month = set From and To same. Max 12 months.')}</div>
-    <button class="submit-btn" onclick="downloadMyShiftCalendar()" style="width:100%">📥 ${L('Download Calendar','Download Calendar')}</button>
+    <div style="font-size:11px;color:var(--muted2);margin-bottom:10px">${L('एक महीने के लिए दोनों जगह वही महीना चुनें। अधिकतम 12 महीने चुन सकते हैं।','One month = set From and To same. Max 12 months.')}</div>
+    <button class="submit-btn" onclick="downloadMyShiftCalendar()" style="width:100%">📥 ${L('कैलेंडर डाउनलोड करें','Download Calendar')}</button>
     <button class="cancel-btn" onclick="closeModal()" style="width:100%;margin-top:8px">${L('रद्द','Cancel')}</button>`);
 }
 
@@ -1512,8 +1512,8 @@ function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColo
 
   el.innerHTML = `
   <div class="ms-dl-bar" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">
-    <button type="button" onclick="openMyShiftRecordsPanel()" style="flex:1;min-width:140px;padding:10px 12px;border-radius:10px;border:1px solid rgba(249,115,22,.4);background:rgba(249,115,22,.12);color:#f97316;font-weight:800;font-size:12px;cursor:pointer">📥 ${L('Shift Details Download','Shift Details Download')}</button>
-    <button type="button" onclick="openShiftCalendarDownload()" style="flex:1;min-width:140px;padding:10px 12px;border-radius:10px;border:1px solid rgba(14,165,233,.4);background:rgba(14,165,233,.12);color:#0ea5e9;font-weight:800;font-size:12px;cursor:pointer">📅 ${L('Shift Calendar Download','Shift Calendar Download')}</button>
+    <button type="button" onclick="openMyShiftRecordsPanel()" class="mp-download-action">📥 ${L('शिफ्ट विवरण डाउनलोड करें','Shift Details Download')}</button>
+    <button type="button" onclick="openShiftCalendarDownload()" class="mp-download-action">📅 ${L('शिफ्ट कैलेंडर डाउनलोड करें','Shift Calendar Download')}</button>
   </div>
   <div id="myShiftDlPanel"></div>
   <div class="ms-cal-wrap">

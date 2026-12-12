@@ -522,19 +522,19 @@ test('Manager registration text contrast and schedule employee display codes',as
 
 test('backup preserves array and sparse numeric day keys across December and January',async({page,baseURL})=>{
   await openIsolatedApp(page,baseURL);
-  const shifts=await page.evaluate(async()=>{
-    const sheets={};
-    window.ensureXlsx=async()=>{};
-    window.XLSX={utils:{
-      aoa_to_sheet:rows=>rows,
-      book_new:()=>({}),
-      book_append_sheet:(_,rows,name)=>{sheets[name]=rows;}
-    },writeFile:()=>{}};
+  const downloaded=page.waitForEvent('download');
+  await page.evaluate(async()=>{
     const schedules={'2025_12':{E1:{30:'N'}},'2026_01':{E1:['D']}};
-    await downloadBackupExcel({members:[{id:'E1',name:'Fixture'}],schedules});
-    const [headers,employee]=sheets.Backup;
-    return ['2025-12-30','2025-12-31','2026-01-01'].map(date=>employee[headers.indexOf(date)]);
+    await downloadBackupExcel({members:[{id:'E1',name:'Fixture'}],schedules},'SyntheticBackup.xlsx');
   });
+  const file=await downloaded;
+  expect(file.suggestedFilename()).toBe('SyntheticBackup.xlsx');
+  const bytes=Array.from(require('node:fs').readFileSync(await file.path()));
+  const shifts=await page.evaluate(bytes=>{
+    const book=XLSX.read(new Uint8Array(bytes),{type:'array'});
+    const [headers,employee]=XLSX.utils.sheet_to_json(book.Sheets.Backup,{header:1,defval:''});
+    return ['2025-12-30','2025-12-31','2026-01-01'].map(date=>employee[headers.indexOf(date)]);
+  },bytes);
   expect(shifts).toEqual(['','N','D']);
 });
 test('Manager subscription uses callable base, effective values and usage independently',async({page,baseURL})=>{
@@ -616,3 +616,318 @@ for(const legacy of [true,false]){
     expect(await page.evaluate(()=>billingReads.calls)).toBe(4);
   });
 }
+
+for (const language of ['en', 'hi']) {
+  for (const theme of ['light', 'dark']) {
+    test(`mobile calendar, week navigation and billing controls in ${language} ${theme}`, async ({page, baseURL}) => {
+      await page.setViewportSize({width:360, height:640});
+      await openIsolatedApp(page, baseURL);
+      await page.evaluate(({language, theme}) => {
+        _lang = language;
+        localStorage.setItem('mp_theme', theme);
+        initTheme();
+        applyLang();
+        window.myEmp = () => ({id:'SYNMAN'});
+        openShiftCalendarDownload();
+      }, {language, theme});
+      const hi = language === 'hi';
+      await expect(page.locator('body')).toHaveClass(new RegExp(theme));
+      const first = page.getByLabel(hi ? 'शुरुआती महीना' : 'From month');
+      const last = page.getByLabel(hi ? 'अंतिम महीना' : 'To month');
+      await expect(first).toBeVisible();
+      await expect(last).toBeVisible();
+      await expect(page.getByRole('button', {name:hi ? 'कैलेंडर डाउनलोड करें' : 'Download Calendar'})).toBeInViewport();
+      await page.getByRole('button', {name:hi ? 'रद्द' : 'Cancel', exact:true}).click();
+      await page.evaluate(() => document.getElementById('tab-schedule').classList.add('on'));
+      await expect(page.locator('#tab-schedule .sched-nav button').first()).toHaveAccessibleName(hi ? 'पिछला सप्ताह' : 'Previous week');
+      await expect(page.locator('#resetRangeBtn')).toHaveAttribute('aria-label', hi ? 'चुनी गई तारीखें हटाएँ' : 'Reset date range');
+      await page.evaluate(async () => {
+        window._fbCall = async () => ({enabled:true, subscription:{usage:{activeEmployees:0}}});
+        await openMemberPayPlans('monthly', {commercial:MP_CATALOG.seed()});
+      });
+      const period = page.getByRole('group', {name:hi ? 'बिलिंग अवधि' : 'Billing period'});
+      const annual = period.getByRole('button', {name:hi ? 'वार्षिक' : 'Annual'});
+      await annual.click();
+      await expect(annual).toHaveAttribute('aria-pressed', 'true');
+    });
+  }
+}
+
+for (const lang of ['en','hi']) for (const theme of ['light','dark']) {
+  test(`workflow form labels and keyboard filters in ${lang} ${theme}`, async ({page,baseURL}) => {
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(({lang,theme}) => {
+      _lang=lang;localStorage.setItem('mp_theme',theme);initTheme();applyLang();
+      window.myEmp=()=>({id:'SYNMAN',name:'Synthetic'});
+      window.canEditSchedule=()=>true;
+      document.querySelector('#tab-leave').classList.add('on');
+    },{lang,theme});
+    const hi=lang==='hi';
+    const pending=page.locator('#leaveFilter button').filter({has:page.locator('#lfCountPending')});
+    await pending.focus();await pending.press('Enter');
+    await expect(pending).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('#lfCountAll')).toHaveCount(1);
+    await page.evaluate(()=>openLeaveForm());
+    await page.locator('#lv_type').selectOption('C-Off');
+    await expect(page.getByLabel(hi?'किस तारीख को काम किया था?':'Date worked for Comp-Off')).toBeVisible();
+    await page.evaluate(()=>{closeModal();document.querySelector('#tab-reports').classList.add('on');});
+    const warning=page.locator('#reportFilter button').filter({hasText:hi?'चेतावनी':'Warning'});
+    await warning.focus();await warning.press('Space');await expect(warning).toHaveAttribute('aria-pressed','true');
+    await page.evaluate(()=>openScheduleBuilder());
+    await expect(page.getByLabel(hi?'महीना चुनें':'Select Month')).toBeVisible();
+    await page.locator('#sbRangeCustom').click();
+    await expect(page.locator('#sbRangeCustom')).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('#sb_dayFrom')).toHaveAccessibleName(/From/);
+    await page.evaluate(()=>{closeModal();openMinManpowerCalc();});
+    await expect(page.locator('#mpW_shifts')).toHaveAccessibleName(hi?/शिफ्ट/:/Shifts/);
+    await page.evaluate(()=>{closeModal();openEditProfileModal();});
+    await expect(page.locator('#profileDobInput')).toHaveAccessibleName(hi?/जन्म तिथि/:/Date of Birth/);
+    await page.evaluate(()=>{closeModal();window._fbCall=async(name,data)=>{
+      if(name!=='writeEmployee'||data.importRoster.preview!==true)throw Error('Unexpected fixture request');
+      return {fingerprint:'synthetic',results:data.importRoster.rows.map(row=>({row:row.row,status:'created'}))};
+    };openExcelUpload();});
+    await expect(page.locator('#dlSchedTemplateBtn')).toContainText(hi?'30 नमूना कर्मचारी':'30 sample employees');
+    const download = page.waitForEvent('download');
+    await page.locator('#dlSchedTemplateBtn').click();
+    const template = await download;
+    expect(template.suggestedFilename()).toMatch(/30Emp\.xlsx$/);
+    await page.locator('#excelUploadDropZone').focus();
+    const chooser = page.waitForEvent('filechooser');
+    await page.keyboard.press('Enter');
+    await (await chooser).setFiles({name:template.suggestedFilename(),mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:require('fs').readFileSync(await template.path())});
+    await expect(page.locator('#mp-confirm-excel')).toBeEnabled();
+    await expect(page.locator('#mp-confirm-excel')).toHaveAccessibleDescription(hi?/जाँच पूरी हुई/:/Validation passed/);
+    await page.evaluate(async()=>{
+      closeModal();
+      document.getElementById('tab-diary').classList.add('on');
+      wdSetWorkspace(true);
+      await renderWorkDiary();
+    });
+    await page.locator('.wd-draw-toggle').first().click();
+    await expect(page.locator('.wd-ink-colors').first()).toHaveAccessibleName(hi?'चित्र के रंग':'Drawing colours');
+  });
+}
+
+for (const [language, theme, width, days, valid, expired] of [
+  ['en', 'light', 320, 31, '2026-12-05', '2026-12-04'],
+  ['hi', 'dark', 390, 14, '2026-12-22', '2026-12-21'],
+  ['hi', 'light', 768, 31, '2026-12-05', '2026-12-04'],
+  ['en', 'dark', 1280, 14, '2026-12-22', '2026-12-21']
+]) {
+  test(`Comp-Off validates date before staging at ${width}px in ${language}/${theme}`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await openIsolatedApp(page, baseURL);
+    await page.evaluate(async ({ language, theme, days }) => {
+      _lang = language;
+      localStorage.setItem('mp_theme', theme);
+      initTheme();
+      applyLang();
+      window.getShiftConfig = async () => ({ compOffLookbackDays: days });
+      window.getShiftConfigSync = () => ({ compOffLookbackDays: days });
+      window.staged = [];
+      window.stageSingleShiftChange = (...args) => window.staged.push(args);
+      await openCompOffDetails('SYNMAN', 'Asha Example', '2027-01-05', 'G');
+    }, { language, theme, days });
+    await page.locator('[data-val="OTHER"]').click();
+    const date = page.locator('#coManualDateInput');
+    const reason = page.locator('#coReasonText');
+    await reason.fill('Synthetic duty');
+    for (const invalid of ['', expired, '2027-01-05', '2027-01-06']) {
+      await date.fill(invalid);
+      await page.locator('#coConfirm').click();
+      await expect(date).toBeFocused();
+      await expect(date).toHaveAttribute('aria-invalid', 'true');
+      await expect(page.locator('#coDateError')).toContainText(invalid ? String(days) :
+        language === 'en' ? 'Select the date worked' : 'काम की तारीख चुनें');
+      await expect(reason).toHaveValue('Synthetic duty');
+      expect(await page.evaluate(() => window.staged)).toEqual([]);
+    }
+    await date.fill(valid);
+    await page.locator('#coConfirm').click();
+    await expect(page.locator('#compOffModal')).toHaveCount(0);
+    expect(await page.evaluate(() => window.staged)).toEqual([
+      ['SYNMAN', 'Asha Example', '2027-01-05', 'G', 'C/O', { workedDate: valid, reason: 'Synthetic duty', holiName: null }]
+    ]);
+  });
+}
+
+test('Guide exposes the active machine step and text keyboard', async ({page,baseURL}) => {
+  await page.setViewportSize({width: 320, height: 700});
+  await openIsolatedApp(page,baseURL);
+  await page.evaluate(() => { openMinManpowerCalc(); _mpCalcGo(1); });
+  await expect(page.locator('.mp-guide-steps li')).toHaveCount(6);
+  await expect(page.locator('.mp-guide-steps li').nth(1)).toHaveAttribute('aria-current','step');
+  const name = page.locator('#mpW_mcName_0');
+  await expect(name).toHaveAttribute('inputmode','text');
+  await expect(name).toHaveAccessibleName(/machine|मशीन/i);
+  await name.fill('Synthetic press');
+  await page.evaluate(() => { _lang = 'hi'; applyLang(); });
+  await expect(name).toHaveValue('Synthetic press');
+  await page.locator('button[onclick="_mpCalcAddMachine()"]').click();
+  await expect(page.locator('#mpW_mcName_1')).toBeVisible();
+  await page.locator('button[onclick="_mpCalcGo(1)"]').click();
+  await page.locator('button[onclick="_mpCalcGo(-1)"]').click();
+  await expect(name).toHaveValue('Synthetic press');
+  await expect(page.locator('#mpW_mcCount_0')).toHaveAttribute('inputmode','numeric');
+});
+
+for (const [lang,theme,width,height] of [['en','light',375,710],['hi','dark',430,740],['hi','light',412,780],['en','dark',844,390]]) {
+  test(`Leave balance scroll and Builder range fit at ${width}px in ${lang}/${theme}`, async ({page,baseURL}) => {
+    await page.setViewportSize({width,height});
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(async ({lang,theme}) => {
+      _lang=lang; localStorage.setItem('mp_theme',theme); initTheme(); applyLang();
+      window.canEditSchedule=()=>true;
+      window.fbGet=async key=>key.startsWith('leaveQuotas/')?{CL:13, CO:3}:null;
+      await openLeaveBalanceModal();
+    },{lang,theme});
+    const list=page.locator('.mp-balance-list');
+    await expect(list).toContainText(lang==='hi'?'आकस्मिक अवकाश':'Casual Leave');
+    await expect(list).toContainText('13');
+    await list.focus();
+    await list.press('End');
+    await page.locator('#overlay button.cancel-btn').click();
+    await page.evaluate(()=>openScheduleBuilder());
+    await page.locator('#sbRangeCustom').click();
+    for(const id of ['sb_dayFrom','sb_dayTo']){
+      const bounds=await page.locator('#'+id).boundingBox();
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x+bounds.width).toBeLessThanOrEqual(width);
+    }
+  });
+}
+
+for (const [role,lang,theme,width] of [
+  ['manager','en','light',320],['member','hi','dark',390],
+  ['independent','en','dark',768],['admin','hi','light',1280]
+]) {
+  test(`Profile and handover controls for ${role} at ${width}px`, async ({page,baseURL}) => {
+    await page.setViewportSize({width,height:844});
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(({role,lang,theme})=>{
+      SESSION.role=role==='independent'?'member':role; SESSION.individual=role==='independent';
+      SESSION.name='Synthetic Reviewer'; SESSION.authUid='';
+      const emp={id:'SYNMAN',name:SESSION.name,companyId:'synthetic',status:'active'};
+      window.getEmps=()=>[emp]; window.myEmp=()=>emp;
+      _lang=lang; localStorage.setItem('mp_theme',theme); initTheme(); applyLang();
+      showProfile();
+    },{role,lang,theme});
+    const logout=page.locator('#overlay [onclick="doLogout()"]');
+    await expect(logout).toHaveAccessibleName(lang==='hi'?/लॉग आउट/:/Logout/);
+    await expect(logout).not.toHaveClass(/danger/);
+    await expect(page.locator('#overlay [onclick="openDeleteAccountModal()"]')).toHaveClass(/danger/);
+    await page.evaluate(()=>{closeModal();openShiftHandoverForm();});
+    const field=page.locator('#shiftHandoverForm textarea').first();
+    await expect(field).toHaveAccessibleName(/\S/);
+    await field.fill('Synthetic handover');
+    await expect(field).toHaveValue('Synthetic handover');
+    await expect(page.locator('#hoPhoto')).toHaveAccessibleName(lang==='hi'?/फोटो/:/Photo/);
+  });
+}
+
+for (const [lang,width] of [['hi',360],['en',1280]]) {
+  test(`Generated Builder preview keeps weekly off at ${width}px`,async({page,baseURL})=>{
+    await page.setViewportSize({width,height:850});
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(lang=>{
+      _lang=lang;applyLang();
+      const emp={id:'fixture1',name:'Synthetic Operator',empId:'TEST01',status:'active',woff:'SUN',sec:'M1'};
+      window.getEmps=()=>[emp];window.getSchedules=()=>({});window.getLeaves=()=>[];
+      window.getShift=()=>'';window.loadCustomEmpOrder=async()=>{};window.canEditSchedule=()=>true;
+      window.previewWrites=[];
+      for(const key of ['fbSet','fbUpdate','fbPush','_fbCall'])window[key]=(...args)=>{window.previewWrites.push(key);throw Error('Unexpected fixture write');};
+      openScheduleBuilder();
+    },lang);
+    await page.locator('#sb_month').selectOption('2027-01');
+    await page.locator('#sbOpenBtn').click();
+    const sunday=page.locator('#sb_tbody [data-day="2"]').first();
+    await expect(sunday).toBeAttached();
+    await page.locator('button[onclick^="autoGenSchedule"]').click();
+    await expect(sunday).toHaveAttribute('data-val','O');
+    await expect(page.locator('#sb_tbody [data-day="3"]').first()).toHaveAttribute('data-val',/^[A-Z]+$/);
+    await expect(page.locator('#sbSaveBtn')).toBeVisible();
+    expect(await page.evaluate(()=>window.previewWrites)).toEqual([]);
+  });
+}
+
+for (const [lang,theme,width] of [['en','light',320],['hi','dark',390],['hi','light',768],['en','dark',1280]]) {
+  test(`Dashboard, navigation filters and diary controls fit at ${width}px`,async({page,baseURL})=>{
+    await page.setViewportSize({width,height:850});
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(({lang,theme})=>{
+      _lang=lang;localStorage.setItem('mp_theme',theme);initTheme();applyLang();
+    },{lang,theme});
+    for(const [tab,selector] of [['home','#homeSectionTitle'],['team','.chip'],['reports','.chip'],['diary','#wdPrevDay']]){
+      await page.evaluate(tab=>{
+        document.querySelectorAll('.tab.on').forEach(el=>el.classList.remove('on'));
+        document.getElementById('tab-'+tab).classList.add('on');
+      },tab);
+      const control=page.locator('#tab-'+tab+' '+selector).first();
+      await expect(control).toBeVisible();
+      const rect=await control.boundingBox();
+      expect(rect.x+rect.width).toBeLessThanOrEqual(width+1);
+      if(tab==='home') expect(await control.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(12);
+      else expect(rect.height,tab).toBeGreaterThanOrEqual(44);
+      if(tab==='team'){
+        await page.evaluate(()=>renderTeam());
+        const selected=page.locator('#teamFilter button[aria-pressed="true"]');
+        await selected.focus(); await selected.press('Enter');
+        await expect(selected).toBeFocused();
+      }
+    }
+    const otp=page.locator('#otpInput');
+    await expect(otp).toHaveAttribute('autocomplete','one-time-code');
+    await expect(otp).toHaveAttribute('aria-labelledby','loginOtpTitle');
+    await expect(page.locator('#loginOtpTitle')).toHaveText(lang==='hi'?'OTP डालें':'Enter OTP');
+    await page.evaluate(()=>MP_PUSH.openSettings());
+    await expect(page.locator('#mp-push-details')).not.toBeChecked();
+    expect((await page.locator('.mp-push-private').boundingBox()).height).toBeGreaterThanOrEqual(44);
+  });
+}
+
+for (const lang of ['hi','en']) {
+  test('Handover requires a linked employee and can recover in '+lang,async({page,baseURL})=>{
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(lang=>{
+      _lang=lang;applyLang();
+      window.getEmps=()=>[{id:'other',name:'Same Name'}]; SESSION.name='Same Name';
+      window.handoverWrites=[];
+      for (const key of ['fbSet','fbUpdate','fbPush','_fbCall']) window[key]=()=>{window.handoverWrites.push(key);};
+      openShiftHandoverForm();
+    },lang);
+    const retry=page.getByRole('button',{name:lang==='en'?'Try again':'फिर प्रयास करें'});
+    await expect(retry).toBeVisible();
+    await expect(page.locator('#hoSubmit')).toHaveCount(0);
+    await page.evaluate(()=>{window.getEmps=()=>[{id:'SYNMAN',name:'Linked Employee'}];});
+    await retry.click();
+    await page.locator('.ho-field').first().fill('Synthetic handover');
+    await page.evaluate(()=>{window.getEmps=()=>[];});
+    await page.locator('#hoSubmit').click();
+    await expect(retry).toBeVisible();
+    expect(await page.evaluate(()=>window.handoverWrites)).toEqual([]);
+  });
+}
+
+test('My Shift retries a failed canonical month read on the next render',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  await page.evaluate(()=>{
+    _myShiftMonth=new Date('2026-12-15T12:00:00');
+    window._msEnsuredMk=null;
+    window._wdEnsuringMonth=false;
+    window.monthRequests=[];
+    window.myEmp=()=>({id:'SYNMAN',name:'Synthetic'});
+    _cache.schedules={'2026_11':{SYNMAN:['B']}};
+    window.fbGet=async path=>{
+      if (!path.startsWith('schedules/')) return null;
+      window.monthRequests.push(path);
+      if(window.monthRequests.length===1) throw Error('offline');
+      return {SYNMAN:['D']};
+    };
+    renderMyShift();
+  });
+  await page.waitForFunction(()=>window.monthRequests.length===1 && !window._wdEnsuringMonth);
+  await page.evaluate(()=>renderMyShift());
+  await page.waitForFunction(()=>_cache.schedules['2026_12']?.SYNMAN?.[0]==='D');
+  expect(await page.evaluate(()=>window.monthRequests)).toEqual(['schedules/2026_12','schedules/2026_12']);
+  expect(await page.evaluate(()=>_cache.schedules['2026_11'].SYNMAN)).toEqual(['B']);
+});

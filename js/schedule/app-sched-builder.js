@@ -30,7 +30,7 @@ function openScheduleBuilder(){
   const isEn = (typeof _lang !== 'undefined' && _lang !== 'hi');
   // Use lb (not L) — must not shadow global L(hi,en)
   const lb = {
-    title: (typeof L==='function')?L('📋 Schedule Builder','📋 Schedule Builder'):'📋 Schedule Builder',
+    title: (typeof L==='function')?L('📋 शिफ्ट शेड्यूल बनाएँ','📋 Schedule Builder'):'📋 Schedule Builder',
     month: (typeof L==='function')?L('महीना चुनें','Select Month'):'Select Month',
     section: (typeof L==='function')?L('विभाग','Department'):'Department',
     allSec: (typeof L==='function')?L('सभी विभाग','All Departments'):'All Departments',
@@ -67,11 +67,11 @@ function openScheduleBuilder(){
   openModal(`<div class="modal-handle"></div>
     <div class="modal-title">${escHtml(lb.title)}</div>
     <div class="field" style="margin-bottom:14px">
-      <label>${lb.month}</label>
+      <label for="sb_month">${lb.month}</label>
       <select class="inp-field" id="sb_month" onchange="_sbUpdateDayOptions()">${monthOpts}</select>
     </div>
     <div class="field" style="margin-bottom:14px">
-      <label>${escHtml(lb.section)}</label>
+      <label for="sb_sec">${escHtml(lb.section)}</label>
       <select class="inp-field" id="sb_sec">
         <option value="ALL">${lb.allSec}</option>
         ${secOpts}
@@ -80,21 +80,20 @@ function openScheduleBuilder(){
     <div class="field" style="margin-bottom:10px">
       <label>${lb.dateRange}</label>
       <div style="display:flex;gap:8px;margin-top:6px">
-        <button type="button" id="sbRangeFull" class="sb-range-btn on" onclick="_sbSetRangeMode('full')"
+        <button type="button" id="sbRangeFull" aria-pressed="true" class="sb-range-btn on" onclick="_sbSetRangeMode('full')"
           style="flex:1;padding:10px 8px;border-radius:10px;border:1.5px solid var(--m1);background:rgba(249,115,22,.12);color:var(--m1);font-size:13px;font-weight:800;cursor:pointer">${lb.fullMonth}</button>
-        <button type="button" id="sbRangeCustom" class="sb-range-btn" onclick="_sbSetRangeMode('custom')"
+        <button type="button" id="sbRangeCustom" aria-pressed="false" class="sb-range-btn" onclick="_sbSetRangeMode('custom')"
           style="flex:1;padding:10px 8px;border-radius:10px;border:1.5px solid var(--border2);background:var(--card);color:var(--muted2);font-size:13px;font-weight:800;cursor:pointer">${lb.customDates}</button>
       </div>
     </div>
     <div id="sbCustomRangeFields" style="display:none;margin-bottom:14px">
-      <div style="display:flex;gap:10px;align-items:flex-end">
+      <div class="mp-builder-dates">
         <div class="field" style="flex:1;margin:0">
-          <label style="font-size:12px">${lb.from}</label>
+          <label for="sb_dayFrom" style="font-size:12px">${lb.from}</label>
           <select class="inp-field" id="sb_dayFrom"></select>
         </div>
-        <div style="padding-bottom:12px;color:var(--muted2);font-weight:800">→</div>
         <div class="field" style="flex:1;margin:0">
-          <label style="font-size:12px">${lb.to}</label>
+          <label for="sb_dayTo" style="font-size:12px">${lb.to}</label>
           <select class="inp-field" id="sb_dayTo"></select>
         </div>
       </div>
@@ -113,6 +112,8 @@ function _sbSetRangeMode(mode){
   const custBtn = document.getElementById('sbRangeCustom');
   const fields = document.getElementById('sbCustomRangeFields');
   if(!fullBtn || !custBtn || !fields) return;
+  fullBtn.setAttribute('aria-pressed', String(mode !== 'custom'));
+  custBtn.setAttribute('aria-pressed', String(mode === 'custom'));
   if(mode === 'custom'){
     fullBtn.style.borderColor = 'var(--border2)';
     fullBtn.style.background = 'var(--card)';
@@ -379,10 +380,10 @@ async function loadScheduleBuilder(){
       </div>
       <!-- Primary filters: swipe row -->
       <div id="sbPrimaryFilterRow" class="sb-hscroll" style="display:flex;gap:6px;align-items:center;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-bottom:6px;padding-bottom:2px">
-        <button type="button" class="sb-prim-btn" data-prim="section" onclick="_sbSetPrimaryFilter('section')">Department</button>
-        <button type="button" class="sb-prim-btn" data-prim="machine" onclick="_sbSetPrimaryFilter('machine')">Machines</button>
-        <button type="button" class="sb-prim-btn" data-prim="designation" onclick="_sbSetPrimaryFilter('designation')">Designation</button>
-        <button type="button" class="sb-prim-btn" data-prim="responsibility" onclick="_sbSetPrimaryFilter('responsibility')">Responsibility</button>
+        <button type="button" class="sb-prim-btn" data-prim="section" onclick="_sbSetPrimaryFilter('section')">${L('विभाग','Department')}</button>
+        <button type="button" class="sb-prim-btn" data-prim="machine" onclick="_sbSetPrimaryFilter('machine')">${L('मशीनें','Machines')}</button>
+        <button type="button" class="sb-prim-btn" data-prim="designation" onclick="_sbSetPrimaryFilter('designation')">${L('पद','Designation')}</button>
+        <button type="button" class="sb-prim-btn" data-prim="responsibility" onclick="_sbSetPrimaryFilter('responsibility')">${L('जिम्मेदारी','Responsibility')}</button>
       </div>
       <!-- Sub filters: swipe row -->
       <div id="sbSubFilterRow" class="sb-hscroll" style="display:flex;gap:6px;align-items:center;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-bottom:2px;padding-bottom:2px;min-height:34px"></div>
@@ -417,12 +418,12 @@ async function loadScheduleBuilder(){
     <div id="sbFooterBar" class="sb-footer-bar modal-sticky-actions" style="position:sticky;bottom:0;z-index:12;flex-shrink:0;background:var(--bg);border-top:1px solid var(--border2);padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px));margin-top:4px">
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
         <select id="sbAutoSort" onchange="window._sbAutoSort=this.value;try{localStorage.setItem('mp_sb_auto_sort',this.value)}catch(e){}"
-          title="Auto Generate sequence"
+          aria-label="${L('निर्माण क्रम','Generation sequence')}"
           style="flex:1;min-width:0;font-size:12px;font-weight:700;padding:9px 10px;border-radius:10px;border:1px solid var(--border2);background:var(--card);color:var(--text);min-height:42px">
-          <option value="section">Sequence: Department</option>
-          <option value="machine">Sequence: Machine</option>
-          <option value="designation">Sequence: Designation</option>
-          <option value="responsibility">Sequence: Responsibility</option>
+          <option value="section">${L('क्रम: विभाग','Sequence: Department')}</option>
+          <option value="machine">${L('क्रम: मशीन','Sequence: Machine')}</option>
+          <option value="designation">${L('क्रम: पद','Sequence: Designation')}</option>
+          <option value="responsibility">${L('क्रम: जिम्मेदारी','Sequence: Responsibility')}</option>
         </select>
         <button type="button" onclick="clearScheduleBuilderGrid()" class="sb-clear-btn"
           style="flex:0 0 auto;background:rgba(244,63,94,.12);border:1.5px solid rgba(244,63,94,.45);border-radius:10px;
@@ -444,7 +445,7 @@ async function loadScheduleBuilder(){
         <button type="button" id="sbSaveBtn" onclick="saveScheduleBuilder('${monthKey}')"
           style="flex:1;background:linear-gradient(135deg,#ea580c,#c2410c);border:none;border-radius:10px;
           color:#fff;font-size:13px;font-weight:800;padding:12px 8px;cursor:pointer;min-height:48px">
-          💾 ${(typeof L==='function')?L('Save','Save'):'Save'}
+          💾 ${(typeof L==='function')?L('सहेजें','Save'):'Save'}
         </button>
       </div>
       <div id="sbCellLegend" style="font-size:10px;color:#94a3b8;margin-top:4px;text-align:center">${(typeof L==='function')?L('🖱️ Drag · Double-tap = Copy','🖱️ Drag · Double-tap = Copy'):'🖱️ Drag · Double-tap = Copy'}</div>

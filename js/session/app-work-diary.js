@@ -362,7 +362,7 @@
       </div>
       <div class="wd-draw-wrap" hidden>
         <div class="wd-ink-controls wd-screen-only">
-          <div class="wd-ink-colors" role="group" aria-label="Drawing colours"></div>
+          <div class="wd-ink-colors" role="group" aria-label="Drawing colours" data-wd-hi-label="चित्र के रंग"></div>
           <input class="wd-ink-custom" type="color" value="#0f172a" aria-label="Custom colour" data-wd-hi-label="पसंद का रंग">
           <select class="wd-ink-width" aria-label="Pen thickness" data-wd-hi-label="कलम की मोटाई">
             <option value="3">3 px</option><option value="6" selected>6 px</option><option value="12">12 px</option><option value="20">20 px</option>
