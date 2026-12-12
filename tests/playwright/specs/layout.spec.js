@@ -537,3 +537,82 @@ test('backup preserves array and sparse numeric day keys across December and Jan
   });
   expect(shifts).toEqual(['','N','D']);
 });
+test('Manager subscription uses callable base, effective values and usage independently',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  await page.setViewportSize({width:360,height:640});
+  await page.evaluate(async()=>{
+    _lang='en';
+    window.fbGet=async()=>{throw Error('Unexpected roster read')};
+    window._fbCall=async()=>({enabled:true,paidUntil:null,seatLimit:99,subscription:{
+      plan:{id:'plant',label:'Plant',period:'annual'},base:{capacity:60,validUntil:'2027-03-31'},
+      effective:{capacity:40,validUntil:'2020-01-01',active:false},usage:{activeEmployees:31},status:'expired',
+      overrides:{capacityApplied:true,validityApplied:true}
+    }});
+    await openMemberPayPlans('monthly',{commercial:MP_CATALOG.seed()});
+  });
+  const dialog=page.locator('.mp-plan-dialog');
+  await expect(dialog.locator('dd')).toHaveText(['Plant','40 (set by Admin)','31','31/3/2027','1/1/2020 (set by Admin)','60','Annual','Inactive','Unavailable','Expired']);
+  await expect(dialog.getByRole('button',{name:'Downgrade'})).toBeDisabled();
+  await dialog.getByRole('button',{name:'Upgrade'}).click();
+  await expect(dialog.locator('[data-plan-selection]')).toContainText('manual payment');
+  await expect(dialog.locator('[data-mp-automatic]')).toHaveCount(0);
+});
+
+
+test('only verified Manager purchase expiry supplies the purchased date',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  for(const [purchased,expected] of [[null,'Unavailable'],['2027-04-30T18:29:59.999Z','30/4/2027'],['2027-04-30','Unavailable']]){
+    await page.evaluate(async value=>{
+      _lang='en';
+      window._fbCall=async()=>({enabled:true,paidUntil:'2029-03-31',subscription:{
+        base:{validUntil:'2029-03-31'},effective:{validUntil:'2020-01-01',active:false},
+        overrides:{validityApplied:true},status:'expired',purchased:{validUntil:value}
+      }});
+      await openMemberPayPlans('monthly',{commercial:MP_CATALOG.seed()});
+    },purchased);
+    await expect(page.locator('dt').filter({hasText:'Purchased validity'}).locator('+ dd')).toHaveText(expected);
+  }
+  await page.evaluate(async()=>{
+    SESSION.role='member';
+    await openMemberPayPlans();
+  });
+  await expect(page.locator('#modalBody')).toContainText('Your Manager handles the team subscription');
+  await expect(page.getByText('Purchased validity',{exact:true})).toHaveCount(0);
+});
+
+for(const legacy of [true,false]){
+  test('billing switches are local and discard stale Manager data: '+(legacy?'legacy':'structured'),async({page,baseURL})=>{
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(async legacy=>{
+      _lang='en';
+      window.billingReads={calls:0,rosters:0};
+      window.fixtureCapacity=31;
+      window.fbGet=async path=>{if(path==='employees')billingReads.rosters++;return {}};
+      window._fbCall=async()=>{billingReads.calls++;return {enabled:true,seatLimit:fixtureCapacity,
+        ...(!legacy && {subscription:{effective:{capacity:fixtureCapacity},usage:{activeEmployees:0}}})}};
+      await openMemberPayPlans('monthly',{commercial:MP_CATALOG.seed()});
+    },legacy);
+    const dialog=page.locator('.mp-plan-dialog');
+    for(const period of ['annual','monthly','annual']){
+      await dialog.locator('[data-plan-period="'+period+'"]').click();
+      await expect(dialog.locator('[data-plan-price=team]')).toContainText(period==='annual'?'Annual':'Monthly');
+    }
+    expect(await page.evaluate(()=>billingReads)).toEqual({calls:1,rosters:legacy?1:0});
+    await page.evaluate(()=>{fixtureCapacity=54;_invalidateCommercialEntitlement()});
+    await expect(dialog.locator('dd')).toHaveCount(0);
+    await dialog.getByRole('button',{name:'Reload subscription details'}).click();
+    await expect(dialog.locator('dd').nth(1)).toHaveText('54');
+    await page.evaluate(async()=>{fixtureCapacity=55;await _loadCommercialEntitlement()});
+    await expect(dialog.locator('dd')).toHaveCount(0);
+    await dialog.getByRole('button',{name:'Reload subscription details'}).click();
+    await expect(dialog.locator('dd').nth(1)).toHaveText('55');
+    await page.evaluate(()=>{
+      SESSION.authUid='new-user';SESSION.role='member';window._fbAuth.currentUser.uid='new-user';
+      document.dispatchEvent(new CustomEvent('mp-firebase-auth',{detail:{uid:'new-user'}}));
+    });
+    await expect(dialog.locator('dd')).toHaveCount(0);
+    await dialog.getByRole('button',{name:'Reload subscription details'}).click();
+    await expect(page.locator('#modalBody')).toContainText('Your Manager handles the team subscription');
+    expect(await page.evaluate(()=>billingReads.calls)).toBe(4);
+  });
+}

@@ -48,7 +48,7 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
   expect(state.caches).not.toContain('manpower-v639-r43');
   expect(state.caches).not.toContain('manpower-v639-r44');
   expect(state.caches).not.toContain('manpower-v639-r45');
-  expect(state.worker.cache).toBe('manpower-v639-r47');
+  expect(state.worker.cache).toBe('manpower-v639-r48');
   expect(state.integrity).toBe('preserve');
   await context.setOffline(true);
   const response = await page.reload();
