@@ -6,10 +6,10 @@
     <button class="action-secondary" type="button" onclick="openCheckMemberLeaveBalance()">🏖️ Leave Balance</button>
   </div>
   <div class="chips" id="leaveFilter">
-    <div class="chip on" onclick="setLF('all',this)" data-i18n-all>All <span class="chip-badge" id="lfCountAll">0</span></div>
-    <div class="chip" onclick="setLF('pending',this)">⏳ Pending <span class="chip-badge" id="lfCountPending">0</span></div>
-    <div class="chip" onclick="setLF('approved',this)">✅ Approved <span class="chip-badge" id="lfCountApproved">0</span></div>
-    <div class="chip" onclick="setLF('rejected',this)">❌ Rejected <span class="chip-badge" id="lfCountRejected">0</span></div>
+    <button type="button" class="chip on" aria-pressed="true" onclick="setLF('all',this)"><span data-i18n-all>All</span> <span class="chip-badge" id="lfCountAll">0</span></button>
+    <button type="button" class="chip" aria-pressed="false" onclick="setLF('pending',this)"><span data-ui-hi="⏳ लंबित" data-ui-en="⏳ Pending">⏳ Pending</span> <span class="chip-badge" id="lfCountPending">0</span></button>
+    <button type="button" class="chip" aria-pressed="false" onclick="setLF('approved',this)"><span data-ui-hi="✅ स्वीकृत" data-ui-en="✅ Approved">✅ Approved</span> <span class="chip-badge" id="lfCountApproved">0</span></button>
+    <button type="button" class="chip" aria-pressed="false" onclick="setLF('rejected',this)"><span data-ui-hi="❌ अस्वीकृत" data-ui-en="❌ Rejected">❌ Rejected</span> <span class="chip-badge" id="lfCountRejected">0</span></button>
   </div>
   <div id="resignList"></div>
   <div id="leaveList"></div>

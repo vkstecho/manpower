@@ -314,8 +314,8 @@
           '</select></label>':'')+
         '<p>'+L('केवल भरी गई तारीखों की नियोजित शिफ्ट बदलेगी। खाली सेल, ओवरराइड, छुट्टी और C-Off सुरक्षित हैं।',
           'Only populated dates will change in the planned schedule. Blank cells, overrides, leave and C-Off are preserved.')+'</p>'+
-        '<p id="mp-excel-scope" role="status" aria-live="polite"></p><p id="mp-excel-disabled-reason" class="mp-excel-disabled-reason" role="note">Import is disabled until validation finishes and every row error is resolved. Conflicting mobile numbers must be corrected or verified through the transfer workflow.</p><ul id="mp-excel-preview" style="max-height:40dvh;overflow:auto"></ul>'+
-        '<button type="button" id="mp-confirm-excel" class="submit-btn" disabled>'+L('आयात की पुष्टि करें','Confirm Import')+'</button>'+
+        '<p id="mp-excel-scope" role="status" aria-live="polite"></p><p id="mp-excel-disabled-reason" class="mp-excel-disabled-reason" role="note">'+L('जाँच पूरी होने और हर पंक्ति की त्रुटि ठीक होने तक आयात बंद रहेगा। मोबाइल नंबर का टकराव हो तो नंबर सुधारें या स्थानांतरण प्रक्रिया से सत्यापन करें।','Import is disabled until validation finishes and every row error is resolved. Conflicting mobile numbers must be corrected or verified through the transfer workflow.')+'</p><ul id="mp-excel-preview" style="max-height:40dvh;overflow:auto"></ul>'+
+        '<button type="button" id="mp-confirm-excel" aria-describedby="mp-excel-disabled-reason" class="submit-btn" disabled>'+L('आयात की पुष्टि करें','Confirm Import')+'</button>'+
         '<button type="button" class="cancel-btn" onclick="closeModal()">'+L('रद्द करें','Cancel')+'</button>');
       const button=document.getElementById('mp-confirm-excel'), select=document.getElementById('mp-import-manager');
       const list=document.getElementById('mp-excel-preview'),summary=document.getElementById('mp-excel-scope');
@@ -365,16 +365,16 @@
           render(result.results);
           const canImport=!([...rows,...result.results].some(row=>row.status==='failed') ||
             !result.results.some(row=>['created','updated'].includes(row.status)));
-          disabledReason.textContent=canImport?'Validation passed. Confirm Import will save only the listed rows and populated schedule dates.':
-            'Import is blocked. Fix the row errors shown above; mobile conflicts require a different available number or a verified transfer.';
+          disabledReason.textContent=canImport?L('जाँच पूरी हुई। पुष्टि करने पर केवल सूचीबद्ध पंक्तियाँ और भरी हुई शिफ्ट की तारीखें सहेजी जाएँगी।','Validation passed. Confirm Import will save only the listed rows and populated schedule dates.'):
+            L('आयात बंद है। ऊपर दिखाई गई पंक्तियाँ सुधारें। मोबाइल नंबर का टकराव हो तो दूसरा उपलब्ध नंबर दें या सत्यापित स्थानांतरण करें।','Import is blocked. Fix the row errors shown above; mobile conflicts require a different available number or a verified transfer.');
           disabledReason.classList.toggle('is-blocked',!canImport);
-          button.title=canImport?'Save the validated import':'Resolve row errors before importing';
+          button.title=canImport?L('जाँचा हुआ आयात सहेजें','Save the validated import'):L('आयात से पहले पंक्तियों की त्रुटियाँ सुधारें','Resolve row errors before importing');
           if(canImport){
             request={...input,fingerprint:result.fingerprint};
             button.disabled=false;
           }
         }catch(error){
-          if(current===version && button.isConnected){summary.textContent=error.message;disabledReason.textContent='Server validation did not finish. Check the connection and retry; no rows have been saved.';disabledReason.classList.add('is-blocked');}
+          if(current===version && button.isConnected){summary.textContent=error.message;disabledReason.textContent=L('सर्वर जाँच पूरी नहीं हुई। कनेक्शन जाँचकर फिर प्रयास करें। कोई पंक्ति सहेजी नहीं गई है।','Server validation did not finish. Check the connection and retry; no rows have been saved.');disabledReason.classList.add('is-blocked');}
         }
       }
       if(select) select.onchange=()=>void validate();

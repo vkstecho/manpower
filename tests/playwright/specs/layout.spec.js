@@ -635,3 +635,58 @@ for (const language of ['en', 'hi']) {
     });
   }
 }
+
+for (const lang of ['en','hi']) for (const theme of ['light','dark']) {
+  test(`workflow form labels and keyboard filters in ${lang} ${theme}`, async ({page,baseURL}) => {
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(({lang,theme}) => {
+      _lang=lang;localStorage.setItem('mp_theme',theme);initTheme();applyLang();
+      window.myEmp=()=>({id:'SYNMAN',name:'Synthetic'});
+      window.canEditSchedule=()=>true;
+      document.querySelector('#tab-leave').classList.add('on');
+    },{lang,theme});
+    const hi=lang==='hi';
+    const pending=page.locator('#leaveFilter button').filter({has:page.locator('#lfCountPending')});
+    await pending.focus();await pending.press('Enter');
+    await expect(pending).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('#lfCountAll')).toHaveCount(1);
+    await page.evaluate(()=>openLeaveForm());
+    await page.locator('#lv_type').selectOption('C-Off');
+    await expect(page.getByLabel(hi?'किस तारीख को काम किया था?':'Date worked for Comp-Off')).toBeVisible();
+    await page.evaluate(()=>{closeModal();document.querySelector('#tab-reports').classList.add('on');});
+    const warning=page.locator('#reportFilter button').filter({hasText:hi?'चेतावनी':'Warning'});
+    await warning.focus();await warning.press('Space');await expect(warning).toHaveAttribute('aria-pressed','true');
+    await page.evaluate(()=>openScheduleBuilder());
+    await expect(page.getByLabel(hi?'महीना चुनें':'Select Month')).toBeVisible();
+    await page.locator('#sbRangeCustom').click();
+    await expect(page.locator('#sbRangeCustom')).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('#sb_dayFrom')).toHaveAccessibleName(/From/);
+    await page.evaluate(()=>{closeModal();openMinManpowerCalc();});
+    await expect(page.locator('#mpW_shifts')).toHaveAccessibleName(hi?/शिफ्ट/:/Shifts/);
+    await page.evaluate(()=>{closeModal();openEditProfileModal();});
+    await expect(page.locator('#profileDobInput')).toHaveAccessibleName(hi?/जन्म तिथि/:/Date of Birth/);
+    await page.evaluate(()=>{closeModal();window._fbCall=async(name,data)=>{
+      if(name!=='writeEmployee'||data.importRoster.preview!==true)throw Error('Unexpected fixture request');
+      return {fingerprint:'synthetic',results:data.importRoster.rows.map(row=>({row:row.row,status:'created'}))};
+    };openExcelUpload();});
+    await expect(page.locator('#dlSchedTemplateBtn')).toContainText(hi?'30 नमूना कर्मचारी':'30 sample employees');
+    const download = page.waitForEvent('download');
+    await page.locator('#dlSchedTemplateBtn').click();
+    const template = await download;
+    expect(template.suggestedFilename()).toMatch(/30Emp\.xlsx$/);
+    await page.locator('#excelUploadDropZone').focus();
+    const chooser = page.waitForEvent('filechooser');
+    await page.keyboard.press('Enter');
+    await (await chooser).setFiles({name:template.suggestedFilename(),mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:require('fs').readFileSync(await template.path())});
+    await expect(page.locator('#mp-confirm-excel')).toBeEnabled();
+    await expect(page.locator('#mp-confirm-excel')).toHaveAccessibleDescription(hi?/जाँच पूरी हुई/:/Validation passed/);
+    await page.evaluate(async()=>{
+      closeModal();
+      document.getElementById('tab-diary').classList.add('on');
+      wdSetWorkspace(true);
+      await renderWorkDiary();
+    });
+    await page.locator('.wd-draw-toggle').first().click();
+    await expect(page.locator('.wd-ink-colors').first()).toHaveAccessibleName(hi?'चित्र के रंग':'Drawing colours');
+  });
+}

@@ -128,3 +128,8 @@ body.light #schedTbl .count-total td.ecol { background-color:#0f172a!important }
 #modalBody .mp-plan-dialog.modal-scroll-body { overflow-y:auto; max-height:82dvh; padding-bottom:max(1rem,env(safe-area-inset-bottom)); }
 .mp-plan-dialog dl { display:grid; grid-template-columns:1fr 1fr; gap:.4rem 1rem }
 .mp-plan-dialog dd { margin:0; font-weight:600 }
+
+#leaveFilter button:focus-visible, #reportFilter button:focus-visible, #excelUploadDropZone:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -3px;
+}

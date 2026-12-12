@@ -1306,26 +1306,26 @@ html.mp-login-active, body.mp-login-active {
 <div class="overlay" id="excelUploadOverlay" onclick="closeExcelUpload()">
   <div class="modal" onclick="event.stopPropagation()">
     <div class="modal-handle"></div>
-    <div class="modal-title">📤 Upload Shift Schedule from Excel</div>
+    <div class="modal-title"><span data-ui-hi="📤 Excel से शिफ्ट शेड्यूल आयात करें" data-ui-en="📤 Upload Shift Schedule from Excel">📤 Upload Shift Schedule from Excel</span></div>
     <p style="font-size:13px;color:var(--muted2);margin-bottom:10px;line-height:1.55">
-      <span style="color:var(--green)">✅</span> Download the template (10 sample employees + dates + Hindi/English notes). Edit, then drop the file below. Live data: use Schedule <b>Download Excel</b>.
+      <span style="color:var(--green)">✅</span> <span data-ui-hi="टेम्पलेट में 30 काल्पनिक कर्मचारी हैं। इसे संपादित करके नीचे चुनें। मौजूदा शेड्यूल के लिए शेड्यूल स्क्रीन पर Excel डाउनलोड करें।" data-ui-en="Edit the template with 30 fictional employees, then choose the file below. For your current roster, use Download Excel on the Schedule screen.">Edit the template with 30 fictional employees, then choose the file below. For your current roster, use Download Excel on the Schedule screen.</span>
     </p>
     <button type="button" id="dlSchedTemplateBtn" onclick="downloadScheduleExcelTemplate()" class="sched-template-dl-btn"
       style="width:100%;padding:14px 12px;border-radius:12px;border:2px solid #0284c7;background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#ffffff;font-weight:900;font-size:14px;cursor:pointer;font-family:inherit;margin-bottom:12px;box-shadow:0 4px 14px rgba(2,132,199,.35)">
-      ⬇️ Download Schedule Template (10 Employees + Notes)
+      <span data-ui-hi="⬇️ शेड्यूल टेम्पलेट डाउनलोड करें (30 नमूना कर्मचारी)" data-ui-en="⬇️ Download Schedule Template (30 sample employees)">⬇️ Download Schedule Template (30 sample employees)</span>
     </button>
-    <div id="excelUploadDropZone" onclick="document.getElementById('excelFileInput').click()"
-      style="border:2px dashed var(--border2);border-radius:14px;padding:30px;text-align:center;cursor:pointer;background:var(--card);margin-bottom:14px;transition:border-color .2s"
+    <button type="button" id="excelUploadDropZone" onclick="document.getElementById('excelFileInput').click()"
+      style="width:100%;font:inherit;border:2px dashed var(--border2);border-radius:14px;padding:30px;text-align:center;cursor:pointer;background:var(--card);margin-bottom:14px;transition:border-color .2s"
       ondragover="event.preventDefault();this.style.borderColor='var(--m1)'"
       ondragleave="this.style.borderColor='var(--border2)'"
       ondrop="handleExcelDrop(event)">
-      <div style="font-size:36px;margin-bottom:8px">📊</div>
-      <div style="font-size:14px;font-weight:700;color:var(--text)">Drop Excel file here</div>
-      <div style="font-size:12px;color:var(--muted2);margin-top:4px">or tap to choose file (.xlsx, .xls)</div>
-    </div>
+      <span style="display:block;font-size:36px;margin-bottom:8px">📊</span>
+      <span style="display:block;font-size:14px;font-weight:700;color:var(--text)"><span data-ui-hi="Excel फ़ाइल यहाँ छोड़ें" data-ui-en="Drop Excel file here">Drop Excel file here</span></span>
+      <span style="display:block;font-size:12px;color:var(--muted2);margin-top:4px"><span data-ui-hi="या फ़ाइल चुनें (.xlsx, .xls)" data-ui-en="or tap to choose file (.xlsx, .xls)">or tap to choose file (.xlsx, .xls)</span></span>
+    </button>
     <input type="file" id="excelFileInput" accept=".xlsx,.xls" style="display:none" onchange="handleExcelFile(this.files[0])">
     <div id="excelUploadStatus" style="display:none;background:var(--panel);border:1px solid var(--border2);border-radius:12px;padding:14px;margin-bottom:14px;font-size:13px;color:var(--text)"></div>
-    <button class="cancel-btn" onclick="closeExcelUpload()">Close</button>
+    <button class="cancel-btn" onclick="closeExcelUpload()"><span data-ui-hi="बंद करें" data-ui-en="Close">Close</span></button>
   </div>
 </div>
 

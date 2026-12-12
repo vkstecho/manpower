@@ -3,17 +3,17 @@
   <div class="page-title" id="pageTitleReports">Reports</div>
   <div class="page-sub">NCR, Absent, Warning, Appreciation, Imp Info &nbsp;·&nbsp; <span id="reportTotalBadge" style="color:#38bdf8;font-weight:800"></span></div>
   <div class="action-row-compact">
-    <button id="impInfoBtn" class="action-primary" style="display:inline-flex" onclick="openImpInfoForm()">📢 Important info</button>
+    <button id="impInfoBtn" class="action-primary" style="display:inline-flex" onclick="openImpInfoForm()"><span data-ui-hi="📢 महत्वपूर्ण सूचना" data-ui-en="📢 Important info">📢 Important info</span></button>
     <button class="action-secondary" onclick="openReportForm()">+ New report</button>
   </div>
   <div class="chips" id="reportFilter">
-    <div class="chip on" onclick="setRF('imp_info',this)">📢 Important info</div>
-    <div class="chip" onclick="setRF('all',this)" data-i18n-all>All</div>
-    <div class="chip" onclick="setRF('ncr',this)">⚠️ NCR</div>
-    <div class="chip" onclick="setRF('absent',this)">📵 Absent</div>
-    <div class="chip" onclick="setRF('warning',this)">⚡ Warning</div>
-    <div class="chip" onclick="setRF('appreciation',this)">🌟 Appreciation</div>
-    <div class="chip" id="odChip" style="display:none" onclick="setRF('od',this)">🔄 OD records</div>
+    <button type="button" class="chip on" aria-pressed="true" onclick="setRF('imp_info',this)"><span data-ui-hi="📢 महत्वपूर्ण सूचना" data-ui-en="📢 Important info">📢 Important info</span></button>
+    <button type="button" class="chip" aria-pressed="false" onclick="setRF('all',this)"><span data-i18n-all>All</span></button>
+    <button type="button" class="chip" aria-pressed="false" onclick="setRF('ncr',this)">⚠️ NCR</button>
+    <button type="button" class="chip" aria-pressed="false" onclick="setRF('absent',this)"><span data-ui-hi="📵 अनुपस्थित" data-ui-en="📵 Absent">📵 Absent</span></button>
+    <button type="button" class="chip" aria-pressed="false" onclick="setRF('warning',this)"><span data-ui-hi="⚡ चेतावनी" data-ui-en="⚡ Warning">⚡ Warning</span></button>
+    <button type="button" class="chip" aria-pressed="false" onclick="setRF('appreciation',this)"><span data-ui-hi="🌟 प्रशंसा" data-ui-en="🌟 Appreciation">🌟 Appreciation</span></button>
+    <button type="button" class="chip" aria-pressed="false" id="odChip" style="display:none" onclick="setRF('od',this)"><span data-ui-hi="🔄 ड्यूटी रिकॉर्ड" data-ui-en="🔄 OD records">🔄 OD records</span></button>
   </div>
   <div id="reportList"></div>
 </div>
