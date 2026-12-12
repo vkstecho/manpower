@@ -380,10 +380,10 @@ async function loadScheduleBuilder(){
       </div>
       <!-- Primary filters: swipe row -->
       <div id="sbPrimaryFilterRow" class="sb-hscroll" style="display:flex;gap:6px;align-items:center;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-bottom:6px;padding-bottom:2px">
-        <button type="button" class="sb-prim-btn" data-prim="section" onclick="_sbSetPrimaryFilter('section')">Department</button>
-        <button type="button" class="sb-prim-btn" data-prim="machine" onclick="_sbSetPrimaryFilter('machine')">Machines</button>
-        <button type="button" class="sb-prim-btn" data-prim="designation" onclick="_sbSetPrimaryFilter('designation')">Designation</button>
-        <button type="button" class="sb-prim-btn" data-prim="responsibility" onclick="_sbSetPrimaryFilter('responsibility')">Responsibility</button>
+        <button type="button" class="sb-prim-btn" data-prim="section" onclick="_sbSetPrimaryFilter('section')">${L('विभाग','Department')}</button>
+        <button type="button" class="sb-prim-btn" data-prim="machine" onclick="_sbSetPrimaryFilter('machine')">${L('मशीनें','Machines')}</button>
+        <button type="button" class="sb-prim-btn" data-prim="designation" onclick="_sbSetPrimaryFilter('designation')">${L('पद','Designation')}</button>
+        <button type="button" class="sb-prim-btn" data-prim="responsibility" onclick="_sbSetPrimaryFilter('responsibility')">${L('जिम्मेदारी','Responsibility')}</button>
       </div>
       <!-- Sub filters: swipe row -->
       <div id="sbSubFilterRow" class="sb-hscroll" style="display:flex;gap:6px;align-items:center;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;margin-bottom:2px;padding-bottom:2px;min-height:34px"></div>
@@ -418,12 +418,12 @@ async function loadScheduleBuilder(){
     <div id="sbFooterBar" class="sb-footer-bar modal-sticky-actions" style="position:sticky;bottom:0;z-index:12;flex-shrink:0;background:var(--bg);border-top:1px solid var(--border2);padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px));margin-top:4px">
       <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
         <select id="sbAutoSort" onchange="window._sbAutoSort=this.value;try{localStorage.setItem('mp_sb_auto_sort',this.value)}catch(e){}"
-          title="Auto Generate sequence"
+          aria-label="${L('निर्माण क्रम','Generation sequence')}"
           style="flex:1;min-width:0;font-size:12px;font-weight:700;padding:9px 10px;border-radius:10px;border:1px solid var(--border2);background:var(--card);color:var(--text);min-height:42px">
-          <option value="section">Sequence: Department</option>
-          <option value="machine">Sequence: Machine</option>
-          <option value="designation">Sequence: Designation</option>
-          <option value="responsibility">Sequence: Responsibility</option>
+          <option value="section">${L('क्रम: विभाग','Sequence: Department')}</option>
+          <option value="machine">${L('क्रम: मशीन','Sequence: Machine')}</option>
+          <option value="designation">${L('क्रम: पद','Sequence: Designation')}</option>
+          <option value="responsibility">${L('क्रम: जिम्मेदारी','Sequence: Responsibility')}</option>
         </select>
         <button type="button" onclick="clearScheduleBuilderGrid()" class="sb-clear-btn"
           style="flex:0 0 auto;background:rgba(244,63,94,.12);border:1.5px solid rgba(244,63,94,.45);border-radius:10px;
@@ -445,7 +445,7 @@ async function loadScheduleBuilder(){
         <button type="button" id="sbSaveBtn" onclick="saveScheduleBuilder('${monthKey}')"
           style="flex:1;background:linear-gradient(135deg,#ea580c,#c2410c);border:none;border-radius:10px;
           color:#fff;font-size:13px;font-weight:800;padding:12px 8px;cursor:pointer;min-height:48px">
-          💾 ${(typeof L==='function')?L('Save','Save'):'Save'}
+          💾 ${(typeof L==='function')?L('सहेजें','Save'):'Save'}
         </button>
       </div>
       <div id="sbCellLegend" style="font-size:10px;color:#94a3b8;margin-top:4px;text-align:center">${(typeof L==='function')?L('🖱️ Drag · Double-tap = Copy','🖱️ Drag · Double-tap = Copy'):'🖱️ Drag · Double-tap = Copy'}</div>
