@@ -79,6 +79,7 @@
     id('language').textContent=t('हिन्दी','English');
     id('language').setAttribute('aria-label',t('Switch to Hindi','अंग्रेज़ी चुनें'));
     each('[data-hi]', node=>{node.textContent=node.dataset[lang];});
+    each('[data-roster-demo]', node=>{node.href='landing/roster-demo.html'+(lang==='hi'?'?lang=hi':'');});
     each('[data-trial]', node=>{node.textContent=trialLabel();});
     id('trial-terms').textContent=catalogue.publishedTrialDays(offer)?
       t('No upfront payment for the free trial. For Managers and individuals.','मुफ़्त ट्रायल में कोई अग्रिम भुगतान नहीं। मैनेजर और व्यक्तिगत उपयोगकर्ताओं दोनों के लिए।'):

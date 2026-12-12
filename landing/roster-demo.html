@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; worker-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none';">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#101d32">
+  <title>Try a shift roster – ManPower</title>
+  <link rel="icon" href="../assets/favicon.ico" sizes="any">
+  <link rel="stylesheet" href="../css/landing-roster-demo.css">
+  <script defer src="../js/landing-roster-engine.js"></script>
+  <script defer src="../js/landing-roster-demo.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell topbar">
+      <a class="brand" href="../"><img src="../assets/icon-192.png" width="36" height="36" alt=""><span>ManPower <small>VKS TECH</small></span></a>
+      <div class="top-actions">
+        <a href="../" data-text="back">Product home</a>
+        <button type="button" id="language" class="button compact" aria-label="Switch to Hindi">हिन्दी</button>
+      </div>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="intro">
+      <p class="eyebrow" data-text="eyebrow">No sign-in · Excel roster demo</p>
+      <h1 data-text="title">See your roster in ManPower</h1>
+      <p data-text="lead">Open an Excel schedule or try our fictional sample. Review the names and dates we detect, see your roster, then draft the next month.</p>
+    </section>
+
+    <div class="steps" aria-label="Demo steps" id="steps">
+      <span data-stage="file" aria-current="step" data-text="stepFile">1. Choose a roster</span>
+      <span data-stage="mapping" data-text="stepMap">2. Confirm columns</span>
+      <span data-stage="result" data-text="stepShow">3. Review and draft</span>
+    </div>
+
+    <section class="panel" id="choose-panel" aria-labelledby="choose-title">
+      <h2 id="choose-title" data-text="choose">Choose a roster</h2>
+      <p id="file-help" class="note" data-text="formats">Excel .xlsx or .xls, up to 5 MB. Use one row per employee, with shift codes under date columns.</p>
+      <div class="actions">
+        <label class="upload">
+          <span data-text="file">Choose Excel file</span>
+          <input id="roster-file" type="file" accept=".xlsx,.xls" aria-describedby="file-help privacy-note">
+        </label>
+        <button type="button" class="button" id="roster-sample" data-text="sample">Try a sample roster</button>
+      </div>
+      <p class="privacy" id="privacy-note" data-text="privacy">Your workbook stays in this browser. Nothing is uploaded, saved to an account, or sent to ManPower.</p>
+    </section>
+
+    <p id="busy" class="notice" role="status" hidden></p>
+    <p id="error" class="notice error" role="alert" hidden></p>
+
+    <section class="panel" id="mapping-panel" aria-labelledby="mapping-title" hidden>
+      <div class="section-head">
+        <h2 id="mapping-title" tabindex="-1" data-text="mapping">Confirm names and dates</h2>
+        <button type="button" class="button compact" id="reset-mapping" data-text="reset">Start over</button>
+      </div>
+      <p class="note" data-text="mappingHelp">Choose the sheet, header row and employee-name column. The date preview below updates as you make changes.</p>
+      <div class="mapping">
+        <label for="roster-sheet"><span data-text="worksheet">Worksheet</span><select id="roster-sheet"></select></label>
+        <label for="header-row"><span data-text="headerRow">Header row</span><input id="header-row" type="number" min="1" max="550" step="1" inputmode="numeric"></label>
+        <label for="name-column"><span data-text="nameColumn">Employee-name column</span><select id="name-column"></select></label>
+      </div>
+      <details id="date-settings">
+        <summary data-text="dateSettings">Adjust date interpretation</summary>
+        <p class="note" data-text="dateHelp">Set the roster month if the headings show only day numbers or omit the year. Set date order only for ambiguous dates such as 04/05/2026.</p>
+        <div class="mapping">
+          <label for="base-month"><span data-text="baseMonth">Roster month (if needed)</span><input id="base-month" type="month"></label>
+          <label for="date-order"><span data-text="dateOrder">Numeric date order</span>
+            <select id="date-order"><option value="" data-text="auto">Detect automatically</option><option value="DMY" data-text="dmy">Day / month / year</option><option value="MDY" data-text="mdy">Month / day / year</option></select>
+          </label>
+        </div>
+      </details>
+      <p id="map-summary" class="notice" aria-live="polite"></p>
+      <div class="warning" id="map-warnings" hidden><strong data-text="review">Check before continuing</strong><ul></ul></div>
+      <details id="date-preview" hidden><summary data-text="matchedDates">View detected date columns</summary><ul id="date-list"></ul></details>
+      <label class="confirm-skipped" id="duplicate-confirm" hidden><input type="checkbox" id="allow-duplicates"> <span data-text="skipDuplicates">Continue without the duplicate date columns</span></label>
+      <button type="button" class="button primary" id="show-roster" data-text="show" disabled>Show my roster</button>
+    </section>
+
+    <section class="panel" id="result-panel" aria-labelledby="result-title" hidden>
+      <div class="section-head">
+        <h2 id="result-title" tabindex="-1" data-text="imported">Imported roster</h2>
+        <div class="actions result-actions">
+          <button type="button" class="button compact" id="edit-map" data-text="editMapping">Edit column choices</button>
+          <button type="button" class="button compact" id="reset-result" data-text="reset">Start over</button>
+        </div>
+      </div>
+      <p id="grid-summary" class="note"></p>
+      <div class="warning" id="import-warnings" hidden><strong data-text="review">Check before continuing</strong><ul></ul></div>
+      <div class="actions toolbar">
+        <button type="button" class="button primary" id="make-draft" data-text="generate">Draft next month</button>
+        <button type="button" class="button" id="show-imported" data-text="showImported" hidden>Back to imported roster</button>
+        <label id="month-filter"><span data-text="viewMonth">View month</span><select id="month-picker"></select></label>
+      </div>
+      <div class="notice" id="draft-note" hidden>
+        <strong data-text="draftLabel">Draft only. Check it before use.</strong>
+        <p id="draft-summary" role="status"></p>
+        <p data-text="draftLimits">This demo uses patterns in the workbook. It does not check machine staffing, labour rules, or future leave. Nothing is published or shared.</p>
+      </div>
+      <p id="grid-tip" class="note" data-text="gridTip">Scroll sideways for more dates. A dash is an empty or unassigned shift.</p>
+      <div class="grid-wrap" id="roster-grid" role="region" aria-labelledby="result-title" aria-describedby="grid-tip" tabindex="0"></div>
+      <div class="pager actions" id="roster-pager" hidden>
+        <button type="button" class="button compact" id="prev-page" data-text="previous">Previous employees</button>
+        <span id="page-summary" role="status"></span>
+        <button type="button" class="button compact" id="next-page" data-text="next">Next employees</button>
+      </div>
+    </section>
+
+    <section class="more">
+      <p data-text="more">Ready to manage real shifts and share them with your team?</p>
+      <a class="button" href="../app.html?setup=1" data-text="getStarted">Get started with ManPower</a>
+    </section>
+  </main>
+</body>
+</html>
