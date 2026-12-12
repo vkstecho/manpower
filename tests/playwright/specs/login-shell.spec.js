@@ -29,7 +29,7 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
     await caches.open('manpower-v639-r43');
     await caches.open('manpower-v639-r44');
     await caches.open('manpower-v639-r45');
-    await caches.open('manpower-v639-r51');
+    await caches.open('manpower-v639-r52');
     localStorage.setItem('mp_sched_offline_quarantine_synthetic',JSON.stringify([{day:3,shift:'B'}]));
     await (await caches.open('mp-integrity')).put('/synthetic-integrity-check', new Response('preserve'));
   });
@@ -50,8 +50,8 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
   expect(state.caches).not.toContain('manpower-v639-r43');
   expect(state.caches).not.toContain('manpower-v639-r44');
   expect(state.caches).not.toContain('manpower-v639-r45');
-  expect(state.caches).not.toContain('manpower-v639-r51');
-  expect(state.worker.cache).toBe('manpower-v639-r52');
+  expect(state.caches).not.toContain('manpower-v639-r52');
+  expect(state.worker.cache).toBe('manpower-v639-r53');
   expect(state.integrity).toBe('preserve');
   const offlineScripts = await page.evaluate(async cacheName => {
     const cache = await caches.open(cacheName);

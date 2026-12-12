@@ -1431,7 +1431,10 @@ function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColo
           window._wdEnsuringMonth = false;
           try{ if(typeof _shiftResCache!=='undefined'&&_shiftResCache&&_shiftResCache.clear)_shiftResCache.clear(); }catch(e){}
           renderMyShift();
-        }).catch(function(){ window._wdEnsuringMonth = false; });
+        }).catch(function(){
+          window._wdEnsuringMonth = false;
+          if (window._msEnsuredMk === _mk) window._msEnsuredMk = null;
+        });
       }
     }
   }catch(eEns){}

@@ -830,73 +830,56 @@ try{ window._rebuildLeaveIndex = _rebuildLeaveIndex; }catch(e){}
 
 /** Ensure schedules/{YYYY_MM} is in _cache — always pull from Firebase + dual-key Emp ID ↔ id */
 async function mpEnsureScheduleMonth(mk){
+  if (!/^\d{4}_(0[1-9]|1[0-2])$/.test(mk)) return null;
+  const priorSchedules = _cache.schedules;
+  const priorMonth = priorSchedules?.[mk];
+  const uid = window._fbAuth?.currentUser?.uid;
+  const month = await fbGet('schedules/'+mk);
+  if (!uid || window._fbAuth?.currentUser?.uid !== uid) throw new Error('Firebase account changed');
+  if (_cache.schedules !== priorSchedules || _cache.schedules?.[mk] !== priorMonth) {
+    return _cache.schedules?.[mk] || null;
+  }
+  _cache.schedules = _cache.schedules || {};
+  // The authorized month is complete, including deletions and history cutoffs.
+  _cache.schedules[mk] = month || {};
+  // Dual-key remap on whatever is in cache
   try{
-    if(!mk) return null;
-    _cache.schedules = _cache.schedules || {};
-    var cur = _cache.schedules[mk];
-    if(typeof fbGet==='function'){
-      try{
-        var snap = await fbGet('schedules/'+mk);
-        if(snap && typeof snap==='object' && Object.keys(snap).length){
-          // Prefer server rows when they have shift data
-          var merged = Object.assign({}, cur||{});
-          Object.keys(snap).forEach(function(k){
-            var sr = snap[k], lr = merged[k];
-            var sHas = false;
-            if(Array.isArray(sr)) sHas = sr.some(function(x){ return x!=null && String(x).trim()!==''; });
-            else if(sr && typeof sr==='object') sHas = Object.keys(sr).some(function(i){ return sr[i]!=null && String(sr[i]).trim()!==''; });
-            if(sHas || lr==null) merged[k] = sr;
-          });
-          _cache.schedules[mk] = merged;
-        }
-      }catch(e){ console.warn('[mpEnsureScheduleMonth]', mk, e); }
-    }
-    // Dual-key remap on whatever is in cache
-    try{
-      var emps = (typeof getEmps==='function'?getEmps():[])||[];
-      var sched = _cache.schedules[mk] || {};
-      var byCode = {};
-      emps.forEach(function(e){
-        if(!e||!e.id) return;
-        var code = e.empId!=null?String(e.empId).trim():'';
-        if(code){
-          byCode[code]=e.id;
-          byCode[code.toUpperCase()]=e.id;
-          byCode[code.replace(/^0+/,'')]=e.id;
-        }
-      });
-      Object.keys(sched).forEach(function(k){
-        var row = sched[k];
-        if(row==null) return;
-        var id = byCode[k] || byCode[String(k).toUpperCase()] || byCode[String(k).replace(/^0+/,'')];
-        if(id){
-          sched[id] = row;
-          // also keep original key
-        }
-      });
-      // Forward: id → also under emp code
-      emps.forEach(function(e){
-        if(!e||!e.id) return;
-        var code = e.empId!=null?String(e.empId).trim():'';
-        var row = sched[e.id];
-        if(row==null && code) row = sched[code]||sched[code.toUpperCase()];
-        if(row!=null){
-          sched[e.id]=row;
-          if(code){ sched[code]=row; sched[String(code).toUpperCase()]=row; }
-        }
-      });
-      _cache.schedules[mk] = sched;
-      try{ console.log('[mpEnsureScheduleMonth]', mk, 'keys', Object.keys(sched).slice(0,8), 'sample', (function(){
-        var e0 = emps[0]; if(!e0) return null;
-        var r = sched[e0.id]||sched[e0.empId];
-        if(!r) return 'no-row-for-'+e0.empId;
-        if(Array.isArray(r)) return r.slice(0,5);
-        return r;
-      })()); }catch(x){}
-    }catch(x){}
-    try{ if(typeof _shiftResCache!=='undefined' && _shiftResCache && _shiftResCache.clear) _shiftResCache.clear(); }catch(e){}
-    return _cache.schedules[mk]||null;
-  }catch(e){ return null; }
+    var emps = (typeof getEmps==='function'?getEmps():[])||[];
+    var sched = _cache.schedules[mk] || {};
+    var byCode = {};
+    emps.forEach(function(e){
+      if(!e||!e.id) return;
+      var code = e.empId!=null?String(e.empId).trim():'';
+      if(code){
+        byCode[code]=e.id;
+        byCode[code.toUpperCase()]=e.id;
+        byCode[code.replace(/^0+/,'')]=e.id;
+      }
+    });
+    Object.keys(sched).forEach(function(k){
+      var row = sched[k];
+      if(row==null) return;
+      var id = byCode[k] || byCode[String(k).toUpperCase()] || byCode[String(k).replace(/^0+/,'')];
+      if(id){
+        sched[id] = row;
+        // also keep original key
+      }
+    });
+    // Forward: id → also under emp code
+    emps.forEach(function(e){
+      if(!e||!e.id) return;
+      var code = e.empId!=null?String(e.empId).trim():'';
+      var row = sched[e.id];
+      if(row==null && code) row = sched[code]||sched[code.toUpperCase()];
+      if(row!=null){
+        sched[e.id]=row;
+        if(code){ sched[code]=row; sched[String(code).toUpperCase()]=row; }
+      }
+    });
+    _cache.schedules[mk] = sched;
+  }catch(x){}
+  try{ if(typeof _shiftResCache!=='undefined' && _shiftResCache && _shiftResCache.clear) _shiftResCache.clear(); }catch(e){}
+  return _cache.schedules[mk]||null;
 }
 try{ window.mpEnsureScheduleMonth = mpEnsureScheduleMonth; }catch(e){}
 
