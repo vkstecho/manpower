@@ -599,3 +599,39 @@ for(const legacy of [true,false]){
     expect(await page.evaluate(()=>billingReads.calls)).toBe(4);
   });
 }
+
+for (const language of ['en', 'hi']) {
+  for (const theme of ['light', 'dark']) {
+    test(`mobile calendar, week navigation and billing controls in ${language} ${theme}`, async ({page, baseURL}) => {
+      await page.setViewportSize({width:360, height:640});
+      await openIsolatedApp(page, baseURL);
+      await page.evaluate(({language, theme}) => {
+        _lang = language;
+        localStorage.setItem('mp_theme', theme);
+        initTheme();
+        applyLang();
+        window.myEmp = () => ({id:'SYNMAN'});
+        openShiftCalendarDownload();
+      }, {language, theme});
+      const hi = language === 'hi';
+      await expect(page.locator('body')).toHaveClass(new RegExp(theme));
+      const first = page.getByLabel(hi ? 'शुरुआती महीना' : 'From month');
+      const last = page.getByLabel(hi ? 'अंतिम महीना' : 'To month');
+      await expect(first).toBeVisible();
+      await expect(last).toBeVisible();
+      await expect(page.getByRole('button', {name:hi ? 'कैलेंडर डाउनलोड करें' : 'Download Calendar'})).toBeInViewport();
+      await page.getByRole('button', {name:hi ? 'रद्द' : 'Cancel', exact:true}).click();
+      await page.evaluate(() => document.getElementById('tab-schedule').classList.add('on'));
+      await expect(page.locator('#tab-schedule .sched-nav button').first()).toHaveAccessibleName(hi ? 'पिछला सप्ताह' : 'Previous week');
+      await expect(page.locator('#resetRangeBtn')).toHaveAttribute('aria-label', hi ? 'चुनी गई तारीखें हटाएँ' : 'Reset date range');
+      await page.evaluate(async () => {
+        window._fbCall = async () => ({enabled:true, subscription:{usage:{activeEmployees:0}}});
+        await openMemberPayPlans('monthly', {commercial:MP_CATALOG.seed()});
+      });
+      const period = page.getByRole('group', {name:hi ? 'बिलिंग अवधि' : 'Billing period'});
+      const annual = period.getByRole('button', {name:hi ? 'वार्षिक' : 'Annual'});
+      await annual.click();
+      await expect(annual).toHaveAttribute('aria-pressed', 'true');
+    });
+  }
+}

@@ -807,6 +807,10 @@ function applyLang(){
   const help=document.getElementById('mp-login-help');
   if(help)help.textContent=L('सहायता और डेमो वीडियो','Help and demo videos');
   for(const [selector,hi,en] of [
+    ['#tab-schedule .sched-nav button:first-child','पिछला सप्ताह','Previous week'],
+    ['#tab-schedule .sched-nav button:last-child','अगला सप्ताह','Next week'],
+    ['#customRangeBtn','तारीखें चुनें','Choose date range'],
+    ['#resetRangeBtn','चुनी गई तारीखें हटाएँ','Reset date range'],
     ['.user-chip-profile','प्रोफ़ाइल','Profile'],['#notifBtn','सूचनाएँ','Notifications'],['#mp-header-more','और विकल्प','More header actions']
   ])document.querySelector(selector)?.setAttribute('aria-label',L(hi,en));
   if(typeof renderRegistrationTrial==='function')renderRegistrationTrial();
