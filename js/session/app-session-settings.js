@@ -831,17 +831,28 @@ try{ window._rebuildLeaveIndex = _rebuildLeaveIndex; }catch(e){}
 /** Ensure schedules/{YYYY_MM} is in _cache — always pull from Firebase + dual-key Emp ID ↔ id */
 async function mpEnsureScheduleMonth(mk){
   if (!/^\d{4}_(0[1-9]|1[0-2])$/.test(mk)) return null;
-  const priorSchedules = _cache.schedules;
-  const priorMonth = priorSchedules?.[mk];
+  const rosterCache = _cache;
   const uid = window._fbAuth?.currentUser?.uid;
-  const month = await fbGet('schedules/'+mk);
+  const sameSession = () => uid && window._fbAuth?.currentUser?.uid === uid && _cache === rosterCache;
+  const hasLocalGuard = () => window._schedLocalGuard?.until > Date.now() &&
+    window._schedLocalGuard.months?.includes(mk);
+  let month;
+  // If a broad refresh or confirmed save overlaps this read, get one fresh
+  // snapshot instead of applying the ambiguous response or marking it complete.
+  for (let attempt = 0; ; attempt++) {
+    if (!sameSession()) throw new Error('Firebase account changed');
+    if (hasLocalGuard()) throw new Error('Schedule month has a pending local guard');
+    const priorSchedules = rosterCache.schedules;
+    const priorMonth = priorSchedules?.[mk];
+    month = await fbGet('schedules/'+mk);
+    if (!sameSession()) throw new Error('Firebase account changed');
+    if (hasLocalGuard()) throw new Error('Schedule month has a pending local guard');
+    if (rosterCache.schedules === priorSchedules && rosterCache.schedules?.[mk] === priorMonth) break;
+    if (attempt === 1) throw new Error('Schedule month changed while refreshing');
+  }
   if (month != null && (typeof month !== 'object' ||
       Object.values(month).some(row => row != null && typeof row !== 'object'))) {
     throw new Error('Invalid canonical schedule month');
-  }
-  if (!uid || window._fbAuth?.currentUser?.uid !== uid) throw new Error('Firebase account changed');
-  if (_cache.schedules !== priorSchedules || _cache.schedules?.[mk] !== priorMonth) {
-    return _cache.schedules?.[mk] || null;
   }
   _cache.schedules = _cache.schedules || {};
   // The authorized month is complete, including deletions and history cutoffs.

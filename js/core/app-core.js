@@ -25,6 +25,7 @@ function _stopVerifiedRoster() {
     delete _fbListenUnsubs[path];
   }
   _cache = {employees:null,leaves:null,reports:null,overrides:null,regRequests:null,instructions:null,schedules:null};
+  window._msEnsuredMk = null;
   window._cachedTodos = {};
   window.__mpIdTokenClaims = null;
   window._verifiedCommercialEntitlement = null;
