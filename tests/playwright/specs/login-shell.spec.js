@@ -52,6 +52,13 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
   expect(state.caches).not.toContain('manpower-v639-r48');
   expect(state.worker.cache).toBe('manpower-v639-r49');
   expect(state.integrity).toBe('preserve');
+  const offlineScripts = await page.evaluate(async cacheName => {
+    const cache = await caches.open(cacheName);
+    const scripts = ['app-work-diary.js', 'sched-work-hours.js', 'app-announce.js', 'app-team-skills.js', 'app-team-ops-layer.js'];
+    const entries = (await cache.keys()).map(entry => new URL(entry.url).pathname.split('/').pop());
+    return scripts.filter(script => !entries.includes(script));
+  }, state.worker.cache);
+  expect(offlineScripts).toEqual([]);
   await context.setOffline(true);
   const response = await page.reload();
   expect(response.ok()).toBe(true);
