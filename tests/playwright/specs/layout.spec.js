@@ -867,3 +867,26 @@ for (const [lang,theme,width] of [['en','light',320],['hi','dark',390],['hi','li
     expect((await page.locator('.mp-push-private').boundingBox()).height).toBeGreaterThanOrEqual(44);
   });
 }
+
+for (const lang of ['hi','en']) {
+  test('Handover requires a linked employee and can recover in '+lang,async({page,baseURL})=>{
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(lang=>{
+      _lang=lang;applyLang();
+      window.getEmps=()=>[{id:'other',name:'Same Name'}]; SESSION.name='Same Name';
+      window.handoverWrites=[];
+      for (const key of ['fbSet','fbUpdate','fbPush','_fbCall']) window[key]=()=>{window.handoverWrites.push(key);};
+      openShiftHandoverForm();
+    },lang);
+    const retry=page.getByRole('button',{name:lang==='en'?'Try again':'फिर प्रयास करें'});
+    await expect(retry).toBeVisible();
+    await expect(page.locator('#hoSubmit')).toHaveCount(0);
+    await page.evaluate(()=>{window.getEmps=()=>[{id:'SYNMAN',name:'Linked Employee'}];});
+    await retry.click();
+    await page.locator('.ho-field').first().fill('Synthetic handover');
+    await page.evaluate(()=>{window.getEmps=()=>[];});
+    await page.locator('#hoSubmit').click();
+    await expect(retry).toBeVisible();
+    expect(await page.evaluate(()=>window.handoverWrites)).toEqual([]);
+  });
+}

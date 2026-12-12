@@ -499,7 +499,7 @@
 
   function _currentEmp() {
     const id=SESSION?.empObjId;
-    return id && _emps().find(row=>row.id===id) || _currentEmpForSession();
+    return id ? _emps().find(row=>row && row.id===id) || null : null;
   }
 
   /** Incoming operators: same section, next shift code (same day for D→N, else next day) */
@@ -631,10 +631,23 @@
     });
   }
 
+  function showMissingHandoverEmployee() {
+    openModal('<h2 class="modal-title">'+_L('शिफ्ट हैंडओवर','Shift Handover')+'</h2>'+
+      '<p role="status">'+_L('आपके खाते से जुड़ा कर्मचारी रिकॉर्ड उपलब्ध नहीं है। फिर प्रयास करें या अपने प्रबंधक से संपर्क करें।',
+        'Your linked employee record is unavailable. Try again or contact your manager.')+'</p>'+
+      '<button type="button" id="hoRetry" class="submit-btn">'+_L('फिर प्रयास करें','Try again')+'</button>'+
+      '<button type="button" class="cancel-btn" onclick="closeModal()">'+_L('बंद करें','Close')+'</button>');
+    const retry = document.getElementById('hoRetry');
+    retry.onclick = function () { closeModal(); openShiftHandoverForm(); };
+    retry.focus();
+  }
+
   function openShiftHandoverForm() {
     var me = _currentEmp();
     var existing = document.getElementById('shiftHandoverForm');
     if (existing) existing.remove();
+    if (!me) return showMissingHandoverEmployee();
+    const account = SESSION.authUid;
 
     loadHandoverFields().then(function (fields) {
       var ov = document.createElement('div');
@@ -712,6 +725,10 @@
       }
 
       document.getElementById('hoSubmit').onclick = async function () {
+        if (SESSION.authUid !== account || _currentEmp()?.id !== me.id) {
+          ov.remove();
+          return showMissingHandoverEmployee();
+        }
         var btn = document.getElementById('hoSubmit');
         if (btn) { btn.disabled = true; btn.textContent = _L('सेव हो रहा है…', 'Saving…'); }
         var answers = {};
@@ -874,6 +891,10 @@
       var body = document.getElementById('hoHistBody');
       if (!body) return;
       var me = _currentEmp();
+      if (!me) {
+        body.textContent = _L('आपके खाते से जुड़ा कर्मचारी रिकॉर्ड उपलब्ध नहीं है।','Your linked employee record is unavailable.');
+        return;
+      }
       var meId = me && me.id ? String(me.id) : '';
       var meName = me && me.name ? String(me.name) : '';
       var who = '';

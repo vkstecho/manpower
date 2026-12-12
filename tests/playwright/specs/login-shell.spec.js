@@ -30,6 +30,7 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
     await caches.open('manpower-v639-r44');
     await caches.open('manpower-v639-r45');
     await caches.open('manpower-v639-r51');
+    localStorage.setItem('mp_sched_offline_quarantine_synthetic',JSON.stringify([{day:3,shift:'B'}]));
     await (await caches.open('mp-integrity')).put('/synthetic-integrity-check', new Response('preserve'));
   });
   await page.goto('/app.html');
@@ -63,6 +64,7 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
   const response = await page.reload();
   expect(response.ok()).toBe(true);
   expect(response.fromServiceWorker()).toBe(true);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('mp_sched_offline_quarantine_synthetic')))).toEqual([{day:3,shift:'B'}]);
   await expect(page.locator('#sessionLoadRetry')).toBeVisible();
   await context.setOffline(false);
   await expect(page).toHaveURL(new URL('/app.html', baseURL).href);
@@ -72,9 +74,15 @@ for (const width of [360, 1280]) {
   test(`phone verification and language switching at ${width}px`, async ({ page, baseURL }) => {
     await page.setViewportSize({width, height: 850});
     await page.route(url => url.origin !== new URL(baseURL).origin, route => route.abort());
-    await page.route('**/js/config/firebase-init.js*', route => route.abort());
+    await page.route('**/js/config/firebase-init.js*', route => route.fulfill({
+      contentType:'text/javascript',
+      body:`window._fbAuth = {currentUser:null};window._fbReady = true;
+        window._fbAuthStateReady = async () => {};
+        document.dispatchEvent(new Event('firebase-ready'));`
+    }));
     await page.goto('/app.html');
     await page.waitForFunction(() => typeof _fbSendPhoneOtp === 'function');
+    await expect(page.locator('#loadingScreen')).toBeHidden();
     await page.evaluate(() => {
       showStep(1);
       window.MP_LAUNCH_ANALYTICS.configure('G-TEST1234');
@@ -121,7 +129,11 @@ for (const width of [360, 1280]) {
     await page.evaluate(() => window.acceptRequest());
     await expect(page.locator('#loginStep2')).toBeVisible();
     await checkLabels(2);
-    await page.evaluate(() => { _otpResendAt = 0; void _sendOTP(true); });
+    await page.evaluate(() => { _otpResendAt = 0; });
+    const resend = page.locator('#otpResendBtn');
+    await expect(resend).toBeVisible();
+    expect((await resend.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await resend.click();
     await page.waitForFunction(() => window.authCounts.requests === 3);
     await page.evaluate(() => window.failRequest());
     await expect(page.locator('#loginErr2')).toContainText(/security|hostname|domain/i);

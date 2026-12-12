@@ -199,57 +199,57 @@ function showProfile(){
       <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px">${L('त्वरित कार्रवाइयाँ','Quick Actions')}</div>
       <button class="profile-action" onclick="closeModal();goTab('pending')">
         <div class="pa-icon" style="background:rgba(56,189,248,.12)">⏳</div>
-        <div><div class="pa-label">Pending Approvals</div><div class="pa-sub">Login, Leave, Device requests</div></div>
+        <div><div class="pa-label">${L('लंबित स्वीकृतियाँ','Pending Approvals')}</div><div class="pa-sub">${L('लॉगिन, अवकाश और डिवाइस अनुरोध','Login, Leave, Device requests')}</div></div>
         <div class="pa-arrow">›</div>
       </button>
       <button class="profile-action" onclick="closeModal();openExtendAccessModal()">
         <div class="pa-icon" style="background:rgba(168,85,247,.12)">🔄</div>
-        <div><div class="pa-label">User Access Extend</div><div class="pa-sub">${typeof L==='function'?L('Validity बढ़ाएं','Extend validity'):'Extend validity'}</div></div>
+        <div><div class="pa-label">${L('उपयोगकर्ता की पहुँच बढ़ाएँ','User Access Extend')}</div><div class="pa-sub">${typeof L==='function'?L('Validity बढ़ाएं','Extend validity'):'Extend validity'}</div></div>
         <div class="pa-arrow">›</div>
       </button>
       <button class="profile-action" onclick="closeModal();if(typeof openAppLicenseAdmin==='function')openAppLicenseAdmin();else toast(L('ऐप का नवीनतम संस्करण अपडेट करें','Update app to latest version'));">
         <div class="pa-icon" style="background:rgba(124,58,237,.12)">🔑</div>
-        <div><div class="pa-label">${typeof L==='function'?L('App License / Expiry','App License / Expiry'):'App License / Expiry'}</div><div class="pa-sub">${typeof L==='function'?L('पूरी App की expiry date','Whole app expiry date'):'Whole app expiry date'}</div></div>
+        <div><div class="pa-label">${typeof L==='function'?L('ऐप लाइसेंस और समाप्ति','App License / Expiry'):'App License / Expiry'}</div><div class="pa-sub">${typeof L==='function'?L('पूरी App की expiry date','Whole app expiry date'):'Whole app expiry date'}</div></div>
         <div class="pa-arrow">›</div>
       </button>
       <button class="profile-action" onclick="closeModal();openPaymentSettingsAdmin()">
         <div class="pa-icon" style="background:rgba(234,88,12,.12)">💳</div>
-        <div><div class="pa-label">${typeof L==='function'?L('Payment Link & Reminders','Payment Link & Reminders'):'Payment Link & Reminders'}</div><div class="pa-sub">${typeof L==='function'?L('Plans, payment verification and paid-through dates','Plans, payment verification and paid-through dates'):'Plans, payment verification and paid-through dates'}</div></div>
+        <div><div class="pa-label">${typeof L==='function'?L('भुगतान लिंक और अनुस्मारक','Payment Link & Reminders'):'Payment Link & Reminders'}</div><div class="pa-sub">${typeof L==='function'?L('योजनाएँ, भुगतान सत्यापन और भुगतान की वैधता','Plans, payment verification and paid-through dates'):'Plans, payment verification and paid-through dates'}</div></div>
         <div class="pa-arrow">›</div>
       </button>
       <button class="profile-action" onclick="closeModal();openShareAppLinkAdmin()">
         <div class="pa-icon" style="background:rgba(59,130,246,.12)">🔗</div>
-        <div><div class="pa-label">${typeof L==='function'?L('Share App Link','Share App Link'):'Share App Link'}</div><div class="pa-sub">${typeof L==='function'?L('Play Store / custom link for Share button','Play Store / custom link for Share button'):'Play Store / custom link for Share button'}</div></div>
+        <div><div class="pa-label">${typeof L==='function'?L('ऐप लिंक साझा करें','Share App Link'):'Share App Link'}</div><div class="pa-sub">${typeof L==='function'?L('Play Store / custom link for Share button','Play Store / custom link for Share button'):'Play Store / custom link for Share button'}</div></div>
         <div class="pa-arrow">›</div>
       </button>
       <button class="profile-action" onclick="closeModal();openCustomerCareAdmin()">
         <div class="pa-icon" style="background:rgba(16,185,129,.12)">🎧</div>
-        <div><div class="pa-label">${typeof L==='function'?L('Customer Care','Customer Care'):'Customer Care'}</div><div class="pa-sub">${typeof L==='function'?L('Name · Email · WhatsApp · '+'refund policy','Name · Email · WhatsApp · '+'refund policy'):'Name · Email · WhatsApp · refund policy'}</div></div>
+        <div><div class="pa-label">${typeof L==='function'?L('ग्राहक सहायता','Customer Care'):'Customer Care'}</div><div class="pa-sub">${typeof L==='function'?L('Name · Email · WhatsApp · '+'refund policy','Name · Email · WhatsApp · '+'refund policy'):'Name · Email · WhatsApp · refund policy'}</div></div>
         <div class="pa-arrow">›</div>
       </button>
       <button class="profile-action" onclick="closeModal();openTabVisibilitySettings()">
         <div class="pa-icon" style="background:rgba(14,116,144,.12)">🔭</div>
-        <div><div class="pa-label">Tab Visibility</div><div class="pa-sub">Guest tab access control</div></div>
+        <div><div class="pa-label">${L('टैब की दृश्यता','Tab Visibility')}</div><div class="pa-sub">${L('अतिथि के लिए उपलब्ध टैब','Guest tab access control')}</div></div>
         <div class="pa-arrow">›</div>
       </button>
       <button class="profile-action" onclick="closeModal();openSecuritySettings()">
         <div class="pa-icon" style="background:rgba(34,197,94,.12)">🔐</div>
-        <div><div class="pa-label">Security Status</div><div class="pa-sub">Device & session info</div></div>
+        <div><div class="pa-label">${L('सुरक्षा स्थिति','Security Status')}</div><div class="pa-sub">${L('डिवाइस और सत्र की जानकारी','Device & session info')}</div></div>
         <div class="pa-arrow">›</div>
       </button>
       <button class="profile-action" onclick="openAdminAnalytics()">
         <div class="pa-icon" style="background:rgba(34,197,94,.12)">📊</div>
-        <div><div class="pa-label">App Analytics</div><div class="pa-sub">Users, active logins, Managers</div></div>
+        <div><div class="pa-label">${L('ऐप के आँकड़े','App Analytics')}</div><div class="pa-sub">${L('उपयोगकर्ता, सक्रिय लॉगिन और प्रबंधक','Users, active logins, Managers')}</div></div>
         <div class="pa-arrow">›</div>
       </button>
       <button class="profile-action" onclick="closeModal();setTimeout(function(){if(typeof openAdminAnnounce==='function')openAdminAnnounce()},50)">
         <div class="pa-icon" style="background:rgba(99,102,241,.15)">📢</div>
-        <div><div class="pa-label">${typeof L==='function'?L('Announce','Announce'):'Announce'}</div><div class="pa-sub">${typeof L==='function'?L('Message / link / video → selected mobiles','Message / link / video → selected mobiles'):'Message / link / video → selected mobiles'}</div></div>
+        <div><div class="pa-label">${typeof L==='function'?L('घोषणा करें','Announce'):'Announce'}</div><div class="pa-sub">${typeof L==='function'?L('चुने गए मोबाइल पर संदेश, लिंक या वीडियो भेजें','Message / link / video → selected mobiles'):'Message / link / video → selected mobiles'}</div></div>
         <div class="pa-arrow">›</div>
       </button>
       <button type="button" class="profile-action" onclick="openHolidayListModal()">
         <div class="pa-icon" style="background:rgba(245,158,11,.12)">📅</div>
-        <div><div class="pa-label">Holiday List</div><div class="pa-sub">Date + Reason · Excel / Auto-fetch All-India</div></div>
+        <div><div class="pa-label">${L('छुट्टियों की सूची','Holiday List')}</div><div class="pa-sub">${L('तारीख और कारण · Excel या भारत की छुट्टियाँ प्राप्त करें','Date + Reason · Excel / Auto-fetch All-India')}</div></div>
         <div class="pa-arrow">›</div>
       </button>
       <button type="button" class="profile-action danger" onclick="openDeleteAccountModal()" style="border-color:rgba(244,63,94,.45);margin-top:8px">
@@ -271,7 +271,7 @@ function showProfile(){
     <div style="text-align:center;padding:10px 0">
       <div style="font-size:44px;margin-bottom:8px">👤</div>
       <div style="font-size:18px;font-weight:900;color:var(--text)">${escHtml(SESSION.name)}</div>
-      <div style="font-size:12px;color:var(--muted2);margin-top:4px">Guest Access</div>
+      <div style="font-size:12px;color:var(--muted2);margin-top:4px">${L('अतिथि पहुँच','Guest Access')}</div>
       <button type="button" class="profile-action danger" onclick="openDeleteAccountModal()" style="margin-top:12px;justify-content:center;border-color:rgba(244,63,94,.45)">
         <div class="pa-icon" style="background:rgba(244,63,94,.15)">🗑️</div>
         <div><div class="pa-label">${typeof L==='function'?L('खाता हटाएँ','Delete Account'):'Delete Account'}</div></div>
@@ -336,17 +336,17 @@ function showProfile(){
       </button>
       ${isMgr()?`<button type="button" class="profile-action" onclick="openShiftSettings()">
         <div class="pa-icon" style="background:rgba(168,85,247,.12)">⚙️</div>
-        <div><div class="pa-label">M/c &amp; Shift Setting</div><div class="pa-sub">${L('Shifts & Section/Machine minimums','Shifts & min staff by Section/Machine')}</div></div>
+        <div><div class="pa-label">${L('मशीन और शिफ्ट सेटिंग','M/c &amp; Shift Setting')}</div><div class="pa-sub">${L('Shifts & Section/Machine minimums','Shifts & min staff by Section/Machine')}</div></div>
         <div class="pa-arrow">›</div>
       </button>
       <button type="button" class="profile-action" onclick="openHolidayListModal()">
         <div class="pa-icon" style="background:rgba(245,158,11,.12)">📅</div>
-        <div><div class="pa-label">Holiday List</div><div class="pa-sub">${L('Date + Reason · Excel / Auto-fetch All-India','Date + Reason · Excel / Auto-fetch All-India')}</div></div>
+        <div><div class="pa-label">${L('छुट्टियों की सूची','Holiday List')}</div><div class="pa-sub">${L('तारीख और कारण · Excel या भारत की छुट्टियाँ प्राप्त करें','Date + Reason · Excel / Auto-fetch All-India')}</div></div>
         <div class="pa-arrow">›</div>
       </button>`:''}
       ${isMgr()?`<button type="button" class="profile-action" onclick="openLeaveQuotaSettings()">
         <div class="pa-icon" style="background:rgba(34,197,94,.12)">📋</div>
-        <div><div class="pa-label">Team Leave Quota</div><div class="pa-sub">Yearly leave types for team</div></div>
+        <div><div class="pa-label">${L('टीम का अवकाश कोटा','Team Leave Quota')}</div><div class="pa-sub">${L('टीम के वार्षिक अवकाश के प्रकार','Yearly leave types for team')}</div></div>
         <div class="pa-arrow">›</div>
       </button>
 `:''}
@@ -357,12 +357,12 @@ function showProfile(){
       </button>`:''}
       ${isMgr()?`<button type="button" class="profile-action" onclick="openLeaveTeamModal()" style="border-color:rgba(244,63,94,.35)">
         <div class="pa-icon" style="background:rgba(244,63,94,.12)">👋</div>
-        <div><div class="pa-label">${L('Leave team / Transfer Manager','Leave team / Transfer Manager')}</div><div class="pa-sub">${L('किसी सदस्य को नया Manager बनाकर टीम छोड़ें','Promote a member and leave the team')}</div></div>
+        <div><div class="pa-label">${L('टीम छोड़ें या प्रबंधक बदलें','Leave team / Transfer Manager')}</div><div class="pa-sub">${L('किसी सदस्य को नया Manager बनाकर टीम छोड़ें','Promote a member and leave the team')}</div></div>
         <div class="pa-arrow">›</div>
       </button>`:''}
       ${(SESSION.role==='member'||SESSION.role==='worker') && SESSION.rosterLinked && SESSION.managerUid && !SESSION.pendingApproval && !SESSION.individual ? `<button type="button" class="profile-action" onclick="openMemberLeaveTeamModal()" style="border-color:rgba(244,63,94,.35)">
         <div class="pa-icon" style="background:rgba(244,63,94,.12)">👋</div>
-        <div><div class="pa-label">${L('Leave this team','Leave this team')}</div><div class="pa-sub">${L('रोस्टर नहीं दिखेगा · अपनी शिफ्ट हिस्ट्री रहेगी','Hide team roster · keep your shift history')}</div></div>
+        <div><div class="pa-label">${L('यह टीम छोड़ें','Leave this team')}</div><div class="pa-sub">${L('रोस्टर नहीं दिखेगा · अपनी शिफ्ट हिस्ट्री रहेगी','Hide team roster · keep your shift history')}</div></div>
         <div class="pa-arrow">›</div>
       </button>`:''}
       ${(function(){
@@ -374,23 +374,23 @@ function showProfile(){
           if(!ind || !SESSION.rosterLinked || SESSION.joinRequestPending) return '';
           return '<button type="button" class="profile-action" onclick="openJoinTeamModal()" style="border-color:rgba(37,99,235,.45)">'
             +'<div class="pa-icon" style="background:rgba(37,99,235,.12)">👥</div>'
-            +'<div><div class="pa-label">'+(typeof L==='function'?L('Join a team','Join a team'):'Join a team')+'</div>'
+            +'<div><div class="pa-label">'+(typeof L==='function'?L('टीम से जुड़ें','Join a team'):'Join a team')+'</div>'
             +'<div class="pa-sub">'+(typeof L==='function'?L('Manager चुनें · request भेजें','Pick a Manager · send request'):'Pick a Manager · send request')+'</div></div>'
             +'<div class="pa-arrow">›</div></button>';
         }catch(e){ return ''; }
       })()}
       ${(SESSION.pendingApproval || SESSION.joinRequestPending || SESSION.status==='pending') ? `<button type="button" class="profile-action" onclick="openChangeJoinManagerModal()" style="border-color:rgba(37,99,235,.4)">
         <div class="pa-ico">🔄</div>
-        <div><div class="pa-label">${L('Change Manager request','Change Manager request')}</div><div class="pa-sub">${L('गलत Manager चुना हो तो बदलें','Change if you picked the wrong Manager')}</div></div>
+        <div><div class="pa-label">${L('प्रबंधक बदलने का अनुरोध','Change Manager request')}</div><div class="pa-sub">${L('गलत Manager चुना हो तो बदलें','Change if you picked the wrong Manager')}</div></div>
       </button>` : ''}
       ${(SESSION.role==='member'||SESSION.role==='worker') && SESSION.rosterLinked && SESSION.status==='approved' && !SESSION.joinRequestPending ? `<button type="button" class="profile-action" onclick="openUpgradeToManagerModal()" style="border-color:rgba(249,115,22,.4)">
         <div class="pa-icon" style="background:rgba(249,115,22,.12)">⬆️</div>
-        <div><div class="pa-label">${L('Upgrade to Manager','Upgrade to Manager')}</div><div class="pa-sub">${L('अपनी टीम प्रबंधित करें','Manage your own team')}</div></div>
+        <div><div class="pa-label">${L('प्रबंधक बनें','Upgrade to Manager')}</div><div class="pa-sub">${L('अपनी टीम प्रबंधित करें','Manage your own team')}</div></div>
         <div class="pa-arrow">›</div>
       </button>`:''}
       <button class="profile-action" onclick="closeModal();openCustomerCarePage()">
         <div class="pa-icon" style="background:rgba(16,185,129,.12)">🎧</div>
-        <div><div class="pa-label">${typeof L==='function'?L('Customer Care','Customer Care'):'Customer Care'}</div><div class="pa-sub">${typeof L==='function'?L('Help · Cancel · '+'refund policy','Help · Cancel · '+'refund policy'):'Help · Cancel · refund policy'}</div></div>
+        <div><div class="pa-label">${typeof L==='function'?L('ग्राहक सहायता','Customer Care'):'Customer Care'}</div><div class="pa-sub">${typeof L==='function'?L('Help · Cancel · '+'refund policy','Help · Cancel · '+'refund policy'):'Help · Cancel · refund policy'}</div></div>
         <div class="pa-arrow">›</div>
       </button>
       <button type="button" class="profile-action danger" onclick="openDeleteAccountModal()" style="border-color:rgba(244,63,94,.45);margin-top:8px">

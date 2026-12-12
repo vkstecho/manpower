@@ -21,4 +21,40 @@ Dashboard, Team, Reports and Diary controls were checked at 320 px English/light
 
 The login and registration checks covered the landing link, delayed startup, OTP field name, autocomplete, localized title, registration contrast and business employee ID display. Real OTP delivery, real-device keyboards, screen readers, installed mobile PWA and live saves remain unverified. The offline case exercises browser worker upgrade from r51.
 
-A separate baseline issue surfaced when the current employee was absent from the roster. Handover calls an undefined _currentEmpForSession fallback in that state. The four linked-record checks do not cover that path, and the expected behavior for an unlinked account remains open.
+The final Handover update removes the missing employee fallback. A missing roster link opens localized recovery controls. Retrying after the matching employee arrives opens the form, and losing the link before submit blocks the write. Admin profile actions and Comp-Off reason buttons received additional Hindi copy. The OTP resend control now has a 44 px minimum height. [Recovery dialog](final-handover-unlinked-hi.png) · [Admin profile](final-admin-hi.png)
+
+## Release coverage against the 27 requested areas
+
+For source files and paired images see the tables above and the [Stage 1 tracker](../ui-review-stage1/README.md). Entries describe the checks actually made. Physical device and assistive technology acceptance remain open.
+
+| Area | Release evidence or remaining limit |
+|---|---|
+| 1 Typography | Shared type scale and script fallbacks on audited views. Schedule alignment tested at native browser zoom. No all-string clipping certification. |
+| 2 Contrast | Synthetic registration input and roster badge contrast tests, plus paired theme checks. No blanket WCAG claim. |
+| 3 Brand | Orange/navy actions retained, Handover primary action and account actions distinguished. |
+| 4 Buttons | Native Team filters, roster and diary targets, focused controls, and timed OTP resend. |
+| 5 Cards and spacing | Dashboard summaries, Leave Balance and subscription hierarchy checked on mobile. |
+| 6 Inputs | Machine name and numbers use distinct keyboard hints. Handover label association and Comp-Off error focus checked. |
+| 7 Dialogs | Leave Balance scroll, OTP dialog and removal confirmation, Handover close/retry, Guide navigation. Physical keyboard overlap unverified. |
+| 8 Navigation | Mobile, tablet, desktop, landscape Leave filters and r51 worker upgrade. Physical safe-area behavior unverified. |
+| 9 Login and OTP | Synthetic request, provider failure, retry, resend, language switching and authenticated-session fixtures through app.html. No real SMS. |
+| 10 Startup | Delayed restoration keeps loader visible. Offline reload recovers the cached shell. |
+| 11 Registration | Contrast and missing business ID regression. Registration failure tests reject unapproved Manager identities. Live registration excluded. |
+| 12 Dashboard | Caption scale and number alignment in a synthetic Manager dashboard. |
+| 13 My Shift | Immediate edits, serialized saves, failed edits and localized download controls. |
+| 14 Schedule | Frozen edges, aligned totals, year boundaries, zoom and display codes. Synthetic authorized single-day save. |
+| 15 Employee and Team | Keyboard activation and focus retention after filter regeneration. Destructive actions excluded from live testing. |
+| 16 Handover | All four linked-role fixtures, missing link and mid-form unlink, bilingual retry and zero-write checks. No delivery or live save. |
+| 17 Leave | Localized balance cards, scrolling and filter controls. |
+| 18 Comp-Off | 31- and 14-day boundaries, same-day, future, blank, reason retention and valid staging. |
+| 19 Reports | Keyboard-selected report filters and phone viewport bounds. Live historical export excluded. |
+| 20 Diary | Drawing focus and viewport recovery, usable toolbar, and actual unsaved IndexedDB draft restored after worker upgrade. |
+| 21 Guide | Six steps, text keyboard hint, add-row and language/navigation edit retention. |
+| 22 Auto Builder | Generated January fixture at phone and desktop widths, working day and Sunday off, zero writes. |
+| 23 Import/export | Synthetic Excel template download, upload, preview and validation. Confirming a real import excluded. |
+| 24 Notifications | Detail preference, reminder choices and worker display, using synthetic data. |
+| 25 Settings | Role-sensitive profile actions, neutral Logout and destructive Delete Account. Actual deletion excluded. |
+| 26 Subscription | Structured base/effective limits, purchase expiry and manual plans. No commercial mutation. |
+| 27 Admin | Permissions fixtures, approved Manager account UID selection, rejection visibility, and localized profile actions. |
+
+The same-origin worker upgrade exercised the r51 and r52 service workers in sequence. An edited Work Diary entry persisted in IndexedDB across activation, r51 cache removal and offline reload of app.html. This does not exercise a live Firebase synchronization.
