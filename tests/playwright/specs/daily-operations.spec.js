@@ -37,6 +37,7 @@ async function openFixture(page, baseURL, role='manager', width=390) {
     window.getShiftConfigSync=()=>({shifts:[{code:'A',label:'A Shift',start:'06:00',end:'14:00'},{code:'B',label:'B Shift',start:'14:00',end:'22:00'}],
       minByMachineShift:{Packer:{A:2,B:1}}});
     window.goToFixtureTab=tab=>_goTabDirect(tab);
+    window._fbCall=async()=>({enabled:true,paidUntil:'2027-02-28',plan:{planId:'plant'},seatLimit:75});
     await buildNav();
     goToFixtureTab('home');
   },role);
@@ -124,4 +125,48 @@ test('Home for verified Admin suppresses cross-company coverage totals until a c
   await page.evaluate(()=>{SESSION.viewCompanyId='fixture';renderHome()});
   await expect(priorities).toContainText('Packer · A Shift: 1/2');
   await expect(priorities).toContainText('1 leave request · 1 report');
+});
+
+test('Home and Schedule distinguish blank, partial and confirmed short staffing on the same machine',async({page,baseURL})=>{
+  await openFixture(page,baseURL);
+  await page.evaluate(()=>{
+    const [first,second]=_cache.employees;
+    _cache.employees=[first,{...second,machine:'Press 2'},{...second,id:'p3',empId:'P3',machine:'Press 2'}];
+    window.getShiftConfigSync=()=>({
+      shifts:[{code:'A',label:'A Shift',start:'06:00',end:'14:00'}],
+      minByMachineShift:{Packer:{A:1},'Press 2':{A:1}}
+    });
+  });
+  const coverage=page.getByRole('region',{name:'Today’s coverage'});
+  const badge=page.locator('#homeSections .home-manpower-machine').filter({hasText:'Press 2'}).locator('[data-shift="A"]');
+  const panel=page.locator('#schedCoverageSummary');
+  const press=panel.locator('li').filter({hasText:'Press 2'});
+  for(const [shifts,status,homeText] of [
+    [{},'unplanned','No confirmed shifts'],
+    [{p2:{30:'O'}},'partial','Review unfilled cells'],
+    [{p2:{30:'O'},p3:{30:'O'}},'short','Press 2 · A Shift: 0/1']
+  ]){
+    await page.evaluate(shifts=>{
+      _cache.schedules['2026_12']={p1:{30:'A'},...shifts};
+      invalidateShiftCache();
+      goToFixtureTab('home');
+      renderHome();
+    },shifts);
+    await expect(coverage).toContainText(homeText);
+    if(status==='short'){
+      await expect(coverage).toContainText('1 machine-shift gap');
+      await expect(badge).toHaveClass(/is-short/);
+    } else {
+      await expect(coverage).toContainText('Needs review: 1');
+      await expect(coverage).not.toContainText('machine-shift gap');
+      await expect(badge).toContainText(status==='unplanned'?'—/1 · Review':'0/1 · Review');
+      await expect(badge).not.toHaveClass(/is-short/);
+    }
+    await coverage.getByRole('button',{name:'View schedule'}).click();
+    await expect(panel).toBeVisible();
+    if(!await panel.evaluate(el=>el.open)) await panel.locator('summary').click();
+    await expect(panel.getByLabel('Date',{exact:true})).toHaveValue('2026-12-31');
+    await expect(press).toHaveAttribute('data-status',status);
+    await expect(press).toContainText(status==='short'?'Short by 1':homeText);
+  }
 });

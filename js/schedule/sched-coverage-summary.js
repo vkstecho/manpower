@@ -8,8 +8,8 @@
   const hasSession = () => {
     const user = global._fbAuth?.currentUser;
     if (typeof SESSION === 'undefined' || !user?.uid || user.isAnonymous || SESSION.authUid !== user.uid) return false;
-    if (isAdmin()) return !!SESSION.viewCompanyId && SESSION.viewCompanyId !== 'ALL';
-    return isMgr();
+    if (isAdmin()) return !!SESSION.viewCompanyId && String(SESSION.viewCompanyId).toUpperCase() !== 'ALL';
+    return isMgr() && !!SESSION.rosterLinked && !(typeof isPendingMember === 'function' && isPendingMember());
   };
   const scopeKey = () => hasSession() ? [SESSION.authUid, SESSION.role, SESSION.viewCompanyId || SESSION.companyId].join('|') : '';
   const knownNonWork = /^(?:O|OFF|WO|W\/OFF|WEEKLYOFF|W|L|LV|LEAVE|CL|SL|EL|CO|C\/O|C-OFF|COFF|COMPOFF|COMP|AB|ABS|ABSENT|HLF|HALF|½|1\/2|H|HOLIDAY|OD|GP|GATEPASS|REST)$/i;
@@ -132,10 +132,11 @@
     title.textContent = t('मशीन कवरेज', 'Machine coverage');
     panel.querySelector('#schedCoverageDateLabel').textContent = t('तारीख', 'Date');
     list.setAttribute('aria-label', t('मशीन और शिफ्ट की स्टाफिंग', 'Machine and shift staffing'));
+    const issues = [];
+    if (counts.short) issues.push(t('कम स्टाफ वाली शिफ्ट: ', 'Short shifts: ') + counts.short);
+    if (counts.review) issues.push(t('समीक्षा आवश्यक: ', 'Needs review: ') + counts.review);
     status.textContent = !rows.length ? t('कोई न्यूनतम तय नहीं', 'No minimums set') :
-      counts.short ? t('कम स्टाफ वाली शिफ्ट: ', 'Short shifts: ') + counts.short :
-      counts.review ? t('समीक्षा आवश्यक: ', 'Needs review: ') + counts.review :
-      t('तय न्यूनतम पूरे हैं', 'Set minimums met');
+      issues.length ? issues.join(' · ') : t('तय न्यूनतम पूरे हैं', 'Set minimums met');
     status.dataset.status = counts.short ? 'short' : counts.review ? 'partial' : '';
 
     note.textContent = !rows.length

@@ -3,7 +3,13 @@
  * Split from app-login-session.js for maintainability.
  * Global function names unchanged — load order matters (see index.html).
  */
-function _homeManpowerCards(departments, workByEmployee, shifts, config) {
+function _homeManpowerCards(departments, workByEmployee, shifts, coverageRows) {
+  const coverageByMachine=new Map();
+  for (const row of coverageRows) {
+    const key=String(row.machine).trim().toLowerCase();
+    if(!coverageByMachine.has(key)) coverageByMachine.set(key,new Map());
+    coverageByMachine.get(key).set(row.code,row);
+  }
   let html='';
   for (const [department,employees] of departments) {
     const machines=new Map();
@@ -23,47 +29,23 @@ function _homeManpowerCards(departments, workByEmployee, shifts, config) {
     }
     const badges=(counts,machine)=>shifts.map(shift=>{
       const code=String(shift.code).toUpperCase();
-      const count=counts.get(code) || 0;
-      const minimum=machine ? machineShiftMinimum(config,machine,code) : 0;
-      const shortage=minimum>0 && count<minimum;
+      const coverage=machine && coverageByMachine.get(String(machine).trim().toLowerCase())?.get(code);
+      const count=coverage ? coverage.assigned ?? '—' : counts.get(code) || 0;
+      const shortage=coverage?.status==='short';
+      const review=coverage?.status==='partial'||coverage?.status==='unplanned';
       const label=String(shift.label||code);
+      const detail=coverage ? label+' · '+L('पूरी मशीन का कवरेज','Whole-machine coverage')+(review?' · '+L('समीक्षा आवश्यक','Needs review'):'') : label;
       const rawColor=String(shift.bg||shift.color||mpShiftStyle(code)?.bg||'');
       const color=/^#[0-9a-f]{3,8}$/i.test(rawColor) ? rawColor : 'var(--border2)';
-      return `<span class="home-manpower-count${shortage?' is-short':''}" data-shift="${escHtml(code)}" title="${escHtml(label)}" style="--mp-shift-color:${color}">${escHtml(label)}: ${shortage?'⚠ ':''}${count}${minimum?'/'+minimum:''}</span>`;
+      return `<span class="home-manpower-count${shortage?' is-short':''}" data-shift="${escHtml(code)}" title="${escHtml(detail)}" style="--mp-shift-color:${color}">${escHtml(label)}: ${shortage?'⚠ ':''}${count}${coverage?'/'+coverage.required:''}${review?' · '+L('जाँचें','Review'):''}</span>`;
     }).join('');
     const machineCards=[...machines].map(([machine,row])=>`<div class="home-manpower-machine"><strong>${escHtml(machine)} (${row.size})</strong><div>${badges(row.counts,machine)}</div></div>`).join('');
     html+=`<div class="sec-card home-manpower-department"><div><strong>${escHtml(department)}</strong> <span class="sec-count-lbl">${headcount}/${employees.length} ${L('ड्यूटी पर','working')}</span></div><div>${badges(departmentCounts)}</div>${machineCards}</div>`;
   }
   return html;
 }
-// Summarise the same scoped roster, shift codes and machine minimums used below.
-// A missing roster, schedule or configured minimum must never look like a staffing gap.
-function _homeCoverageForToday(employees, assignments, shifts, config) {
-  const scoped=new Map();
-  for(const employee of employees) {
-    const machine=getEmpMachine(employee);
-    if(!machine) continue;
-    const key=machine.trim().toLowerCase();
-    if(!key) continue;
-    if(!scoped.has(key)) scoped.set(key,{machine,counts:new Map()});
-    const row=scoped.get(key);
-    for(const code of assignments.get(employee)||[]) row.counts.set(code,(row.counts.get(code)||0)+1);
-  }
-  let configured=0;
-  const gaps=[];
-  for(const {machine,counts} of scoped.values()) for(const shift of shifts){
-    const code=String(shift.code).toUpperCase();
-    const minimum=machineShiftMinimum(config,machine,code);
-    if(!minimum || !Number.isFinite(minimum)) continue;
-    configured++;
-    const count=counts.get(code)||0;
-    if(count<minimum) gaps.push({machine,shift:String(shift.label||code),count,minimum});
-  }
-  gaps.sort((a,b)=>(b.minimum-b.count)-(a.minimum-a.count)||a.machine.localeCompare(b.machine));
-  return {configured,gaps};
-}
-
-function _renderHomeDailyPriorities(emps, assignments, shifts, config, loading, scheduleRecorded) {
+// Use the same saved coverage as Schedule, without making another read.
+function _renderHomeDailyPriorities(emps, coverageRows, loading, scheduleRecorded) {
   const anchor=document.getElementById('homeStats');
   if(!anchor) return;
   let host=document.getElementById('mpHomePriorities');
@@ -89,14 +71,19 @@ function _renderHomeDailyPriorities(emps, assignments, shifts, config, loading, 
   const button=(action,label)=>`<button type="button" data-daily-action="${action}" class="mp-daily-action">${label}</button>`;
   if(admin||manager){
     if(scopedView){
-      const {configured,gaps}=_homeCoverageForToday(emps,assignments,shifts,config);
+      const gaps=coverageRows.filter(row=>row.status==='short')
+        .sort((a,b)=>b.gap-a.gap||a.machine.localeCompare(b.machine));
+      const review=coverageRows.filter(row=>row.status==='partial'||row.status==='unplanned');
       let line=L('आज की अनुसूची लोड हो रही है।','Loading today’s schedule.');
       if(!loading){
         if(!emps.length) line=L('अभी कोई टीम सदस्य उपलब्ध नहीं है।','No team members are available yet.');
-        else if(!configured) line=L('दिख रही मशीनों के लिए न्यूनतम स्टाफ़ तय नहीं है।','No staffing minimums are set for the machines shown.');
+        else if(!coverageRows.length) line=L('दिख रही मशीनों के लिए न्यूनतम स्टाफ़ तय नहीं है।','No staffing minimums are set for the machines shown.');
         else if(!scheduleRecorded) line=L('आज के लिए अभी कोई शिफ्ट दर्ज नहीं है।','No shifts are recorded for today yet.');
-        else if(!gaps.length) line=L('दिख रही मशीनें तय न्यूनतम स्टाफ़ पूरा करती हैं।','The machines shown meet their configured minimums.');
-        else line=`<strong>${gaps.length} ${L('मशीन-शिफ्ट में स्टाफ़ कम है',gaps.length===1?'machine-shift gap':'machine-shift gaps')}</strong><ul>${gaps.slice(0,3).map(g=>`<li>${escHtml(g.machine)} · ${escHtml(g.shift)}: ${g.count}/${g.minimum}</li>`).join('')}</ul>`;
+        else if(!gaps.length&&!review.length) line=L('दिख रही मशीनें तय न्यूनतम स्टाफ़ पूरा करती हैं।','The machines shown meet their configured minimums.');
+        else {
+          line=gaps.length ? `<strong>${gaps.length} ${L('मशीन-शिफ्ट में स्टाफ़ कम है',gaps.length===1?'machine-shift gap':'machine-shift gaps')}</strong><ul>${gaps.slice(0,3).map(row=>`<li>${escHtml(row.machine)} · ${escHtml(row.label)}: ${row.assigned}/${row.required}</li>`).join('')}</ul>` : '';
+          if(review.length) line+=`<div><strong>${L('समीक्षा आवश्यक: ','Needs review: ')}${review.length}</strong><ul>${review.slice(0,3).map(row=>`<li>${escHtml(row.machine)} · ${escHtml(row.label)}: ${row.status==='unplanned'?L('शिफ्ट तय नहीं','No confirmed shifts'):L('खाली सेल जाँचें','Review unfilled cells')}</li>`).join('')}</ul></div>`;
+        }
       }
       cards.push(`<section class="mp-daily-card" aria-labelledby="mpDailyCoverageTitle"><h2 id="mpDailyCoverageTitle">${L('आज का स्टाफ़ कवरेज','Today’s coverage')}</h2><div>${line}</div>${button('schedule',L('अनुसूची देखें','View schedule'))}</section>`);
     }
@@ -138,8 +125,11 @@ async function renderHome(){
   const today=new Map(emps.map(employee=>[employee,getShift(employee,TODAY_STR)]));
   const workByEmployee=new Map([...today].map(([employee,shift])=>[employee,parseShiftWorkCodes(shift,workingCodes)]));
   const getTodayShift=employee=>today.get(employee);
+  const coverageLoading=stillLoading||_cache.schedules===null;
+  let coverageRows=[];
   try {
-    _renderHomeDailyPriorities(emps,workByEmployee,workingShifts,config,stillLoading||_cache.schedules===null,[...today.values()].some(Boolean));
+    if(!coverageLoading) coverageRows=window.MPScheduleCoverage?.getRows(TODAY_STR)||[];
+    _renderHomeDailyPriorities(emps,coverageRows,coverageLoading,[...today.values()].some(Boolean));
   } catch(e){ console.warn('[home priorities]',e); }
   const departments=new Map();
   for (const employee of emps) {
@@ -230,7 +220,7 @@ async function renderHome(){
     : ('आज की शिफ्ट — ' + (secNames.join(' · ') || 'सभी'));
 
   const sections=document.getElementById('homeSections');
-  if (sections) sections.innerHTML = _homeManpowerCards(departments,workByEmployee,workingShifts,config);
+  if (sections) sections.innerHTML = _homeManpowerCards(departments,workByEmployee,workingShifts,coverageRows);
 
   function _nameChip(emp, sh){
     const role=(typeof getEmpRole==='function'?getEmpRole(emp):null)||{role:'assist'};
