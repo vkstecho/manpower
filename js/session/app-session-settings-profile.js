@@ -413,24 +413,23 @@ async function openLeaveBalanceModal(empId){
     else if(k==='other') u = used.other;
     // C-Off balance = quota + earned (holiday duty etc.) − used (took C/O day)
     const left = Math.max(0, quota + earned - u);
-    const label = k==='CL'?'Casual Leave (CL)':k==='SL'?'Sick Leave (SL)':k==='EL'?'Earned Leave (EL)':k==='CO'?'Comp Off (C/O)':k;
-    const color = k==='SL'?'#0ea5e9':k==='CO'?'#d97706':k==='EL'?'#7c3aed':'#16a34a';
-    const sub = (k==='CO'||k==='C/O')
-      ? ('Earned +'+earned+' · Used '+u+' · Base quota '+quota)
-      : ('Used (approved): '+u);
-    return `<div style="background:var(--panel);border-radius:12px;padding:12px;border:1px solid var(--border2)">
-      <div style="font-weight:800;color:var(--text)">${label}</div>
-      <div style="font-size:22px;font-weight:900;color:${color}">${left} <span style="font-size:12px;color:var(--muted2)">left</span></div>
-      <div style="font-size:11px;color:var(--muted2)">${sub}</div>
-    </div>`;
+    const labels = { CL:L('आकस्मिक अवकाश','Casual Leave'), SL:L('बीमारी अवकाश','Sick Leave'),
+      EL:L('अर्जित अवकाश','Earned Leave'), CO:L('प्रतिपूरक अवकाश','Comp Off') };
+    const code = k==='C/O' ? 'CO' : k;
+    const label = labels[code] ? labels[code]+' ('+(code==='CO'?'C/O':code)+')' : k;
+    const sub = code==='CO'
+      ? L('अर्जित','Earned')+' +'+earned+' · '+L('उपयोग','Used')+' '+u+' · '+L('मूल कोटा','Base quota')+' '+quota
+      : L('स्वीकृत उपयोग','Used (approved)')+' '+u;
+    return `<div class="mp-balance-card"><strong>${escHtml(label)}</strong>
+      <div><b>${left}</b> ${L('शेष','left')}</div><small>${sub}</small></div>`;
   }).join('');
 
   const who = emp ? (emp.name || emp.empId || '') : (SESSION.name||'');
   const titleName = who ? (' — ' + who) : '';
   openModal(`<div class="modal-handle"></div>
-    <div class="modal-title">🏖️ ${L('Leave Balance','Leave Balance')}${titleName} ${year}</div>
-    <div style="font-size:11px;color:var(--muted2);margin-bottom:10px">${L('Quota Manager से · Approved leave applications से used','Quota from Manager · Used from approved leave applications')}</div>
-    <div style="display:grid;gap:10px;margin:12px 0">${cards||`<div style="color:var(--muted2)">${L('No quotas — Manager sets Team Leave Quota','No quotas — Manager sets Team Leave Quota')}</div>`}</div>
+    <div class="modal-title">🏖️ ${L('अवकाश शेष','Leave Balance')}${escHtml(titleName)} ${year}</div>
+    <div style="font-size:11px;color:var(--muted2);margin-bottom:10px">${L('प्रबंधक द्वारा निर्धारित कोटा और स्वीकृत छुट्टियों का उपयोग','Quota from Manager · Used from approved leave applications')}</div>
+    <div class="mp-balance-list" tabindex="0" role="region" aria-label="${L('अवकाश शेष','Leave balances')}">${cards||`<div style="color:var(--muted2)">${L('कोटा तय नहीं है — प्रबंधक टीम का कोटा तय करते हैं','No quotas — Manager sets Team Leave Quota')}</div>`}</div>
     <button class="cancel-btn" onclick="closeModal()">${L('बंद करें','Close')}</button>`);
 }
 

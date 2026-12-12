@@ -169,3 +169,10 @@ body.light { --ui-action:#7c2d12; --ui-action-bg:#fff7ed; --ui-action-border:#9a
   color:var(--ui-action); background:var(--ui-action-bg);
   border:2px solid var(--ui-action-border); font-weight:700
 }
+.mp-balance-list { display:grid; gap:.5rem; margin:.75rem 0; max-height:48vh; max-height:48dvh; overflow:auto }
+.mp-balance-card { padding:.75rem; background:var(--panel); color:var(--text); border:1px solid var(--border2); border-radius:.75rem }
+.mp-balance-card b { font-size:1.375rem; font-variant-numeric:tabular-nums }
+.mp-balance-card small { font-size:var(--ui-label); color:var(--ui-secondary) }
+.mp-builder-dates { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr)); gap:.5rem }
+.mp-builder-dates select { width:100%; min-width:0 }
+.sb-range-btn { min-height:44px }

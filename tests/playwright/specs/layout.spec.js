@@ -744,6 +744,8 @@ test('Guide exposes the active machine step and text keyboard', async ({page,bas
   await expect(name).toHaveAttribute('inputmode','text');
   await expect(name).toHaveAccessibleName(/machine|मशीन/i);
   await name.fill('Synthetic press');
+  await page.evaluate(() => { _lang = 'hi'; applyLang(); });
+  await expect(name).toHaveValue('Synthetic press');
   await page.locator('button[onclick="_mpCalcAddMachine()"]').click();
   await expect(page.locator('#mpW_mcName_1')).toBeVisible();
   await page.locator('button[onclick="_mpCalcGo(1)"]').click();
@@ -751,3 +753,29 @@ test('Guide exposes the active machine step and text keyboard', async ({page,bas
   await expect(name).toHaveValue('Synthetic press');
   await expect(page.locator('#mpW_mcCount_0')).toHaveAttribute('inputmode','numeric');
 });
+
+for (const [lang,theme,width,height] of [['en','light',375,710],['hi','dark',430,740],['hi','light',412,780],['en','dark',844,390]]) {
+  test(`Leave balance scroll and Builder range fit at ${width}px in ${lang}/${theme}`, async ({page,baseURL}) => {
+    await page.setViewportSize({width,height});
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(async ({lang,theme}) => {
+      _lang=lang; localStorage.setItem('mp_theme',theme); initTheme(); applyLang();
+      window.canEditSchedule=()=>true;
+      window.fbGet=async key=>key.startsWith('leaveQuotas/')?{CL:13, CO:3}:null;
+      await openLeaveBalanceModal();
+    },{lang,theme});
+    const list=page.locator('.mp-balance-list');
+    await expect(list).toContainText(lang==='hi'?'आकस्मिक अवकाश':'Casual Leave');
+    await expect(list).toContainText('13');
+    await list.focus();
+    await list.press('End');
+    await page.locator('#overlay button.cancel-btn').click();
+    await page.evaluate(()=>openScheduleBuilder());
+    await page.locator('#sbRangeCustom').click();
+    for(const id of ['sb_dayFrom','sb_dayTo']){
+      const bounds=await page.locator('#'+id).boundingBox();
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x+bounds.width).toBeLessThanOrEqual(width);
+    }
+  });
+}
