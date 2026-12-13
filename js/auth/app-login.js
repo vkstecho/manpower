@@ -818,6 +818,7 @@ async function _checkUserAfterOTP(){
 
 let _approvalWatchActive=false;
 let _approvalPollTimer=null;
+let _approvalUnsubscribe=null;
 let _approvalWatchGeneration=0;
 function _watchApprovalStatus(mobile){
   if(_approvalWatchActive) return;
@@ -846,7 +847,7 @@ function _watchApprovalStatus(mobile){
   };
 
   // Primary: realtime listener (instant, but can be affected by tab throttling)
-  fbListen('mobileUsers/'+mobile, handleUpdate);
+  _approvalUnsubscribe=fbListen('mobileUsers/'+mobile, handleUpdate);
 
   // Backup: poll every 8s in case the realtime connection is stale/throttled
   if(_approvalPollTimer) clearInterval(_approvalPollTimer);
@@ -860,6 +861,8 @@ function _watchApprovalStatus(mobile){
 }
 function _stopApprovalWatch(){
   _approvalWatchActive=false;
+  _approvalUnsubscribe?.();
+  _approvalUnsubscribe=null;
   if(_approvalPollTimer){ clearInterval(_approvalPollTimer); _approvalPollTimer=null; }
 }
 

@@ -527,6 +527,23 @@ test('Manager registration text contrast and schedule employee display codes',as
   expect(codes).toEqual(['','STAFF-17']);
 });
 
+test('backup preserves array and sparse numeric day keys across December and January',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  const downloaded=page.waitForEvent('download');
+  await page.evaluate(async()=>{
+    const schedules={'2025_12':{E1:{30:'N'}},'2026_01':{E1:['D']}};
+    await downloadBackupExcel({members:[{id:'E1',name:'Fixture'}],schedules},'SyntheticBackup.xlsx');
+  });
+  const file=await downloaded;
+  expect(file.suggestedFilename()).toBe('SyntheticBackup.xlsx');
+  const bytes=Array.from(require('node:fs').readFileSync(await file.path()));
+  const shifts=await page.evaluate(bytes=>{
+    const book=XLSX.read(new Uint8Array(bytes),{type:'array'});
+    const [headers,employee]=XLSX.utils.sheet_to_json(book.Sheets.Backup,{header:1,defval:''});
+    return ['2025-12-30','2025-12-31','2026-01-01'].map(date=>employee[headers.indexOf(date)]);
+  },bytes);
+  expect(shifts).toEqual(['','N','D']);
+});
 test('Manager subscription uses callable base, effective values and usage independently',async({page,baseURL})=>{
   await openIsolatedApp(page,baseURL);
   await page.setViewportSize({width:360,height:640});
@@ -895,5 +912,104 @@ for (const lang of ['hi','en']) {
     await page.locator('#hoSubmit').click();
     await expect(retry).toBeVisible();
     expect(await page.evaluate(()=>window.handoverWrites)).toEqual([]);
+  });
+}
+
+test('My Shift retries a failed canonical month read on the next render',async({page,baseURL})=>{
+  await openIsolatedApp(page,baseURL);
+  await page.evaluate(()=>{
+    _myShiftMonth=new Date('2026-12-15T12:00:00');
+    window._msEnsuredMk=null;
+    window._wdEnsuringMonth=false;
+    window.monthRequests=[];
+    window.myEmp=()=>({id:'SYNMAN',name:'Synthetic'});
+    _cache.schedules={'2026_11':{SYNMAN:['B']}};
+    window.fbGet=async path=>{
+      if (!path.startsWith('schedules/')) return null;
+      window.monthRequests.push(path);
+      if(window.monthRequests.length===1) throw Error('offline');
+      return {SYNMAN:['D']};
+    };
+    renderMyShift();
+  });
+  await page.waitForFunction(()=>window.monthRequests.length===1 && !window._wdEnsuringMonth);
+  await page.evaluate(()=>renderMyShift());
+  await page.waitForFunction(()=>_cache.schedules['2026_12']?.SYNMAN?.[0]==='D');
+  expect(await page.evaluate(()=>window.monthRequests)).toEqual(['schedules/2026_12','schedules/2026_12']);
+  expect(await page.evaluate(()=>_cache.schedules['2026_11'].SYNMAN)).toEqual(['B']);
+});
+
+for (const scenario of ['poll-first', 'exact-first', 'confirmed-edit', 'repeated-polls', 'session-reset']) {
+  test('My Shift reconciles a concurrent month read: '+scenario,async({page,baseURL})=>{
+    await openIsolatedApp(page,baseURL);
+    await page.evaluate(async scenario=>{
+      const mk='2026_12', uid=SESSION.authUid, row=id=>({SYNMAN:[id]});
+      const callbacks={}, exact=[];
+      _myShiftMonth=new Date('2026-12-15T12:00:00');
+      window.myEmp=()=>({id:'SYNMAN',name:'Synthetic',empId:'SYN01'});
+      window._fbAccess=async (_method,path,cb)=>{
+        callbacks[path]=data=>cb({exists:()=>true,val:()=>data});
+        return ()=>delete callbacks[path];
+      };
+      window.fbGet=path=>{
+        if(path==='schedules/'+mk) return new Promise(resolve=>exact.push(resolve));
+        if(path==='schedules') return Promise.resolve({[mk]:row('A'),'2026_11':row('B')});
+        if(path==='employees') return Promise.resolve({SYNMAN:{id:'SYNMAN',empId:'SYN01',name:'Synthetic'}});
+        return Promise.resolve(null);
+      };
+      await initData();
+      _currentTab='myshift';
+      document.querySelector('#tab-myshift').classList.add('on');
+      renderMyShift();
+      const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
+      const snapshot=()=>({
+        reads:exact.length, ensured:window._msEnsuredMk ?? null,
+        shift:_cache.schedules?.[mk]?.SYNMAN?.[0] ?? null,
+        history:_cache.schedules?.['2026_11']?.SYNMAN?.[0] ?? null
+      });
+      const poll=shift=>callbacks.schedules({[mk]:row(shift),'2026_11':row('B')});
+      let staged;
+      if(scenario==='exact-first'){
+        exact[0](row('D')); await settle();
+        poll('N'); renderMyShift();
+      } else {
+        if(scenario==='session-reset'){
+          _stopVerifiedRoster();
+          window._fbAuth.currentUser={uid,isAnonymous:false};
+        } else if(scenario==='confirmed-edit') {
+          // Mirror the post-save cache replacement that follows a confirmed write.
+          _cache.schedules[mk]=row('N'); invalidateShiftCache(); renderMyShift();
+        } else {
+          poll('N'); renderMyShift();
+        }
+        exact[0](row(scenario==='poll-first'?'D':'A')); await settle();
+        staged=snapshot();
+        if(scenario==='repeated-polls') { poll('D'); renderMyShift(); }
+        exact[1]?.(row(scenario==='poll-first'?'D':scenario==='repeated-polls'?'A':'N'));
+        await settle();
+        if(scenario==='repeated-polls'){
+          window.retryBeforeRender=snapshot();
+          renderMyShift();
+          exact[2]?.(row('D')); await settle();
+        }
+      }
+      window.shiftRace={staged,final:snapshot()};
+    },scenario);
+    const result=await page.evaluate(()=>window.shiftRace);
+    const expected={
+      'poll-first':{reads:2,shift:'D',ensured:'2026_12',history:'B'},
+      'confirmed-edit':{reads:2,shift:'N',ensured:'2026_12',history:'B'},
+      'exact-first':{reads:1,shift:'N',ensured:'2026_12',history:'B'},
+      'repeated-polls':{reads:3,shift:'D',ensured:'2026_12',history:'B'},
+      'session-reset':{reads:1,shift:null,ensured:null,history:null}
+    }[scenario];
+    expect(result.final).toMatchObject(expected);
+    if(scenario==='poll-first'||scenario==='confirmed-edit')
+      expect(result.staged).toMatchObject({shift:'N',ensured:null,reads:2});
+    if(scenario==='repeated-polls')
+      expect(await page.evaluate(()=>window.retryBeforeRender)).toMatchObject({reads:2,shift:'D',ensured:null});
+    if(scenario!=='session-reset'){
+      await expect(page.locator('#myShiftContent .ms-day:not(.empty)').first()).toHaveAttribute('data-ms-shift',expected.shift);
+    }
   });
 }
