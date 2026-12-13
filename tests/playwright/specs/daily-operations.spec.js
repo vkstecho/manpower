@@ -98,8 +98,12 @@ test('Schedule uses seven days and collapsible tools on mobile without changing 
   await expect(days).toHaveCount(13);
   await page.evaluate(()=>resetCustomRange());
   await expect(days).toHaveCount(36); // preserve the existing desktop range
-  await expect(toggle).toBeHidden();
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await expect(page.locator('#excelBtn')).toBeHidden();
+  await toggle.click();
   await expect(page.locator('#schedBuildBtn')).toBeVisible();
+  await expect(page.locator('#excelBtn')).toBeVisible();
 });
 
 test('custom range does not carry over when the authenticated roster cache is replaced',async({page,baseURL})=>{
@@ -228,3 +232,64 @@ for(const [theme,lang,width] of [['light','en',320],['dark','hi',390]]){
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
   });
 }
+
+test('320px Schedule keeps department headings compact, hours optional and the shift key collapsed',async({page,baseURL})=>{
+  page.setDefaultTimeout(5000);
+  await openFixture(page,baseURL,'manager',320);
+  const longName='Tele. Com. Police Uttarakhand International Operations and Support';
+  await page.evaluate(name=>{
+    const config=getShiftConfigSync;
+    window.getShiftConfigSync=(...args)=>({...config(...args),timeLegendEnabled:true});
+    _cache.employees[0].section=_cache.employees[0].sec=name;
+    _cache.employees[1].section=_cache.employees[1].sec='Packing and dispatch';
+    goToFixtureTab('schedule');
+  },longName);
+  await page.locator('#schedFilter').getByText('Department',{exact:true}).click();
+  const chips=page.locator('#schedFilterSecondary .chip');
+  await expect(chips).toHaveCount(2);
+  expect(await chips.evaluateAll(nodes=>new Set(nodes.map(el=>el.offsetTop)).size)).toBe(1);
+  expect(await page.locator('#schedFilterSecondary').evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+  const group=page.locator('.sched-group-label').filter({hasText:longName});
+  await expect(group).toHaveText(longName);
+  expect(await group.evaluate(el=>({wrap:getComputedStyle(el).whiteSpace,height:el.getBoundingClientRect().height,clipped:el.scrollWidth>el.clientWidth})))
+    .toEqual({wrap:'nowrap',height:expect.any(Number),clipped:true});
+  expect((await group.boundingBox()).height).toBeLessThan(33);
+  await group.click();
+  await expect(page.locator('#modalBody .sched-group-full-name')).toHaveText(longName);
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  await page.evaluate(()=>window.scrollTo(0,0));
+  const tools=page.getByRole('button',{name:'Schedule tools'});
+  const excel=page.locator('#schedDailyTools #excelBtn');
+  await expect(excel).toBeHidden();
+  await tools.click();
+  await expect(excel).toHaveText(/Download Schedule Excel/);
+  await expect(excel).toBeVisible();
+  await tools.click();
+  const hours=page.getByRole('button',{name:'Hours',exact:true});
+  await expect(hours).toHaveAttribute('aria-pressed','false');
+  await expect(page.locator('#schedTbl .sched-hrs-th')).toHaveCount(0);
+  await expect(page.locator('#schedTbl .sched-shift-hours')).toHaveCount(0);
+  await hours.click();
+  await expect(hours).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('#schedTbl .sched-hrs-th')).toHaveCount(1);
+  expect(await page.locator('#schedTbl td.sched-hrs-col').first().evaluate(el=>getComputedStyle(el).position)).toBe('static');
+  expect(await page.locator('#schedTbl .sched-shift-hours').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(11);
+  await expect(page.locator('#schedScrollCue')).toBeVisible();
+  expect(await page.locator('#schedWrap').evaluate(async el=>{
+    el.scrollLeft=el.scrollWidth;
+    await new Promise(requestAnimationFrame);
+    const last=el.querySelector('.sched-date-row .sched-date-th:last-child');
+    const pinned=el.querySelector('tbody tr:not(.sec-row) td.ecol');
+    const box=el.getBoundingClientRect(),date=last.getBoundingClientRect(),name=pinned.getBoundingClientRect();
+    return el.scrollLeft>0 && date.right<=box.right && date.left>=name.right && Math.abs(name.left-box.left)<=2;
+  })).toBe(true);
+  await hours.click();
+  await expect(page.locator('#schedTbl .sched-hrs-th')).toHaveCount(0);
+  await page.evaluate(()=>{_lang='hi';renderSchedule()});
+  const key=page.locator('#schedShiftKey');
+  await expect(page.locator('#schedLegend')).toBeHidden();
+  await key.locator('summary').click();
+  await expect(page.locator('#schedLegend')).toBeVisible();
+  await expect(page.locator('#schedHoursToggle')).toHaveText('घंटे');
+  await expect(key.locator('summary')).toHaveText('शिफ्ट संकेत');
+});

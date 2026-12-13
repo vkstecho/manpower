@@ -55,99 +55,7 @@ try{window.downloadScheduleExcelTemplate=downloadScheduleExcelTemplate}catch(e){
 
 
 function handleExcelFile(file){return window.openRosterWorkbook(file);}
-let _smsSettings={apiKey:"",enabled:!1};async function loadSmsSettings(){try{const s=await fbGet("smsSettings");s&&(_smsSettings={apiKey:s.apiKey||"",enabled:!0===s.enabled})}catch(e){}}async function saveSmsSettings(){const key=document.getElementById("smsApiKey").value.trim(),enabled=document.getElementById("smsEnabled").checked;if(key){_smsSettings={apiKey:key,enabled:enabled};try{await fbSet("smsSettings",{apiKey:key,enabled:enabled}),closeSmsSettings(),toast(L("✅ SMS Settings save हो गई","✅ SMS Settings saved"))}catch(e){toast(L("❌ सहेजने में त्रुटि: ","❌ Save error: ")+(e.message||e))}}else toast(L("⚠️ API Key खाली है","⚠️ API Key is empty"))}function openSmsSettings(){loadSmsSettings().then(()=>{document.getElementById("smsApiKey").value=_smsSettings.apiKey||"",document.getElementById("smsEnabled").checked=_smsSettings.enabled,document.getElementById("smsTestStatus").style.display="none",document.getElementById("smsSettingsOverlay").classList.add("open")})}function closeSmsSettings(){document.getElementById("smsSettingsOverlay").classList.remove("open")}async function testSmsApi(){const key=document.getElementById("smsApiKey").value.trim(),phone=document.getElementById("smsTestPhone").value.trim(),statusEl=document.getElementById("smsTestStatus");if(!key)return void toast(L("⚠️ पहले API Key डालें","⚠️ Enter API Key first"));if(!phone||10!==phone.length)return void toast(L("⚠️ सही 10 अंक का नंबर डालें","⚠️ Enter a valid 10-digit number"));statusEl.style.display="block",statusEl.style.background="rgba(251,191,36,.08)",statusEl.style.border="1px solid rgba(251,191,36,.3)",statusEl.style.color="var(--day)",statusEl.textContent="⏳ Test SMS भेजा जा रहा है...";const result=await sendFast2Sms(key,phone,"Man Power Test: SMS notification system सही काम कर रहा है! ✅");result.ok?(statusEl.style.background="rgba(34,197,94,.08)",statusEl.style.border="1px solid rgba(34,197,94,.3)",statusEl.style.color="var(--green)",statusEl.textContent="✅ Test SMS सफलतापूर्वक भेजा गया!"):(statusEl.style.background="rgba(244,63,94,.08)",statusEl.style.border="1px solid rgba(244,63,94,.3)",statusEl.style.color="var(--lv)",statusEl.textContent="❌ Error: "+(result.error||"Unknown error"))}async function sendFast2Sms(apiKey,phone,message){try{const result=await window._fbCall("sendSms",{phone:phone,message:message});return result.data&&result.data.success?{ok:!0}:{ok:!1,error:"Server SMS failed"}}catch(cfErr){if(console.warn("[sendSms] Cloud Function error, trying direct:",cfErr.message),!apiKey)return{ok:!1,error:"SMS service unavailable"};try{const url=`https://www.fast2sms.com/dev/bulkV2?authorization=${encodeURIComponent(apiKey)}&route=q&message=${encodeURIComponent(message)}&flash=0&numbers=${phone}`,resp=await fetch(url,{method:"GET"}),data=await resp.json();return!0===data.return||200===data.status_code?{ok:!0}:{ok:!1,error:(data.message||JSON.stringify(data)).substring(0,80)}}catch(e){return{ok:!1,error:e.message}}}}function buildShiftSms(empName,date,shift){const shiftLabel={D:"Day Shift (7AM-7PM)",N:"Night Shift (7PM-7AM)",A:"A Shift",B:"B Shift",C:"C Shift",O:"Weekly Off",L:"Leave",G:"General Shift","C/O":"Compensatory Off",HLF:"Half Day",Ab:"Absent"}[shift]||shift;return`Man Power MP System:\nPriy ${empName},\nAapki ${new Date(date).toLocaleDateString("function"==typeof mpLocale?mpLocale():"en-IN",{day:"numeric",month:"short",year:"numeric"})} ki shift update hui:\n${shiftLabel}\nKoi sawal ho to supervisor se mile.\n-Man Power System`}async function sendShiftSms(empId,date,newShift){}function syncStickyTop(){try{const hdr=document.querySelector(".hdr")||document.getElementById("appHdr"),h=hdr?hdr.offsetHeight:56;document.documentElement.style.setProperty("--hdr-height",h+"px");const nav=document.querySelector(".nav");let navH=0;if(nav){const st=window.getComputedStyle(nav);"none"!==st.display&&"hidden"!==st.visibility&&(navH=nav.offsetHeight||0)}document.documentElement.style.setProperty("--nav-height",navH+"px");const stickyHdr=document.getElementById("schedStickyHdr"),sh=stickyHdr?stickyHdr.offsetHeight:48;document.documentElement.style.setProperty("--sched-sticky-h",sh+"px");const stickTop=h+navH;document.documentElement.style.setProperty("--sched-stick-top",stickTop+"px"),stickyHdr&&(stickyHdr.style.position="sticky",stickyHdr.style.top=stickTop+"px",stickyHdr.style.zIndex="40",stickyHdr.style.background=getComputedStyle(document.body).getPropertyValue("--bg2")||"var(--bg2)");const dateWrap=document.getElementById("schedDateHdrWrap");dateWrap&&(dateWrap.style.position="relative",dateWrap.style.top="auto",dateWrap.style.zIndex="1"),document.querySelectorAll(".sched-tbl th").forEach(th=>{th.style.top=stickTop+"px"})}catch(e){console.warn("[syncStickyTop]",e)}}let _schedResizeTimer=null,_lastSchedDayCount=0;function _onSchedLayoutChange(){syncStickyTop(),clearTimeout(_schedResizeTimer),_schedResizeTimer=setTimeout(()=>{try{const n="function"==typeof _schedDayCount?_schedDayCount():11,tab=document.getElementById("tab-schedule");tab&&tab.classList.contains("on")&&n!==_lastSchedDayCount&&"function"==typeof renderSchedule?(_lastSchedDayCount=n,renderSchedule()):(_alignSchedColumns(),syncStickyTop())}catch(e){try{_alignSchedColumns(),syncStickyTop()}catch(x){}}},180)}window.addEventListener("resize",_onSchedLayoutChange),window.addEventListener("orientationchange",()=>{try{_unlockOrientation()}catch(e){}setTimeout(_onSchedLayoutChange,100),setTimeout(_onSchedLayoutChange,300),setTimeout(_onSchedLayoutChange,700),setTimeout(()=>{try{document.documentElement.style.width="100%",window.dispatchEvent(new Event("resize"))}catch(e){}},400)}),window.visualViewport&&window.visualViewport.addEventListener("resize",()=>{clearTimeout(window._vvTimer),window._vvTimer=setTimeout(()=>{try{_onSchedLayoutChange()}catch(e){}},200)}),document.addEventListener("DOMContentLoaded",syncStickyTop),setTimeout(syncStickyTop,500);let _schedAdminCollapsed=false,_schedAdminLastScrollY=0,_schedAdminBound=false,_schedAdminLockUntil=0;
-/** Collapse admin toolbar on scroll-down only; expand on scroll-up. Avoids flicker from absolute thresholds + layout feedback. */
-function _setSchedAdminCollapsed(hide){
-  const row=document.getElementById("schedAdminRow");
-  if(!row) return;
-  if(row.style.display==="none") return;
-  const want=!!hide;
-  if(want===_schedAdminCollapsed && row.classList.contains("sched-admin-collapsed")===want) return;
-  _schedAdminCollapsed=want;
-  if(want) row.classList.add("sched-admin-collapsed");
-  else row.classList.remove("sched-admin-collapsed");
-  // Debounce sticky remeasure — do NOT run on every frame (causes jump/flicker)
-  try{
-    if(_setSchedAdminCollapsed._stickyT) clearTimeout(_setSchedAdminCollapsed._stickyT);
-    _setSchedAdminCollapsed._stickyT=setTimeout(function(){
-      _setSchedAdminCollapsed._stickyT=null;
-      try{ if(typeof syncStickyTop==="function") syncStickyTop(); }catch(x){}
-    }, 220);
-  }catch(e){}
-}
-function _onSchedContentScroll(e){
-  if(_onSchedContentScroll._raf) return;
-  _onSchedContentScroll._raf=requestAnimationFrame(function(){
-    _onSchedContentScroll._raf=0;
-    try{
-      const tab=document.getElementById("tab-schedule");
-      if(!tab || !tab.classList.contains("on")) return;
-      // Ignore while layout is settling after expand/collapse
-      if(Date.now() < _schedAdminLockUntil) return;
-
-      let scrollTop=0;
-      const t=e && e.currentTarget ? e.currentTarget : null;
-      if(t && typeof t.scrollTop==="number" && t!==window && t!==document && t!==document.documentElement){
-        scrollTop=t.scrollTop;
-      }else{
-        scrollTop=window.scrollY||document.documentElement.scrollTop||document.body.scrollTop||0;
-      }
-
-      const last=_schedAdminLastScrollY||0;
-      const delta=scrollTop-last;
-      _schedAdminLastScrollY=scrollTop;
-
-      // Tiny movement / rubber-band noise — ignore
-      if(Math.abs(delta)<6) return;
-
-      // Near top: always show toolbar
-      if(scrollTop<=8){
-        if(_schedAdminCollapsed){
-          _schedAdminLockUntil=Date.now()+180;
-          _setSchedAdminCollapsed(false);
-        }
-        return;
-      }
-
-      // Direction-aware (mobile pattern): scroll down → hide, scroll up → show
-      // Strong hysteresis so we don't oscillate
-      if(delta>10 && scrollTop>56){
-        if(!_schedAdminCollapsed){
-          _schedAdminLockUntil=Date.now()+200;
-          _setSchedAdminCollapsed(true);
-        }
-      }else if(delta<-10){
-        if(_schedAdminCollapsed){
-          _schedAdminLockUntil=Date.now()+200;
-          _setSchedAdminCollapsed(false);
-        }
-      }
-    }catch(err){}
-  });
-}
-function _bindSchedAdminScrollCollapse(){
-  if(_schedAdminBound) return;
-  _schedAdminBound=true;
-  // Prefer one primary scroll root to avoid double-firing (window + document + wrap)
-  try{
-    const wrap=document.getElementById("schedWrap");
-    if(wrap) wrap.addEventListener("scroll",_onSchedContentScroll,{passive:true});
-  }catch(e){}
-  try{
-    window.addEventListener("scroll",_onSchedContentScroll,{passive:true});
-  }catch(e){}
-  // Do NOT also bind document capture — it duplicated events and caused flicker
-}
-function _resetSchedAdminCollapse(){
-  _schedAdminCollapsed=false;
-  _schedAdminLastScrollY=0;
-  _schedAdminLockUntil=0;
-  const row=document.getElementById("schedAdminRow");
-  if(row) row.classList.remove("sched-admin-collapsed");
-}
-try{ _bindSchedAdminScrollCollapse(); }catch(e){}
-document.addEventListener("DOMContentLoaded",function(){ try{ _bindSchedAdminScrollCollapse(); }catch(e){} });
-try{ window._setSchedAdminCollapsed=_setSchedAdminCollapsed; window._resetSchedAdminCollapse=_resetSchedAdminCollapse; }catch(e){}let _msActive=!1,_msDragging=!1,_msSelected=new Set,_msDragStartCell=null,_msLongPressTimer=null;try{window._msSelected=_msSelected;window._msActive=!1;window._msDragging=!1}catch(_e){}try{window._msSelected=_msSelected;window._msActive=!1;window._msDragging=!1}catch(_e){}function setSchedEditMode(on){on=!("function"==typeof canEditSchedule&&!canEditSchedule()),window._schedEditMode=!!on;const v=document.getElementById("schModeView"),e=document.getElementById("schModeEdit"),hint=document.getElementById("schedEditHint");if(v&&v.classList.toggle("on",!on),e&&e.classList.toggle("on",!!on),hint&&(hint.style.display=on?"block":"none"),!on&&"function"==typeof clearMultiSelect)try{clearMultiSelect()}catch(x){}"function"==typeof renderSchedule&&renderSchedule()}function closeSchedMoreMenu(){const m=document.getElementById("schedMoreMenu");m&&(m.style.display="none")}try{window.setSchedEditMode=setSchedEditMode,window.toggleSchedMoreMenu=toggleSchedMoreMenu,window.closeSchedMoreMenu=closeSchedMoreMenu}catch(e){}function handleSchedCellClick(td,empId,empName,date,origSh){if(canEditSchedule()&&_mpEmpEditableById(empId)){const sh=origSh||td&&td.getAttribute("data-origsh")||"";const isTimeOnly=(typeof mpIsTimeOnlyShiftCode==="function"&&mpIsTimeOnlyShiftCode(sh))||/^T([:\-_].*)?$/i.test(String(sh||""))||/^\d+(\.\d+)?H$/i.test(String(sh||""));const isInfoSh=(["L","CO","C/O","OD","Ab","HLF"].includes(sh)||(typeof isHalfDayShift==="function"&&isHalfDayShift(sh))||isTimeOnly);if(isTimeOnly&&typeof showShiftInfo==="function"){showShiftInfo(empId,empName,date,sh);return}if(!window._schedEditMode&&!_msActive){if(isInfoSh&&"function"==typeof showShiftInfo)showShiftInfo(empId,empName,date,sh);else try{toast(L("शिफ्ट बदलने के लिए Edit मोड चुनें","Switch to Edit to change shifts"))}catch(e){}return}if(_msActive)_msToggleCell(td,empId,date);else if(typeof selectSchedCellForKeyboard==="function")selectSchedCellForKeyboard(td,empId,empName,date,origSh);else editShiftCell(empId,empName,date,origSh)}}function handleSchedCellDblClick(td,empId,empName,date,origSh){if(!canEditSchedule()||!_mpEmpEditableById(empId))return;if(!window._schedEditMode&&!_msActive)return;if(_msActive)return;if(typeof editShiftCell==="function")editShiftCell(empId,empName,date,origSh)}function showShiftInfo(empId,empName,date,shiftVal){const fmtD=new Date(date).toLocaleDateString("function"==typeof mpLocale?mpLocale():"en-IN",{day:"numeric",month:"short",year:"numeric",weekday:"long"}),leaves=getLeaves().filter(l=>l.empId===empId&&"rejected"!==l.status&&l.from<=date&&l.to>=date),leave=leaves.length?leaves[0]:null;getOverrides()[empId+"_"+date];let compOffInfo=null;if("CO"===shiftVal||"C/O"===shiftVal){const coLeave=getLeaves().find(l=>l.empId===empId&&l.from<=date&&l.to>=date&&(l.leaveType||"").match(/C-Off|Comp|CO/i));coLeave&&(compOffInfo=coLeave)}let reasonHtml="";
+let _smsSettings={apiKey:"",enabled:!1};async function loadSmsSettings(){try{const s=await fbGet("smsSettings");s&&(_smsSettings={apiKey:s.apiKey||"",enabled:!0===s.enabled})}catch(e){}}async function saveSmsSettings(){const key=document.getElementById("smsApiKey").value.trim(),enabled=document.getElementById("smsEnabled").checked;if(key){_smsSettings={apiKey:key,enabled:enabled};try{await fbSet("smsSettings",{apiKey:key,enabled:enabled}),closeSmsSettings(),toast(L("✅ SMS Settings save हो गई","✅ SMS Settings saved"))}catch(e){toast(L("❌ सहेजने में त्रुटि: ","❌ Save error: ")+(e.message||e))}}else toast(L("⚠️ API Key खाली है","⚠️ API Key is empty"))}function openSmsSettings(){loadSmsSettings().then(()=>{document.getElementById("smsApiKey").value=_smsSettings.apiKey||"",document.getElementById("smsEnabled").checked=_smsSettings.enabled,document.getElementById("smsTestStatus").style.display="none",document.getElementById("smsSettingsOverlay").classList.add("open")})}function closeSmsSettings(){document.getElementById("smsSettingsOverlay").classList.remove("open")}async function testSmsApi(){const key=document.getElementById("smsApiKey").value.trim(),phone=document.getElementById("smsTestPhone").value.trim(),statusEl=document.getElementById("smsTestStatus");if(!key)return void toast(L("⚠️ पहले API Key डालें","⚠️ Enter API Key first"));if(!phone||10!==phone.length)return void toast(L("⚠️ सही 10 अंक का नंबर डालें","⚠️ Enter a valid 10-digit number"));statusEl.style.display="block",statusEl.style.background="rgba(251,191,36,.08)",statusEl.style.border="1px solid rgba(251,191,36,.3)",statusEl.style.color="var(--day)",statusEl.textContent="⏳ Test SMS भेजा जा रहा है...";const result=await sendFast2Sms(key,phone,"Man Power Test: SMS notification system सही काम कर रहा है! ✅");result.ok?(statusEl.style.background="rgba(34,197,94,.08)",statusEl.style.border="1px solid rgba(34,197,94,.3)",statusEl.style.color="var(--green)",statusEl.textContent="✅ Test SMS सफलतापूर्वक भेजा गया!"):(statusEl.style.background="rgba(244,63,94,.08)",statusEl.style.border="1px solid rgba(244,63,94,.3)",statusEl.style.color="var(--lv)",statusEl.textContent="❌ Error: "+(result.error||"Unknown error"))}async function sendFast2Sms(apiKey,phone,message){try{const result=await window._fbCall("sendSms",{phone:phone,message:message});return result.data&&result.data.success?{ok:!0}:{ok:!1,error:"Server SMS failed"}}catch(cfErr){if(console.warn("[sendSms] Cloud Function error, trying direct:",cfErr.message),!apiKey)return{ok:!1,error:"SMS service unavailable"};try{const url=`https://www.fast2sms.com/dev/bulkV2?authorization=${encodeURIComponent(apiKey)}&route=q&message=${encodeURIComponent(message)}&flash=0&numbers=${phone}`,resp=await fetch(url,{method:"GET"}),data=await resp.json();return!0===data.return||200===data.status_code?{ok:!0}:{ok:!1,error:(data.message||JSON.stringify(data)).substring(0,80)}}catch(e){return{ok:!1,error:e.message}}}}function buildShiftSms(empName,date,shift){const shiftLabel={D:"Day Shift (7AM-7PM)",N:"Night Shift (7PM-7AM)",A:"A Shift",B:"B Shift",C:"C Shift",O:"Weekly Off",L:"Leave",G:"General Shift","C/O":"Compensatory Off",HLF:"Half Day",Ab:"Absent"}[shift]||shift;return`Man Power MP System:\nPriy ${empName},\nAapki ${new Date(date).toLocaleDateString("function"==typeof mpLocale?mpLocale():"en-IN",{day:"numeric",month:"short",year:"numeric"})} ki shift update hui:\n${shiftLabel}\nKoi sawal ho to supervisor se mile.\n-Man Power System`}async function sendShiftSms(empId,date,newShift){}function syncStickyTop(){try{const hdr=document.querySelector(".hdr")||document.getElementById("appHdr"),h=hdr?hdr.offsetHeight:56;document.documentElement.style.setProperty("--hdr-height",h+"px");const nav=document.querySelector(".nav");let navH=0;if(nav){const st=window.getComputedStyle(nav);"none"!==st.display&&"hidden"!==st.visibility&&(navH=nav.offsetHeight||0)}document.documentElement.style.setProperty("--nav-height",navH+"px");const stickyHdr=document.getElementById("schedStickyHdr"),sh=stickyHdr?stickyHdr.offsetHeight:48;document.documentElement.style.setProperty("--sched-sticky-h",sh+"px");const stickTop=h+navH;document.documentElement.style.setProperty("--sched-stick-top",stickTop+"px"),stickyHdr&&(stickyHdr.style.position="sticky",stickyHdr.style.top=stickTop+"px",stickyHdr.style.zIndex="40",stickyHdr.style.background=getComputedStyle(document.body).getPropertyValue("--bg2")||"var(--bg2)");const dateWrap=document.getElementById("schedDateHdrWrap");dateWrap&&(dateWrap.style.position="relative",dateWrap.style.top="auto",dateWrap.style.zIndex="1"),document.querySelectorAll(".sched-tbl th").forEach(th=>{th.style.top=stickTop+"px"})}catch(e){console.warn("[syncStickyTop]",e)}}let _schedResizeTimer=null,_lastSchedDayCount=0;function _onSchedLayoutChange(){syncStickyTop(),clearTimeout(_schedResizeTimer),_schedResizeTimer=setTimeout(()=>{try{const n="function"==typeof _schedDayCount?_schedDayCount():11,tab=document.getElementById("tab-schedule");tab&&tab.classList.contains("on")&&(n!==_lastSchedDayCount||_syncScheduleDailyLayout.narrow!==_schedIsMobile())&&"function"==typeof renderSchedule?(_lastSchedDayCount=n,renderSchedule()):(_alignSchedColumns(),syncStickyTop())}catch(e){try{_alignSchedColumns(),syncStickyTop()}catch(x){}}},180)}window.addEventListener("resize",_onSchedLayoutChange),window.addEventListener("orientationchange",()=>{try{_unlockOrientation()}catch(e){}setTimeout(_onSchedLayoutChange,100),setTimeout(_onSchedLayoutChange,300),setTimeout(_onSchedLayoutChange,700),setTimeout(()=>{try{document.documentElement.style.width="100%",window.dispatchEvent(new Event("resize"))}catch(e){}},400)}),window.visualViewport&&window.visualViewport.addEventListener("resize",()=>{clearTimeout(window._vvTimer),window._vvTimer=setTimeout(()=>{try{_onSchedLayoutChange()}catch(e){}},200)}),document.addEventListener("DOMContentLoaded",syncStickyTop),setTimeout(syncStickyTop,500);let _msActive=!1,_msDragging=!1,_msSelected=new Set,_msDragStartCell=null,_msLongPressTimer=null;try{window._msSelected=_msSelected;window._msActive=!1;window._msDragging=!1}catch(_e){}try{window._msSelected=_msSelected;window._msActive=!1;window._msDragging=!1}catch(_e){}function setSchedEditMode(on){on=!("function"==typeof canEditSchedule&&!canEditSchedule()),window._schedEditMode=!!on;const v=document.getElementById("schModeView"),e=document.getElementById("schModeEdit"),hint=document.getElementById("schedEditHint");if(v&&v.classList.toggle("on",!on),e&&e.classList.toggle("on",!!on),hint&&(hint.style.display=on?"block":"none"),!on&&"function"==typeof clearMultiSelect)try{clearMultiSelect()}catch(x){}"function"==typeof renderSchedule&&renderSchedule()}function closeSchedMoreMenu(){const m=document.getElementById("schedMoreMenu");m&&(m.style.display="none")}try{window.setSchedEditMode=setSchedEditMode,window.toggleSchedMoreMenu=toggleSchedMoreMenu,window.closeSchedMoreMenu=closeSchedMoreMenu}catch(e){}function handleSchedCellClick(td,empId,empName,date,origSh){if(canEditSchedule()&&_mpEmpEditableById(empId)){const sh=origSh||td&&td.getAttribute("data-origsh")||"";const isTimeOnly=(typeof mpIsTimeOnlyShiftCode==="function"&&mpIsTimeOnlyShiftCode(sh))||/^T([:\-_].*)?$/i.test(String(sh||""))||/^\d+(\.\d+)?H$/i.test(String(sh||""));const isInfoSh=(["L","CO","C/O","OD","Ab","HLF"].includes(sh)||(typeof isHalfDayShift==="function"&&isHalfDayShift(sh))||isTimeOnly);if(isTimeOnly&&typeof showShiftInfo==="function"){showShiftInfo(empId,empName,date,sh);return}if(!window._schedEditMode&&!_msActive){if(isInfoSh&&"function"==typeof showShiftInfo)showShiftInfo(empId,empName,date,sh);else try{toast(L("शिफ्ट बदलने के लिए Edit मोड चुनें","Switch to Edit to change shifts"))}catch(e){}return}if(_msActive)_msToggleCell(td,empId,date);else if(typeof selectSchedCellForKeyboard==="function")selectSchedCellForKeyboard(td,empId,empName,date,origSh);else editShiftCell(empId,empName,date,origSh)}}function handleSchedCellDblClick(td,empId,empName,date,origSh){if(!canEditSchedule()||!_mpEmpEditableById(empId))return;if(!window._schedEditMode&&!_msActive)return;if(_msActive)return;if(typeof editShiftCell==="function")editShiftCell(empId,empName,date,origSh)}function showShiftInfo(empId,empName,date,shiftVal){const fmtD=new Date(date).toLocaleDateString("function"==typeof mpLocale?mpLocale():"en-IN",{day:"numeric",month:"short",year:"numeric",weekday:"long"}),leaves=getLeaves().filter(l=>l.empId===empId&&"rejected"!==l.status&&l.from<=date&&l.to>=date),leave=leaves.length?leaves[0]:null;getOverrides()[empId+"_"+date];let compOffInfo=null;if("CO"===shiftVal||"C/O"===shiftVal){const coLeave=getLeaves().find(l=>l.empId===empId&&l.from<=date&&l.to>=date&&(l.leaveType||"").match(/C-Off|Comp|CO/i));coLeave&&(compOffInfo=coLeave)}let reasonHtml="";
   // Half Day detail from code or shiftCellMeta cache
   try{
     if((typeof isHalfDayShift==="function"&&isHalfDayShift(shiftVal))||String(shiftVal).toUpperCase().indexOf("HLF")===0||String(shiftVal).indexOf("½")===0){
@@ -305,7 +213,7 @@ cfgShifts.forEach(s=>{const code="function"==typeof normalizeShiftCode?normalize
 const _legBg=_legSt.bg||(s.color||s.bg)||"";
 const _legFg=_legSt.fg||s.fg||s.fontColor||"#fff";
 const _legStyle=_legBg?(`background:${_legBg} !important;color:${_legFg} !important;border-color:transparent`):"";
-html+=`<div class="leg"><span class="shc ${cellClass(code)}" data-no-i18n="1" style="${_legStyle}">${cellDisp(code)}</span> ${escHtml(label)}<small class="legend-duration">${escHtml(time.trim())}</small></div>`});const _enLeg="undefined"!=typeof _lang&&"hi"!==_lang,_Lleg=(hi,en)=>"function"==typeof L?L(hi,en):_enLeg?en:hi;const _shownLeg=new Set();cfgShifts.forEach(s=>{const c=String(s&&s.code||"").toUpperCase();if(c)_shownLeg.add(c);if(c==="C/O")_shownLeg.add("CO");});[{code:"O",label:_Lleg("छुट्टी","Weekly Off"),cls:"O"},{code:"L",label:_Lleg("लीव","Leave"),cls:"L"},{code:"C/O",label:"C-Off",cls:"CO",alt:["CO"]},{code:"HLF",label:_Lleg("आधा दिन","Half Day"),cls:"HLF"},{code:"Ab",label:_Lleg("अनुपस्थित","Absent"),cls:"Ab"},{code:"H",label:_Lleg("हॉलिडे","Holiday"),cls:"H"},{code:"OD",label:_Lleg("अन्य विभाग","Other Dept"),cls:"OD"}].forEach(item=>{if(_shownLeg.has(String(item.code).toUpperCase())||(item.alt||[]).some(a=>_shownLeg.has(String(a).toUpperCase())))return;if(!used.has(item.code)&&!(item.alt||[]).some(a=>used.has(a)))return;const disp="C/O"===item.code?"CO":"HLF"===item.code?"½":item.code;const _stSt=(typeof mpShiftStyle==="function"?mpShiftStyle(item.code):null)||{};const _stBg=_stSt.bg||"";const _stFg=_stSt.fg||"#fff";const _stStyle=_stBg?(`background:${_stBg} !important;color:${_stFg} !important;border-color:transparent`):"";html+=`<div class="leg"><span class="shc ${item.cls}" style="${_stStyle}">${disp}</span>${escHtml(item.label)}</div>`}),el.innerHTML=html}function _woffRank(emp){try{const w=String(emp&&emp.woff||"").toUpperCase().slice(0,3);if("undefined"!=typeof WOFF_DOW&&void 0!==WOFF_DOW[w])return WOFF_DOW[w];const map={SUN:0,MON:1,TUE:2,WED:3,THU:4,FRI:5,SAT:6};return void 0!==map[w]?map[w]:99}catch(e){return 99}}function _sortByName(a,b){return String(a.name||"").localeCompare(String(b.name||""),void 0,{sensitivity:"base"})}function _sortSecRespWoffName(a,b){const ra=String(("function"==typeof getEmpResp?getEmpResp(a):"")||a.resp||a.responsibility||"").toLowerCase(),rb=String(("function"==typeof getEmpResp?getEmpResp(b):"")||b.resp||b.responsibility||"").toLowerCase();if(ra!==rb)return ra.localeCompare(rb);const wa=_woffRank(a),wb=_woffRank(b);return wa!==wb?wa-wb:_sortByName(a,b)}function _sortWoffThenName(a,b){const wa=_woffRank(a),wb=_woffRank(b);return wa!==wb?wa-wb:_sortByName(a,b)}function _schedGroupMode(){const s=String(schedSec||"ALL");return"ALL"===s||"CAT:section"===s||s.startsWith("SEC:")?"section":"CAT:machine"===s||s.startsWith("MC:")?"machine":"CAT:responsibility"===s||s.startsWith("RESP:")?"responsibility":"CAT:designation"===s||s.startsWith("DESIG:")?"designation":"CAT:name"===s||s.startsWith("EMP:")?"section":"section"}function _buildSchedDisplayGroups(allEmps){const mode=_schedGroupMode(),colors=["#f97316","#38bdf8","#a855f7","#16a34a","#db2777","#0891b2","#eab308","#6366f1","#14b8a6","#f43f5e"],icon={section:"🏭",machine:"⚙️",responsibility:"🎯",designation:"💼"}[mode]||"📋",modeLabel=(_lang,{section:L("विभाग","DEPARTMENT"),machine:L("मशीन","MACHINE"),responsibility:L("ज़िम्मेदारी","RESPONSIBILITY"),designation:L("पदनाम","DESIGNATION")}[mode]||mode.toUpperCase()),valMap=new Map;(allEmps||[]).forEach(e=>{const v=_empGroupKey(e,mode);if(!v)return;const k=_normLabelKey(v);valMap.set(k,_preferLabel(valMap.get(k),v))});let vals=Array.from(valMap.values()).sort((a,b)=>a.localeCompare(b,"en",{sensitivity:"base"}));const s=String(schedSec||""),multi=Array.isArray(schedSubMulti)?schedSubMulti.filter(Boolean):[];if(multi.length){const want=new Set;multi.forEach(code=>{const c=String(code);c.startsWith("SEC:")?want.add(_normLabelKey(c.slice(4))):c.startsWith("MC:")?want.add(_normLabelKey(c.slice(3))):c.startsWith("RESP:")?want.add(_normLabelKey(c.slice(5))):c.startsWith("DESIG:")&&want.add(_normLabelKey(c.slice(6)))}),vals=vals.filter(v=>want.has(_normLabelKey(v))||want.has(_normSecKey(v)))}else{if(s.startsWith("SEC:")){const nl=_normLabelKey(s.slice(4));vals=vals.filter(v=>_normLabelKey(v)===nl||_normSecKey(v)===_normSecKey(s.slice(4)))}if(s.startsWith("MC:")){const nl=_normLabelKey(s.slice(3));vals=vals.filter(v=>_normLabelKey(v)===nl||_normSecKey(v)===_normSecKey(s.slice(3)))}if(s.startsWith("RESP:")){const nl=_normLabelKey(s.slice(5));vals=vals.filter(v=>_normLabelKey(v)===nl)}if(s.startsWith("DESIG:")){const nl=_normLabelKey(s.slice(6));vals=vals.filter(v=>_normLabelKey(v)===nl)}}const groups=[];vals.length?vals.forEach((val,i)=>{groups.push({key:mode+"_"+i,label:icon+" "+String(val).toUpperCase()+" — "+modeLabel,color:colors[i%colors.length],filter:e=>{const k=_empGroupKey(e,mode);return("section"===mode||"machine"===mode)&&(k===val||_normSecKey(k)===_normSecKey(val))||_normLabelKey(k)===_normLabelKey(val)},sort:"section"===mode?_sortSecRespWoffName:_sortWoffThenName})}):groups.push({key:"all",label:icon+" "+L("टीम","TEAM")+" — "+modeLabel,color:"#94a3b8",filter:e=>!0,sort:"section"===mode?_sortSecRespWoffName:_sortWoffThenName});const inAny=new Set;return groups.forEach(g=>{(allEmps||[]).filter(g.filter).forEach(e=>inAny.add(e.id))}),(allEmps||[]).filter(e=>!inAny.has(e.id)).length&&groups.push({key:"dyn_none",label:"👤 "+L("अवर्गीकृत / अन्य","Unassigned / Other"),color:"#64748b",filter:e=>!inAny.has(e.id),sort:"section"===mode?_sortSecRespWoffName:_sortWoffThenName}),groups}function _alignSchedColumns(){
+html+=`<div class="leg"><span class="shc ${cellClass(code)}" data-no-i18n="1" style="${_legStyle}">${cellDisp(code)}</span> ${escHtml(label)}<small class="legend-duration">${escHtml(time.trim())}</small></div>`});const _enLeg="undefined"!=typeof _lang&&"hi"!==_lang,_Lleg=(hi,en)=>"function"==typeof L?L(hi,en):_enLeg?en:hi;const _shownLeg=new Set();cfgShifts.forEach(s=>{const c=String(s&&s.code||"").toUpperCase();if(c)_shownLeg.add(c);if(c==="C/O")_shownLeg.add("CO");});[{code:"O",label:_Lleg("छुट्टी","Weekly Off"),cls:"O"},{code:"L",label:_Lleg("लीव","Leave"),cls:"L"},{code:"C/O",label:"C-Off",cls:"CO",alt:["CO"]},{code:"HLF",label:_Lleg("आधा दिन","Half Day"),cls:"HLF"},{code:"Ab",label:_Lleg("अनुपस्थित","Absent"),cls:"Ab"},{code:"H",label:_Lleg("हॉलिडे","Holiday"),cls:"H"},{code:"OD",label:_Lleg("अन्य विभाग","Other Dept"),cls:"OD"}].forEach(item=>{if(_shownLeg.has(String(item.code).toUpperCase())||(item.alt||[]).some(a=>_shownLeg.has(String(a).toUpperCase())))return;if(!used.has(item.code)&&!(item.alt||[]).some(a=>used.has(a)))return;const disp="C/O"===item.code?"CO":"HLF"===item.code?"½":item.code;const _stSt=(typeof mpShiftStyle==="function"?mpShiftStyle(item.code):null)||{};const _stBg=_stSt.bg||"";const _stFg=_stSt.fg||"#fff";const _stStyle=_stBg?(`background:${_stBg} !important;color:${_stFg} !important;border-color:transparent`):"";html+=`<div class="leg"><span class="shc ${item.cls}" style="${_stStyle}">${disp}</span>${escHtml(item.label)}</div>`}),el.innerHTML=html}function _woffRank(emp){try{const w=String(emp&&emp.woff||"").toUpperCase().slice(0,3);if("undefined"!=typeof WOFF_DOW&&void 0!==WOFF_DOW[w])return WOFF_DOW[w];const map={SUN:0,MON:1,TUE:2,WED:3,THU:4,FRI:5,SAT:6};return void 0!==map[w]?map[w]:99}catch(e){return 99}}function _sortByName(a,b){return String(a.name||"").localeCompare(String(b.name||""),void 0,{sensitivity:"base"})}function _sortSecRespWoffName(a,b){const ra=String(("function"==typeof getEmpResp?getEmpResp(a):"")||a.resp||a.responsibility||"").toLowerCase(),rb=String(("function"==typeof getEmpResp?getEmpResp(b):"")||b.resp||b.responsibility||"").toLowerCase();if(ra!==rb)return ra.localeCompare(rb);const wa=_woffRank(a),wb=_woffRank(b);return wa!==wb?wa-wb:_sortByName(a,b)}function _sortWoffThenName(a,b){const wa=_woffRank(a),wb=_woffRank(b);return wa!==wb?wa-wb:_sortByName(a,b)}function _schedGroupMode(){const s=String(schedSec||"ALL");return"ALL"===s||"CAT:section"===s||s.startsWith("SEC:")?"section":"CAT:machine"===s||s.startsWith("MC:")?"machine":"CAT:responsibility"===s||s.startsWith("RESP:")?"responsibility":"CAT:designation"===s||s.startsWith("DESIG:")?"designation":"CAT:name"===s||s.startsWith("EMP:")?"section":"section"}function _buildSchedDisplayGroups(allEmps){const mode=_schedGroupMode(),colors=["#f97316","#38bdf8","#a855f7","#16a34a","#db2777","#0891b2","#eab308","#6366f1","#14b8a6","#f43f5e"],icon={section:"🏭",machine:"⚙️",responsibility:"🎯",designation:"💼"}[mode]||"📋",modeLabel=(_lang,{section:L("विभाग","DEPARTMENT"),machine:L("मशीन","MACHINE"),responsibility:L("ज़िम्मेदारी","RESPONSIBILITY"),designation:L("पदनाम","DESIGNATION")}[mode]||mode.toUpperCase()),valMap=new Map;(allEmps||[]).forEach(e=>{const v=_empGroupKey(e,mode);if(!v)return;const k=_normLabelKey(v);valMap.set(k,_preferLabel(valMap.get(k),_empGroupLabel(e,mode)||v))});let vals=Array.from(valMap.values()).sort((a,b)=>a.localeCompare(b,"en",{sensitivity:"base"}));const s=String(schedSec||""),multi=Array.isArray(schedSubMulti)?schedSubMulti.filter(Boolean):[];if(multi.length){const want=new Set;multi.forEach(code=>{const c=String(code);c.startsWith("SEC:")?want.add(_normLabelKey(c.slice(4))):c.startsWith("MC:")?want.add(_normLabelKey(c.slice(3))):c.startsWith("RESP:")?want.add(_normLabelKey(c.slice(5))):c.startsWith("DESIG:")&&want.add(_normLabelKey(c.slice(6)))}),vals=vals.filter(v=>want.has(_normLabelKey(v))||want.has(_normSecKey(v)))}else{if(s.startsWith("SEC:")){const nl=_normLabelKey(s.slice(4));vals=vals.filter(v=>_normLabelKey(v)===nl||_normSecKey(v)===_normSecKey(s.slice(4)))}if(s.startsWith("MC:")){const nl=_normLabelKey(s.slice(3));vals=vals.filter(v=>_normLabelKey(v)===nl||_normSecKey(v)===_normSecKey(s.slice(3)))}if(s.startsWith("RESP:")){const nl=_normLabelKey(s.slice(5));vals=vals.filter(v=>_normLabelKey(v)===nl)}if(s.startsWith("DESIG:")){const nl=_normLabelKey(s.slice(6));vals=vals.filter(v=>_normLabelKey(v)===nl)}}const groups=[];vals.length?vals.forEach((val,i)=>{groups.push({key:mode+"_"+i,name:String(val),label:icon+" "+String(val).toUpperCase()+" — "+modeLabel,color:colors[i%colors.length],filter:e=>{const k=_empGroupKey(e,mode);return("section"===mode||"machine"===mode)&&(k===val||_normSecKey(k)===_normSecKey(val))||_normLabelKey(k)===_normLabelKey(val)},sort:"section"===mode?_sortSecRespWoffName:_sortWoffThenName})}):groups.push({key:"all",name:L("टीम","Team"),label:icon+" "+L("टीम","TEAM")+" — "+modeLabel,color:"#94a3b8",filter:e=>!0,sort:"section"===mode?_sortSecRespWoffName:_sortWoffThenName});const inAny=new Set;return groups.forEach(g=>{(allEmps||[]).filter(g.filter).forEach(e=>inAny.add(e.id))}),(allEmps||[]).filter(e=>!inAny.has(e.id)).length&&groups.push({key:"dyn_none",name:L("अवर्गीकृत / अन्य","Unassigned / Other"),label:"👤 "+L("अवर्गीकृत / अन्य","Unassigned / Other"),color:"#64748b",filter:e=>!inAny.has(e.id),sort:"section"===mode?_sortSecRespWoffName:_sortWoffThenName}),groups}function _alignSchedColumns(){
   const table=document.getElementById('schedTbl');
   const wrap=document.getElementById('schedWrap');
   if(!table?.tHead || !wrap)return;
@@ -314,7 +222,7 @@ html+=`<div class="leg"><span class="shc ${cellClass(code)}" data-no-i18n="1" st
   if(!days)return;
   const employeeWidth=_schedEcolWidth();
   const hoursWidth=table.tHead.querySelector('.sched-hrs-th')?54:0;
-  const dayMinimum=window.innerWidth<=640?32:30;
+  const dayMinimum=30;
   // Reserve room for single-line month labels, including one-day month groups.
   const monthWidths=months.map(month=>Math.max(76,month.colSpan*dayMinimum));
   const minimum=employeeWidth+hoursWidth+monthWidths.reduce((sum,width)=>sum+width,0);
@@ -334,6 +242,7 @@ html+=`<div class="leg"><span class="shc ${cellClass(code)}" data-no-i18n="1" st
   if(!group){group=document.createElement('colgroup');table.prepend(group);}
   group.innerHTML=widths.map(width=>'<col style="width:'+width+'px">').join('');
   table.style.width=widths.reduce((sum,width)=>sum+width,0)+'px';
+  syncScheduleScrollCue();
   if(!wrap._schedWidthObserver && typeof ResizeObserver==='function'){
     let previous=wrap.clientWidth;
     wrap._schedWidthObserver=new ResizeObserver(()=>{
@@ -348,18 +257,63 @@ function scheduleEmployeeCode(employee) {
   const code = String(employee.empId || '').trim();
   return code === employee.id && /^[-][A-Za-z0-9_-]{19}$/.test(code) ? '' : code;
 }
+function scheduleRosterGroupLabel(group) {
+  const name=escHtml(group.name||group.label||'');
+  return `<button type="button" class="sec-row-lbl sched-group-label" data-no-i18n="1" title="${name}" onclick="showScheduleGroupName(this)">${name}</button>`;
+}
+function showScheduleGroupName(button) {
+  const name=escHtml(button.textContent||'');
+  const close=escHtml(L('बंद करें','Close'));
+  const heading=escHtml(L('समूह का नाम','Group name'));
+  openModal(`<div class="modal-title">${heading}</div><p class="sched-group-full-name" data-no-i18n="1">${name}</p><button type="button" class="sched-admin-btn" onclick="closeModal()">${close}</button>`);
+}
+let _scheduleMobileHours=false;
+function _scheduleHoursConfigured() {
+  return typeof mpIsTimeLegendEnabled==='function' && mpIsTimeLegendEnabled();
+}
+function scheduleHoursVisible() {
+  return _scheduleHoursConfigured() && (!_schedIsMobile()||_scheduleMobileHours);
+}
+function _syncScheduleHoursToggle() {
+  const button=document.getElementById('schedHoursToggle');
+  const wrap=document.getElementById('schedWrap');
+  if(!button||!wrap) return;
+  button.hidden=!_schedIsMobile()||!_scheduleHoursConfigured();
+  button.textContent=L('घंटे','Hours');
+  button.setAttribute('aria-pressed',String(!button.hidden&&scheduleHoursVisible()));
+  button.title=L('काम के घंटे दिखाएँ या छिपाएँ','Show or hide work hours');
+}
+function toggleScheduleHours() {
+  if(!_schedIsMobile()||!_scheduleHoursConfigured()) return;
+  _scheduleMobileHours=!_scheduleMobileHours;
+  renderSchedule();
+}
+function syncScheduleScrollCue() {
+  const wrap=document.getElementById('schedWrap');
+  const cue=document.getElementById('schedScrollCue');
+  if(!wrap||!cue||!wrap.clientWidth) return;
+  const width=wrap.clientWidth+'px';
+  if(wrap.style.getPropertyValue('--sched-visible-width')!==width) wrap.style.setProperty('--sched-visible-width',width);
+  cue.hidden=wrap.scrollWidth<=wrap.clientWidth+1;
+  cue.textContent=L('↔ और तारीखें देखने के लिए स्वाइप या स्क्रॉल करें','↔ Swipe or scroll for more dates');
+  if(cue.hidden) wrap.removeAttribute('aria-describedby');
+  else wrap.setAttribute('aria-describedby','schedScrollCue');
+}
 function _syncScheduleDailyLayout(){
   if(_customRangeActive && _scheduleRangeOwner && !_ownsScheduleRange()) _clearScheduleRange();
   const narrow=_schedIsMobile();
   const prior=_syncScheduleDailyLayout.narrow;
-  if(typeof prior==='boolean' && narrow!==prior){
-    if(!_customRangeActive && schedOff===(prior?0:-5)) schedOff=_schedDefaultOff();
+  if(narrow!==prior){
+    if(typeof prior==='boolean' && !_customRangeActive && schedOff===(prior?0:-5)) schedOff=_schedDefaultOff();
     const toggle=document.getElementById('schedDailyToolsToggle');
     if(toggle) toggle.setAttribute('aria-expanded','false');
   }
   _syncScheduleDailyLayout.narrow=narrow;
   const toggle=document.getElementById('schedDailyToolsToggle');
-  if(toggle) toggle.textContent=L('अनुसूची टूल','Schedule tools');
+  if(toggle) toggle.textContent=L('शेड्यूल टूल','Schedule tools');
+  const key=document.getElementById('schedShiftKeyLabel');
+  if(key) key.textContent=L('शिफ्ट संकेत','Shift key');
+  _syncScheduleHoursToggle();
 }
 function toggleScheduleDailyTools(){
   const toggle=document.getElementById('schedDailyToolsToggle');
@@ -369,34 +323,86 @@ function toggleScheduleDailyTools(){
   if(expanded && typeof closeSchedMoreMenu==='function') closeSchedMoreMenu();
   setTimeout(syncStickyTop,60);
 }
-function renderSchedule(){_syncScheduleDailyLayout();/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColors==='function')_forceShiftBadgeColors();}catch(_e){}try{if(typeof schedSec!=="undefined"&&(String(schedSec).startsWith("EMP:")||String(schedSec)==="CAT:name")){schedSec="ALL";try{schedSubMulti=[]}catch(e){}}}catch(_nf){}try{window._schedJoinSanitized||"function"!=typeof sanitizeSchedulesBeforeJoining||(window._schedJoinSanitized=!0,sanitizeSchedulesBeforeJoining({persist:!1}))}catch(e){}try{if(window.innerWidth<=640){let s=document.getElementById("mpMobileSchedLock");s||(s=document.createElement("style"),s.id="mpMobileSchedLock",document.head.appendChild(s)),s.textContent='\n        .sched-tbl { table-layout:fixed !important; }\n\n\n        .sched-tbl td { padding:2px 0 !important; box-sizing:border-box !important; }\n        .sched-tbl td.ecol, .sched-tbl th.ecol {\n          min-width:86px !important; max-width:96px !important; width:86px !important;\n          padding:4px 4px !important; box-sizing:border-box !important;\n        }\n        .sched-tbl td:not(.ecol), .sched-tbl th:not(.ecol) {\n          \n          padding:2px 0 !important; box-sizing:border-box !important;\n        }\n        .sched-tbl .shc, .sched-tbl span.shc, .sched-tbl .shc.shc-sm {\n          width:22px !important; height:20px !important; min-width:22px !important;\n          font-size:10px !important; border-radius:4px !important;\n          margin:0 auto !important; display:inline-flex !important;\n          align-items:center !important; justify-content:center !important;\n        }\n        #schedDateHdr, #schedMonthHdr { box-sizing:border-box !important; }\n        #schedDateHdr > div {\n          flex:none !important;\n          \n          padding:3px 0 !important; margin:0 !important;\n          box-sizing:border-box !important; overflow:hidden !important;\n        }\n        /* Today: same width — only inset highlight (no grow) */\n        #schedDateHdr > div[data-today-col="1"] {\n          \n          background:rgba(249,115,22,.35) !important;\n          border:none !important;\n          box-shadow:inset 0 0 0 2px #f97316 !important;\n          border-radius:4px !important;\n        }\n        .sched-tbl td.sched-today-col {\n          background:rgba(249,115,22,.18) !important;\n          box-shadow:inset 0 0 0 1.5px rgba(249,115,22,.75) !important;\n        }\n      '}}catch(e){}_renderSchedFilterChips(schedSec);const _d1=new Date(TODAY_STR+"T00:00:00");_d1.setFullYear(_d1.getFullYear()-1);const _d2=new Date(TODAY_STR+"T00:00:00");_d2.setFullYear(_d2.getFullYear()+1);const SCHED_MIN=_d1.toISOString().split("T")[0],SCHED_MAX=_d2.toISOString().split("T")[0];let dates;if(_customRangeActive&&_customDateFrom&&_customDateTo){const d=new Date(_customDateFrom),e=new Date(_customDateTo);dates=[];let cur=new Date(d);for(;cur<=e;)dates.push(cur.toISOString().split("T")[0]),cur.setDate(cur.getDate()+1)}else dates=Array.from({length:_schedDayCount()},(_,i)=>addDays(TODAY_STR,schedOff+i));const prevBtn=document.querySelector('.nav-btn[onclick="moveW(-7)"]'),nextBtn=document.querySelector('.nav-btn[onclick="moveW(7)"]');prevBtn&&(prevBtn.style.opacity=dates[0]<=SCHED_MIN?"0.3":"1"),prevBtn&&(prevBtn.disabled=dates[0]<=SCHED_MIN),nextBtn&&(nextBtn.style.opacity=dates[dates.length-1]>=SCHED_MAX?"0.3":"1"),nextBtn&&(nextBtn.disabled=dates[dates.length-1]>=SCHED_MAX),document.getElementById("schedLbl").textContent=`${fmtShort(dates[0])} – ${fmtShort(dates[dates.length-1])}`;const allEmps=getSchedFilteredEmps().filter(e=>e&&"resigned"!==e.status&&"left"!==e.status&&"left_team"!==e.status&&"removed"!==e.status);try{renderScheduleLegend(allEmps,dates)}catch(e){}try{_lastSchedDayCount=dates.length}catch(e){}const DISPLAY_ORDER=_buildSchedDisplayGroups(allEmps),_emptyFutureCols=new Set;try{dates.forEach((d,di)=>{if(d<=TODAY_STR)return;let any=!1;for(const emp of allEmps){const sh=getShift(emp,d);if(sh&&String(sh).trim()){any=!0;break}}any||_emptyFutureCols.add(di)})}catch(e){}const dateCellsHtml=dates.map(d=>{const dO=new Date(d),isT=d===TODAY_STR;return{isT:isT,bg:isT?"rgba(249,115,22,.18)":"var(--card2)",col:isT?"#ffffff":"#f8fafc",colSub:isT?"#ffedd5":"#cbd5e1",day:DAYS_EN[dO.getDay()],date:dO.getDate(),month:dO.getMonth(),year:dO.getFullYear()}});try{const _ext=document.getElementById("schedDateHdrWrap");_ext&&(_ext.style.display="none");const _stk=document.getElementById("schedHdrStack");_stk&&(_stk.style.display="none")}catch(e){}const _hrsColOn=(typeof mpIsTimeLegendEnabled==="function"&&mpIsTimeLegendEnabled()),_monthGroups=[];dateCellsHtml.forEach((c,i)=>{const key=c.year+"-"+c.month;_monthGroups.length&&_monthGroups[_monthGroups.length-1].key===key||_monthGroups.push({key:key,month:c.month,year:c.year,span:0}),_monthGroups[_monthGroups.length-1].span++});const MONTHS_SHORT_H=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"],MONTH_COLORS_H=["#3b82f6","#8b5cf6","#10b981","#f59e0b","#ef4444","#06b6d4","#f97316","#84cc16","#ec4899","#14b8a6","#a855f7","#eab308"];let thead=`<thead class="sched-thead-sticky">\n    <tr class="sched-month-row">\n      <th class="ecol sched-month-th" style="background:#0a1628"></th>\n      ${_monthGroups.map(g=>{const color=MONTH_COLORS_H[g.month%12],monthLabel=_lang==="hi"?new Intl.DateTimeFormat("hi-IN",{month:"short"}).format(new Date(g.year,g.month,1)):MONTHS_SHORT_H[g.month],yearLabel=String(g.year),label=monthLabel+" "+yearLabel;return`<th class="sched-month-th" colspan="${g.span}" style="background:#0a1628;color:${color};font-family:system-ui,sans-serif;font-size:10px;font-weight:800;text-align:center;padding:2px;border-right:1px solid rgba(255,255,255,.18);min-height:30px;line-height:1.05;text-shadow:0 1px 2px rgba(0,0,0,.5)" title="${label}" aria-label="${label}"><span class="sched-month-label" style="background:rgba(255,255,255,.14);border:1px solid ${color};color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.8)"><span class="sched-month-name">${monthLabel}</span><span class="sched-month-year">${yearLabel}</span></span></th>`}).join("")}${_hrsColOn?`<th class="sched-hrs-th" rowspan="2" style="background:var(--panel);color:var(--text);font-size:14px;font-weight:900;text-align:center;vertical-align:middle;border-left:2px solid rgba(34,197,94,.65);z-index:8" title="Total worked hours"><span style="font-size:14px;line-height:1">⏱️</span></th>`:""}\n    </tr>\n    <tr class="sched-date-row">\n      <th class="ecol" style="background:#1e293b;box-shadow:3px 0 8px rgba(0,0,0,.5)"></th>\n      ${dateCellsHtml.map((c,i)=>{const emptyCls=_emptyFutureCols.has(i)?" sched-empty-col":"",todayCls=c.isT?" sched-today-col":"",bg=c.isT?"rgba(249,115,22,.32)":"#1c2d42",shadow=c.isT?"box-shadow:inset 0 0 0 2px #f97316;":"";return`<th class="sched-date-th${todayCls}${emptyCls}" data-date-col="${i}" style="box-sizing:border-box;text-align:center;padding:4px 0;background:${bg};${shadow}border-right:1px solid rgba(255,255,255,.08)">\n      <div style="font-family:'Barlow Condensed',sans-serif;font-size:9px;font-weight:800;color:${c.colSub};line-height:1.1">${c.day}</div>\n      <div style="font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:900;color:${c.col};line-height:1.15">${c.date}</div>\n    </th>`}).join("")}${_hrsColOn?``:""}\n    </tr>\n  </thead>`,tbody="<tbody>";DISPLAY_ORDER.forEach(group=>{const members=allEmps.filter(group.filter).sort(group.sort);members.length&&(tbody+=`<tr class="sec-row"><td colspan="${dates.length+1}"><span class="sec-row-lbl" style="color:${group.color}">${escHtml(group.label)}</span></td>${_hrsColOn?'<td class="sched-hrs-col"></td>':""}</tr>`,members.forEach(emp=>{const isMe=(function(){try{if(!emp||!SESSION)return!1;if(SESSION.empObjId&&emp.id&&emp.id===SESSION.empObjId)return!0;if(SESSION.empId&&emp.empId&&String(SESSION.empId)===String(emp.empId))return!0;const sm=String(SESSION.mobile||"").replace(/\D/g,"").slice(-10);const em=String(emp.phone||emp.mobile||"").replace(/\D/g,"").slice(-10);return sm.length===10&&em.length===10&&sm===em;}catch(e){return!1;}})(),isMain="main"===getEmpRole(emp).role;tbody+=`<tr class="${isMe?"my-row":""}${isMain?" main-op-row":""}">\n        <td class="ecol" title="${escHtml(String(emp.name||"").replace(/"/g,"&quot;"))} · ${escHtml(scheduleEmployeeCode(emp))}"\n          onclick="event.stopPropagation();showEmpNameFull('${escHtml(String(emp.name||"").replace(/\\/g,"\\\\").replace(/'/g,"\\'"))}','${escHtml(scheduleEmployeeCode(emp).replace(/'/g,"\\'"))}','${escHtml(String(emp.sec||emp.mc||"").replace(/'/g,"\\'"))}')">\n          <div class="emp-nm" style="${isMain?"font-weight:900;":""}" title="${escHtml(String(emp.name||"").replace(/"/g,"&quot;"))}">\n            ${isMain?"⭐ ":""}${escHtml(emp.name)}${isMe?' <span class="you-tag">'+(typeof L==='function'?L('आप','You'):'You')+'</span>':""}\n          </div>\n          <div class="emp-id">${escHtml(scheduleEmployeeCode(emp))}</div>\n        </td>\n        ${dates.map(d=>{const pendingKey=emp.id+"__"+d,pending=_pendingShiftChanges[pendingKey],sh=pending?pending.newShift:getShift(emp,d),origSh=getShift(emp,d),isT=d===TODAY_STR,isRealloc=!(!getOverrides()[emp.id+"_"+d]||"L"===getOverrides()[emp.id+"_"+d]),_mob="undefined"!=typeof window&&window.innerWidth<=640,_bw=_mob?22:28,_bh=_mob?20:24,_bfs=_mob?11:12,_todayCls=(isT?"sched-today-col":"")+(_emptyFutureCols.has(dates.indexOf(d))?" sched-empty-col":""),_todayBg=isT?"background:rgba(249,115,22,.16);box-shadow:inset 0 0 0 1.5px rgba(249,115,22,.7);":"",clickable=canEditSchedule()?`class="${_todayCls}" data-empid="${emp.id}" data-empname="${escHtml(emp.name)}" data-date="${d}" data-origsh="${origSh}" style="cursor:pointer;${_todayBg}" onclick="handleSchedCellClick(this,'${emp.id}','${escHtml(emp.name)}','${d}','${origSh}')" ondblclick="handleSchedCellDblClick(this,'${emp.id}','${escHtml(emp.name)}','${d}','${origSh}')"`:(["L","CO","C/O","OD","Ab","HLF"].includes(sh)||(typeof isHalfDayShift==="function"&&isHalfDayShift(sh)))?`class="${_todayCls}" style="cursor:pointer;${_todayBg}" onclick="showShiftInfo('${emp.id}','${escHtml(emp.name.replace(/'/g,"'"))}','${d}','${sh}')"`:`class="${_todayCls}" style="${_todayBg}"`;return pending?`<td ${clickable} data-cellkey="${emp.id}_${d}" data-pending="${pendingKey}" data-orig-shift="${origSh}">\n              ${mpShiftBadgeHtml(sh,{w:_bw,h:_bh,fs:_bfs,extraStyle:"outline:2px solid var(--m1);border-radius:4px;box-shadow:0 0 6px rgba(249,115,22,.5)"})}\n              ${(function(){try{if(!(typeof mpIsTimeLegendEnabled==="function"&&mpIsTimeLegendEnabled()))return"";if(!sh)return"";var h=(typeof mpComputeDayHours==="function")?mpComputeDayHours(emp.id,d,sh):0;if(!h)return"";var meta=(typeof MPWorkHours!=="undefined"&&MPWorkHours.getDayMeta)?MPWorkHours.getDayMeta(emp.id,d):null;var custom=meta&&((meta.segments&&meta.segments.length)||meta.hours!=null);var _hrc='#22c55e';try{if(typeof mpHoursColorForShift==='function')_hrc=mpHoursColorForShift(sh)||_hrc;else if(typeof mpShiftStyle==='function'){var _st=mpShiftStyle(sh);if(_st&&_st.fg)_hrc=_st.fg;}if(custom){var _cfg=(typeof getShiftConfigSync==='function'?getShiftConfigSync():null)||{};_hrc=_cfg.timeLegendFg||_cfg.timeLegendBg||'#f97316';}}catch(_e){}return '<div style="font-size:8px;font-weight:900;text-align:center;line-height:1.1;margin-top:1px;color:'+_hrc+'">'+h+'h</div>';}catch(e){return""}})()}\n              ${canEditSchedule()?'<div style="font-size:7px;color:var(--m1);text-align:center;line-height:1;margin-top:1px;font-weight:900">NEW</div>':""}\n            </td>`:`<td ${clickable} data-cellkey="${emp.id}_${d}">\n            ${mpShiftBadgeHtml(sh,{w:_bw,h:_bh,fs:_bfs,extraStyle:isRealloc?"outline:2px solid rgba(163,230,53,.5);border-radius:4px;":""})}\n            ${(function(){try{if(!(typeof mpIsTimeLegendEnabled==="function"&&mpIsTimeLegendEnabled()))return"";if(!sh)return"";var h=(typeof mpComputeDayHours==="function")?mpComputeDayHours(emp.id,d,sh):0;if(!h)return"";var meta=(typeof MPWorkHours!=="undefined"&&MPWorkHours.getDayMeta)?MPWorkHours.getDayMeta(emp.id,d):null;var custom=meta&&((meta.segments&&meta.segments.length)||meta.hours!=null);var _hrc='#22c55e';try{if(typeof mpHoursColorForShift==='function')_hrc=mpHoursColorForShift(sh)||_hrc;else if(typeof mpShiftStyle==='function'){var _st=mpShiftStyle(sh);if(_st&&_st.fg)_hrc=_st.fg;}if(custom){var _cfg=(typeof getShiftConfigSync==='function'?getShiftConfigSync():null)||{};_hrc=_cfg.timeLegendFg||_cfg.timeLegendBg||'#f97316';}}catch(_e){}return '<div style="font-size:8px;font-weight:900;text-align:center;line-height:1.1;margin-top:1px;color:'+_hrc+'">'+h+'h</div>';}catch(e){return""}})()}\n          </td>`}).join("")}${_hrsColOn?(function(){try{let tot=0;dates.forEach(function(d){var pendingKey=emp.id+"__"+d,pending=_pendingShiftChanges[pendingKey],sh=pending?pending.newShift:getShift(emp,d);if(sh&&typeof mpComputeDayHours==="function")tot+=Number(mpComputeDayHours(emp.id,d,sh))||0;});var show=Math.round(tot*10)/10;return '<td class="sched-hrs-col" style="text-align:center;font-weight:900;font-size:12px;color:#4ade80;background:#0f172a;border-left:2px solid rgba(34,197,94,.55);position:sticky;right:0;z-index:3;box-shadow:-4px 0 8px rgba(0,0,0,.35)" title="Total worked hours">'+show+'h</td>';}catch(e){return '<td class="sched-hrs-col" style="text-align:center;font-weight:900;color:#94a3b8;background:#0f172a;border-left:2px solid rgba(34,197,94,.4);position:sticky;right:0;z-index:3">—</td>';}})():""}\n      </tr>`}))});const _thresh=(function(){const sc=String(typeof schedSec!=="undefined"?schedSec:"");if(sc.startsWith("MC:")){const name=sc.slice(3),cfg=getShiftConfigSync(),map=(cfg.minByField&&cfg.minByField.machine)||{},key=Object.keys(map).find(k=>k.toLowerCase()===name.toLowerCase()),v=Number(key===undefined?0:map[key]);return Number.isFinite(v)&&v>0?v:0;}return getMinStaffForFilter();})(),summaryStyles="font-family:Barlow Condensed,sans-serif;font-weight:800;font-size:10px;text-align:center;padding:3px 0;white-space:nowrap;overflow:hidden;",_cfgFull=getShiftConfigSync();const _cfgShiftsForSummary=getActiveWorkShifts();
+function renderScheduleStaffingKey(hiddenRows, dates, machine, hasWarnings) {
+  const panel = document.getElementById('schedStaffingKey');
+  if (!panel) return;
+  panel.hidden = !hasWarnings && !hiddenRows.length;
+  if (panel.hidden) { panel.open=false; panel.replaceChildren(); return; }
+  const summary=document.createElement('summary');
+  summary.textContent=machine?L('चुनी मशीन की शिफ्ट गिनती','Selected machine shift counts'):L('रोस्टर शिफ्ट गिनती','Roster shift counts');
+  const note=document.createElement('p');
+  note.textContent=L('⚠ न्यूनतम से कम · ? खाली सेल जाँचें · 0 · योजना नहीं बनी। मशीन कवरेज में मशीन के हिसाब से सहेजे गए न्यूनतम दिखते हैं।',
+    '⚠ Below minimum · ? Review unfilled cells · 0 with a dot: Not planned. Machine coverage lists configured minimums by machine.');
+  panel.replaceChildren(summary,note);
+  if (!hiddenRows.length) return;
+  const intro=document.createElement('p');
+  intro.textContent=L('इन शिफ्टों में कोई सदस्य तय नहीं है; उनकी गिनती की पंक्तियाँ छिपी हैं।','These shifts have no assignments in this view, so their count rows are hidden.');
+  const list=document.createElement('ul');
+  const labels=[['short',L('न्यूनतम से कम','Below minimum')],['review',L('खाली सेल जाँचें','Review unfilled cells')],['unplanned',L('योजना नहीं बनी','Not planned')]];
+  for (const row of hiddenRows) {
+    const item=document.createElement('li');
+    const counts=labels.map(([state,label])=>[label,row.states.reduce((n,v)=>n+(v===state),0)]);
+    const breakdown=counts.filter(([,count])=>count).map(([label,count])=>label+': '+count);
+    item.textContent=row.label+' · '+L('न्यूनतम','Minimum')+' '+row.minimum+(breakdown.length?' · '+breakdown.join(' · '):'');
+    list.append(item);
+  }
+  panel.append(intro,list);
+}
+function renderSchedule(){_syncScheduleDailyLayout();/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColors==='function')_forceShiftBadgeColors();}catch(_e){}try{if(typeof schedSec!=="undefined"&&(String(schedSec).startsWith("EMP:")||String(schedSec)==="CAT:name")){schedSec="ALL";try{schedSubMulti=[]}catch(e){}}}catch(_nf){}try{window._schedJoinSanitized||"function"!=typeof sanitizeSchedulesBeforeJoining||(window._schedJoinSanitized=!0,sanitizeSchedulesBeforeJoining({persist:!1}))}catch(e){}try{if(window.innerWidth<=640){let s=document.getElementById("mpMobileSchedLock");s||(s=document.createElement("style"),s.id="mpMobileSchedLock",document.head.appendChild(s)),s.textContent='\n        .sched-tbl { table-layout:fixed !important; }\n\n\n        .sched-tbl td { padding:2px 0 !important; box-sizing:border-box !important; }\n        .sched-tbl td.ecol, .sched-tbl th.ecol {\n          min-width:86px !important; max-width:96px !important; width:86px !important;\n          padding:4px 4px !important; box-sizing:border-box !important;\n        }\n        .sched-tbl td:not(.ecol), .sched-tbl th:not(.ecol) {\n          \n          padding:2px 0 !important; box-sizing:border-box !important;\n        }\n        .sched-tbl .shc, .sched-tbl span.shc, .sched-tbl .shc.shc-sm {\n          width:22px !important; height:20px !important; min-width:22px !important;\n          font-size:10px !important; border-radius:4px !important;\n          margin:0 auto !important; display:inline-flex !important;\n          align-items:center !important; justify-content:center !important;\n        }\n        #schedDateHdr, #schedMonthHdr { box-sizing:border-box !important; }\n        #schedDateHdr > div {\n          flex:none !important;\n          \n          padding:3px 0 !important; margin:0 !important;\n          box-sizing:border-box !important; overflow:hidden !important;\n        }\n        /* Today: same width — only inset highlight (no grow) */\n        #schedDateHdr > div[data-today-col="1"] {\n          \n          background:rgba(249,115,22,.35) !important;\n          border:none !important;\n          box-shadow:inset 0 0 0 2px #f97316 !important;\n          border-radius:4px !important;\n        }\n        .sched-tbl td.sched-today-col {\n          background:rgba(249,115,22,.18) !important;\n          box-shadow:inset 0 0 0 1.5px rgba(249,115,22,.75) !important;\n        }\n      '}}catch(e){}_renderSchedFilterChips(schedSec);const _d1=new Date(TODAY_STR+"T00:00:00");_d1.setFullYear(_d1.getFullYear()-1);const _d2=new Date(TODAY_STR+"T00:00:00");_d2.setFullYear(_d2.getFullYear()+1);const SCHED_MIN=_d1.toISOString().split("T")[0],SCHED_MAX=_d2.toISOString().split("T")[0];let dates;if(_customRangeActive&&_customDateFrom&&_customDateTo){const d=new Date(_customDateFrom),e=new Date(_customDateTo);dates=[];let cur=new Date(d);for(;cur<=e;)dates.push(cur.toISOString().split("T")[0]),cur.setDate(cur.getDate()+1)}else dates=Array.from({length:_schedDayCount()},(_,i)=>addDays(TODAY_STR,schedOff+i));const prevBtn=document.querySelector('.nav-btn[onclick="moveW(-7)"]'),nextBtn=document.querySelector('.nav-btn[onclick="moveW(7)"]');prevBtn&&(prevBtn.style.opacity=dates[0]<=SCHED_MIN?"0.3":"1"),prevBtn&&(prevBtn.disabled=dates[0]<=SCHED_MIN),nextBtn&&(nextBtn.style.opacity=dates[dates.length-1]>=SCHED_MAX?"0.3":"1"),nextBtn&&(nextBtn.disabled=dates[dates.length-1]>=SCHED_MAX),document.getElementById("schedLbl").textContent=`${fmtShort(dates[0])} – ${fmtShort(dates[dates.length-1])}`;const allEmps=getSchedFilteredEmps().filter(e=>e&&"resigned"!==e.status&&"left"!==e.status&&"left_team"!==e.status&&"removed"!==e.status);try{renderScheduleLegend(allEmps,dates)}catch(e){}try{_lastSchedDayCount=dates.length}catch(e){}const DISPLAY_ORDER=_buildSchedDisplayGroups(allEmps),_emptyFutureCols=new Set;try{dates.forEach((d,di)=>{if(d<=TODAY_STR)return;let any=!1;for(const emp of allEmps){const sh=getShift(emp,d);if(sh&&String(sh).trim()){any=!0;break}}any||_emptyFutureCols.add(di)})}catch(e){}const dateCellsHtml=dates.map(d=>{const dO=new Date(d),isT=d===TODAY_STR;return{isT:isT,bg:isT?"rgba(249,115,22,.18)":"var(--card2)",col:isT?"#ffffff":"#f8fafc",colSub:isT?"#ffedd5":"#cbd5e1",day:DAYS_EN[dO.getDay()],date:dO.getDate(),month:dO.getMonth(),year:dO.getFullYear()}});try{const _ext=document.getElementById("schedDateHdrWrap");_ext&&(_ext.style.display="none");const _stk=document.getElementById("schedHdrStack");_stk&&(_stk.style.display="none")}catch(e){}const _hrsColOn=scheduleHoursVisible(),_monthGroups=[];dateCellsHtml.forEach((c,i)=>{const key=c.year+"-"+c.month;_monthGroups.length&&_monthGroups[_monthGroups.length-1].key===key||_monthGroups.push({key:key,month:c.month,year:c.year,span:0}),_monthGroups[_monthGroups.length-1].span++});const MONTHS_SHORT_H=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"],MONTH_COLORS_H=["#3b82f6","#8b5cf6","#10b981","#f59e0b","#ef4444","#06b6d4","#f97316","#84cc16","#ec4899","#14b8a6","#a855f7","#eab308"];let thead=`<thead class="sched-thead-sticky">\n    <tr class="sched-month-row">\n      <th class="ecol sched-month-th" style="background:#0a1628"></th>\n      ${_monthGroups.map(g=>{const color=MONTH_COLORS_H[g.month%12],monthLabel=_lang==="hi"?new Intl.DateTimeFormat("hi-IN",{month:"short"}).format(new Date(g.year,g.month,1)):MONTHS_SHORT_H[g.month],yearLabel=String(g.year),label=monthLabel+" "+yearLabel;return`<th class="sched-month-th" colspan="${g.span}" style="background:#0a1628;color:${color};font-family:system-ui,sans-serif;font-size:10px;font-weight:800;text-align:center;padding:2px;border-right:1px solid rgba(255,255,255,.18);min-height:30px;line-height:1.05;text-shadow:0 1px 2px rgba(0,0,0,.5)" title="${label}" aria-label="${label}"><span class="sched-month-label" style="background:rgba(255,255,255,.14);border:1px solid ${color};color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.8)"><span class="sched-month-name">${monthLabel}</span><span class="sched-month-year">${yearLabel}</span></span></th>`}).join("")}${_hrsColOn?`<th class="sched-hrs-th" rowspan="2" style="background:var(--panel);color:var(--text);font-size:14px;font-weight:900;text-align:center;vertical-align:middle;border-left:2px solid rgba(34,197,94,.65);z-index:8" title="Total worked hours"><span style="font-size:14px;line-height:1">⏱️</span></th>`:""}\n    </tr>\n    <tr class="sched-date-row">\n      <th class="ecol" style="background:#1e293b;box-shadow:3px 0 8px rgba(0,0,0,.5)"></th>\n      ${dateCellsHtml.map((c,i)=>{const emptyCls=_emptyFutureCols.has(i)?" sched-empty-col":"",todayCls=c.isT?" sched-today-col":"",bg=c.isT?"rgba(249,115,22,.32)":"#1c2d42",shadow=c.isT?"box-shadow:inset 0 0 0 2px #f97316;":"";return`<th class="sched-date-th${todayCls}${emptyCls}" data-date-col="${i}" style="box-sizing:border-box;text-align:center;padding:4px 0;background:${bg};${shadow}border-right:1px solid rgba(255,255,255,.08)">\n      <div style="font-family:'Barlow Condensed',sans-serif;font-size:9px;font-weight:800;color:${c.colSub};line-height:1.1">${c.day}</div>\n      <div style="font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:900;color:${c.col};line-height:1.15">${c.date}</div>\n    </th>`}).join("")}${_hrsColOn?``:""}\n    </tr>\n  </thead>`,tbody="<tbody>";DISPLAY_ORDER.forEach(group=>{const members=allEmps.filter(group.filter).sort(group.sort);members.length&&(tbody+=`<tr class="sec-row"><td colspan="${dates.length+1}">${scheduleRosterGroupLabel(group)}</td>${_hrsColOn?'<td class="sched-hrs-col"></td>':""}</tr>`,members.forEach(emp=>{const isMe=(function(){try{if(!emp||!SESSION)return!1;if(SESSION.empObjId&&emp.id&&emp.id===SESSION.empObjId)return!0;if(SESSION.empId&&emp.empId&&String(SESSION.empId)===String(emp.empId))return!0;const sm=String(SESSION.mobile||"").replace(/\D/g,"").slice(-10);const em=String(emp.phone||emp.mobile||"").replace(/\D/g,"").slice(-10);return sm.length===10&&em.length===10&&sm===em;}catch(e){return!1;}})(),isMain="main"===getEmpRole(emp).role;tbody+=`<tr class="${isMe?"my-row":""}${isMain?" main-op-row":""}">\n        <td class="ecol" title="${escHtml(String(emp.name||"").replace(/"/g,"&quot;"))} · ${escHtml(scheduleEmployeeCode(emp))}"\n          onclick="event.stopPropagation();showEmpNameFull('${escHtml(String(emp.name||"").replace(/\\/g,"\\\\").replace(/'/g,"\\'"))}','${escHtml(scheduleEmployeeCode(emp).replace(/'/g,"\\'"))}','${escHtml(String(emp.sec||emp.mc||"").replace(/'/g,"\\'"))}')">\n          <div class="emp-nm" style="${isMain?"font-weight:900;":""}" title="${escHtml(String(emp.name||"").replace(/"/g,"&quot;"))}">\n            ${isMain?"⭐ ":""}${escHtml(emp.name)}${isMe?' <span class="you-tag">'+(typeof L==='function'?L('आप','You'):'You')+'</span>':""}\n          </div>\n          <div class="emp-id">${escHtml(scheduleEmployeeCode(emp))}</div>\n        </td>\n        ${dates.map(d=>{const pendingKey=emp.id+"__"+d,pending=_pendingShiftChanges[pendingKey],sh=pending?pending.newShift:getShift(emp,d),origSh=getShift(emp,d),isT=d===TODAY_STR,isRealloc=!(!getOverrides()[emp.id+"_"+d]||"L"===getOverrides()[emp.id+"_"+d]),_mob="undefined"!=typeof window&&window.innerWidth<=640,_bw=_mob?22:28,_bh=_mob?20:24,_bfs=_mob?11:12,_todayCls=(isT?"sched-today-col":"")+(_emptyFutureCols.has(dates.indexOf(d))?" sched-empty-col":""),_todayBg=isT?"background:rgba(249,115,22,.16);box-shadow:inset 0 0 0 1.5px rgba(249,115,22,.7);":"",clickable=canEditSchedule()?`class="${_todayCls}" data-empid="${emp.id}" data-empname="${escHtml(emp.name)}" data-date="${d}" data-origsh="${origSh}" style="cursor:pointer;${_todayBg}" onclick="handleSchedCellClick(this,'${emp.id}','${escHtml(emp.name)}','${d}','${origSh}')" ondblclick="handleSchedCellDblClick(this,'${emp.id}','${escHtml(emp.name)}','${d}','${origSh}')"`:(["L","CO","C/O","OD","Ab","HLF"].includes(sh)||(typeof isHalfDayShift==="function"&&isHalfDayShift(sh)))?`class="${_todayCls}" style="cursor:pointer;${_todayBg}" onclick="showShiftInfo('${emp.id}','${escHtml(emp.name.replace(/'/g,"'"))}','${d}','${sh}')"`:`class="${_todayCls}" style="${_todayBg}"`;return pending?`<td ${clickable} data-cellkey="${emp.id}_${d}" data-pending="${pendingKey}" data-orig-shift="${origSh}">\n              ${mpShiftBadgeHtml(sh,{w:_bw,h:_bh,fs:_bfs,extraStyle:"outline:2px solid var(--m1);border-radius:4px;box-shadow:0 0 6px rgba(249,115,22,.5)"})}\n              ${(function(){try{if(!_hrsColOn)return"";if(!sh)return"";var h=(typeof mpComputeDayHours==="function")?mpComputeDayHours(emp.id,d,sh):0;if(!h)return"";var meta=(typeof MPWorkHours!=="undefined"&&MPWorkHours.getDayMeta)?MPWorkHours.getDayMeta(emp.id,d):null;var custom=meta&&((meta.segments&&meta.segments.length)||meta.hours!=null);var _hrc='#22c55e';try{if(typeof mpHoursColorForShift==='function')_hrc=mpHoursColorForShift(sh)||_hrc;else if(typeof mpShiftStyle==='function'){var _st=mpShiftStyle(sh);if(_st&&_st.fg)_hrc=_st.fg;}if(custom){var _cfg=(typeof getShiftConfigSync==='function'?getShiftConfigSync():null)||{};_hrc=_cfg.timeLegendFg||_cfg.timeLegendBg||'#f97316';}}catch(_e){}return '<div class="sched-shift-hours" style="font-size:8px;font-weight:900;text-align:center;line-height:1.1;margin-top:1px;color:'+_hrc+'">'+h+'h</div>';}catch(e){return""}})()}\n              ${canEditSchedule()?'<div style="font-size:7px;color:var(--m1);text-align:center;line-height:1;margin-top:1px;font-weight:900">NEW</div>':""}\n            </td>`:`<td ${clickable} data-cellkey="${emp.id}_${d}">\n            ${mpShiftBadgeHtml(sh,{w:_bw,h:_bh,fs:_bfs,extraStyle:isRealloc?"outline:2px solid rgba(163,230,53,.5);border-radius:4px;":""})}\n            ${(function(){try{if(!_hrsColOn)return"";if(!sh)return"";var h=(typeof mpComputeDayHours==="function")?mpComputeDayHours(emp.id,d,sh):0;if(!h)return"";var meta=(typeof MPWorkHours!=="undefined"&&MPWorkHours.getDayMeta)?MPWorkHours.getDayMeta(emp.id,d):null;var custom=meta&&((meta.segments&&meta.segments.length)||meta.hours!=null);var _hrc='#22c55e';try{if(typeof mpHoursColorForShift==='function')_hrc=mpHoursColorForShift(sh)||_hrc;else if(typeof mpShiftStyle==='function'){var _st=mpShiftStyle(sh);if(_st&&_st.fg)_hrc=_st.fg;}if(custom){var _cfg=(typeof getShiftConfigSync==='function'?getShiftConfigSync():null)||{};_hrc=_cfg.timeLegendFg||_cfg.timeLegendBg||'#f97316';}}catch(_e){}return '<div class="sched-shift-hours" style="font-size:8px;font-weight:900;text-align:center;line-height:1.1;margin-top:1px;color:'+_hrc+'">'+h+'h</div>';}catch(e){return""}})()}\n          </td>`}).join("")}${_hrsColOn?(function(){try{let tot=0;dates.forEach(function(d){var pendingKey=emp.id+"__"+d,pending=_pendingShiftChanges[pendingKey],sh=pending?pending.newShift:getShift(emp,d);if(sh&&typeof mpComputeDayHours==="function")tot+=Number(mpComputeDayHours(emp.id,d,sh))||0;});var show=Math.round(tot*10)/10;return '<td class="sched-hrs-col" style="text-align:center;font-weight:900;font-size:12px;color:#4ade80;background:#0f172a;border-left:2px solid rgba(34,197,94,.55);position:sticky;right:0;z-index:3;box-shadow:-4px 0 8px rgba(0,0,0,.35)" title="Total worked hours">'+show+'h</td>';}catch(e){return '<td class="sched-hrs-col" style="text-align:center;font-weight:900;color:#94a3b8;background:#0f172a;border-left:2px solid rgba(34,197,94,.4);position:sticky;right:0;z-index:3">—</td>';}})():""}\n      </tr>`}))});const _thresh=(function(){const sc=String(typeof schedSec!=="undefined"?schedSec:"");if(sc.startsWith("MC:")){const name=sc.slice(3),cfg=getShiftConfigSync(),map=(cfg.minByField&&cfg.minByField.machine)||{},key=Object.keys(map).find(k=>k.toLowerCase()===name.toLowerCase()),v=Number(key===undefined?0:map[key]);return Number.isFinite(v)&&v>0?v:0;}return getMinStaffForFilter();})(),summaryStyles="font-family:Barlow Condensed,sans-serif;font-weight:800;font-size:10px;text-align:center;padding:3px 0;white-space:nowrap;overflow:hidden;",_cfgFull=getShiftConfigSync();const _cfgShiftsForSummary=getActiveWorkShifts();
 const scheduleWorkCodes=new Set(_cfgShiftsForSummary.map(shift=>String(shift.code).toUpperCase()));
 const scheduleCounts=dates.map(date=>{
   const counts=new Map();
-  let planned=false;
+  let planned=false, unfilled=false;
   for (const employee of allEmps) {
     const shift=getShift(employee,date);
-    if (shift) planned=true;
+    if (String(shift||"").trim()) planned=true; else unfilled=true;
     const work=parseShiftWorkCodes(shift,scheduleWorkCodes);
     const status=_normShiftCode(shift);
     for (const code of work.length ? work : ['O','L','C/O','H','Ab','GP','OD','HLF'].includes(status) ? [status] : []) {
       counts.set(code,(counts.get(code)||0)+1);
     }
   }
-  return {counts,planned};
+  return {counts,planned,unfilled};
 });
 const summaryScope=String(typeof schedSec==='undefined'?'ALL':schedSec);
 const allSummaryScope=summaryScope==='ALL'&&!(Array.isArray(schedSubMulti)&&schedSubMulti.length);
 const _shiftRowColorMap={D:{clr:"#f59e0b",bg:"rgba(245,158,11,.06)",icon:"☀️"},N:{clr:"#4f46e5",bg:"rgba(79,70,229,.06)",icon:"🌙"},A:{clr:"#16a34a",bg:"rgba(22,163,74,.08)",icon:"🅰️"},B:{clr:"#db2777",bg:"rgba(219,39,119,.08)",icon:"🅱️"},C:{clr:"#0891b2",bg:"rgba(8,145,178,.08)",icon:"©️"},G:{clr:"#2563eb",bg:"rgba(37,99,235,.10)",icon:"🔵"}},_shiftRowColors=[{clr:"#f59e0b",bg:"rgba(245,158,11,.06)",icon:"☀️"},{clr:"#4f46e5",bg:"rgba(79,70,229,.06)",icon:"🌙"},{clr:"#16a34a",bg:"rgba(22,163,74,.08)",icon:"🅰️"},{clr:"#db2777",bg:"rgba(219,39,119,.08)",icon:"🅱️"},{clr:"#0891b2",bg:"rgba(8,145,178,.08)",icon:"©️"}];let _workRowIdx=0;
+const hiddenStaffing=[];
+const selectedMachine=summaryScope.startsWith('MC:');
+function staffingCellState(count, minimum, day) {
+  if (!minimum || count>=minimum) return '';
+  if (!day.planned) return 'unplanned';
+  return day.unfilled?'review':'short';
+}
+function staffingLabel(state) {
+  return state==='short'?L('न्यूनतम से कम','Below minimum'):
+    state==='review'?L('खाली सेल जाँचें','Review unfilled cells'):L('योजना नहीं बनी','Not planned');
+}
 _cfgShiftsForSummary.forEach((s,i)=>{
   const code=String(s.code).toUpperCase();
   const dayCounts=scheduleCounts.map(day=>day.counts.get(code)||0);
-  const minimum=summaryScope.startsWith('MC:') ? machineShiftMinimum(_cfgFull,summaryScope.slice(3),code) :
+  const minimum=selectedMachine ? machineShiftMinimum(_cfgFull,summaryScope.slice(3),code) :
     code==='G' ? (allSummaryScope ? Math.max(0,Number(_cfgFull.minGeneralTotal)||0) : 0) : _thresh;
+  const states=dayCounts.map((count,i)=>staffingCellState(count,minimum,scheduleCounts[i]));
+  if (!dayCounts.some(Boolean)) {
+    if (minimum && allEmps.length) hiddenStaffing.push({label:s.label||code,minimum,states});
+    return;
+  }
   const preset=_shiftRowColorMap[code]||_shiftRowColors[i%_shiftRowColors.length];
   const rawColor=String(s.bg||s.color||'');
   const colorSet=/^#[0-9a-f]{3,8}$/i.test(rawColor) ? {...preset,clr:rawColor} : preset;
-tbody+=`<tr class="coverage-row"${0===_workRowIdx?' style="border-top:2px solid var(--border2)"':""}>\n      <td class="ecol" style="font-size:10px;font-weight:800;color:${_saveBadgeText('#0f172a',colorSet.clr)};padding:4px 6px;white-space:nowrap">${colorSet.icon} ${escHtml(s.label||s.code)}</td>\n      ${dayCounts.map((cnt,dayIndex)=>{const _rowMin=minimum;const warn=minimum>0&&cnt<minimum&&(code==='G'||scheduleCounts[dayIndex].planned),bg=warn?"rgba(244,63,94,.18)":colorSet.bg,clr=warn?"#f43f5e":colorSet.clr;return`<td class="${warn?"coverage-short":""}" style="${summaryStyles}color:${clr};background:${bg};${warn?"outline:2px solid rgba(244,63,94,.5);border-radius:3px;":""}">${warn?`<span style="display:inline-flex;align-items:center;justify-content:center;gap:1px;font-size:9px;line-height:1" title="Minimum ${_rowMin}"><span style="font-size:8px">⚠</span>${cnt}/${_rowMin}</span>` : cnt}</td>`}).join("")}${_hrsColOn?`<td class="sched-hrs-col" style="background:#0f172a;border-left:2px solid rgba(34,197,94,.4);position:sticky;right:0;z-index:3"></td>`:""}\n    </tr>`,_workRowIdx++});const _statusDefs="function"==typeof _scheduleStatusLegendDefs?_scheduleStatusLegendDefs():[],_workCodesShown=new Set(_cfgShiftsForSummary.map(s=>String(s.code||"").toUpperCase()));_statusDefs.forEach(def=>{const code=def.code;if(_workCodesShown.has(String(code).toUpperCase())&&"G"!==code)return;if(_workCodesShown.has(String(code).toUpperCase()))return;const dayCounts=scheduleCounts.map(day=>day.counts.get(code)||0);dayCounts.some(n=>n>0)&&(tbody+=`<tr class="coverage-row">\n      <td class="ecol" style="font-size:10px;font-weight:800;color:${def.clr};padding:4px 6px;white-space:nowrap">${def.icon||""} ${escHtml(def.label)}</td>\n      ${dayCounts.map(cnt=>`<td style="${summaryStyles}color:${def.clr};background:${def.bg}">${cnt||"—"}</td>`).join("")}${_hrsColOn?`<td class="sched-hrs-col" style="background:${def.bg};border-left:2px solid rgba(34,197,94,.2)"></td>`:""}\n    </tr>`)}),_cfgShiftsForSummary.map(s=>s.code),_statusDefs.map(d=>d.code).filter(c=>!_workCodesShown.has(String(c).toUpperCase())),tbody+=`<tr class="count-total" style="border-top:1.5px solid var(--border2)">\n    <td class="ecol" style="font-size:10px;font-weight:900;color:#22c55e;padding:5px 6px;white-space:nowrap;background:rgba(34,197,94,.08)">👥 Total</td>\n    ${dates.map(d=>{let sum=0;return allEmps.forEach(e=>{const sh=getShift(e,d);sh&&String(sh).trim()&&sum++}),`<td style="${summaryStyles}color:#22c55e;background:rgba(34,197,94,.08);font-size:14px">${sum||"—"}</td>`}).join("")}${_hrsColOn?`<td class="sched-hrs-col" style="background:#0f172a;border-left:2px solid rgba(34,197,94,.55);font-weight:900;color:#4ade80;text-align:center;font-size:11px;position:sticky;right:0;z-index:3">HR</td>`:""}\n  </tr>`,tbody+="</tbody>",document.getElementById("schedTbl").innerHTML=thead+tbody;try{typeof enhanceScheduleA11y=="function"&&enhanceScheduleA11y()}catch(_a11y){};try{"undefined"!=typeof _lang&&"hi"!==_lang&&"function"==typeof _translateDOM&&setTimeout(_translateDOM,50)}catch(e){}_alignSchedColumns();
+  tbody+=`<tr class="coverage-row" data-count-shift="${escHtml(code)}"${0===_workRowIdx?' style="border-top:2px solid var(--border2)"':''}>
+    <td class="ecol" style="font-size:10px;font-weight:800;color:${_saveBadgeText('#0f172a',colorSet.clr)};padding:4px 6px;white-space:nowrap">${colorSet.icon} ${escHtml(s.label||s.code)}</td>
+    ${dayCounts.map((cnt,di)=>{
+      const state=states[di];
+      if (!state) return `<td style="${summaryStyles}color:${colorSet.clr};background:${colorSet.bg}">${cnt}</td>`;
+      const label=staffingLabel(state)+' · '+cnt+' / '+minimum+' '+L('आवश्यक','required');
+      const visible=state==='short'?`⚠ ${cnt}/${minimum}`:state==='review'?`${cnt} ?`:cnt+' ·';
+      return `<td class="mp-staffing-cell${state==='short'?' coverage-short':''}" data-staffing-state="${state}" style="${summaryStyles}" title="${escHtml(label)}" aria-label="${escHtml(label)}">${visible}</td>`;
+    }).join('')}${_hrsColOn?'<td class="sched-hrs-col" style="background:#0f172a;border-left:2px solid rgba(34,197,94,.4);position:sticky;right:0;z-index:3"></td>':''}
+  </tr>`;
+  _workRowIdx++;
+});const _statusDefs="function"==typeof _scheduleStatusLegendDefs?_scheduleStatusLegendDefs():[],_workCodesShown=new Set(_cfgShiftsForSummary.map(s=>String(s.code||"").toUpperCase()));_statusDefs.forEach(def=>{const code=def.code;if(_workCodesShown.has(String(code).toUpperCase())&&"G"!==code)return;if(_workCodesShown.has(String(code).toUpperCase()))return;const dayCounts=scheduleCounts.map(day=>day.counts.get(code)||0);dayCounts.some(n=>n>0)&&(tbody+=`<tr class="coverage-row">\n      <td class="ecol" style="font-size:10px;font-weight:800;color:${def.clr};padding:4px 6px;white-space:nowrap">${def.icon||""} ${escHtml(def.label)}</td>\n      ${dayCounts.map(cnt=>`<td style="${summaryStyles}color:${def.clr};background:${def.bg}">${cnt||"—"}</td>`).join("")}${_hrsColOn?`<td class="sched-hrs-col" style="background:${def.bg};border-left:2px solid rgba(34,197,94,.2)"></td>`:""}\n    </tr>`)}),_cfgShiftsForSummary.map(s=>s.code),_statusDefs.map(d=>d.code).filter(c=>!_workCodesShown.has(String(c).toUpperCase())),tbody+=`<tr class="count-total" style="border-top:1.5px solid var(--border2)">\n    <td class="ecol" style="font-size:10px;font-weight:900;color:#22c55e;padding:5px 6px;white-space:nowrap;background:rgba(34,197,94,.08)">👥 Total</td>\n    ${dates.map(d=>{let sum=0;return allEmps.forEach(e=>{const sh=getShift(e,d);sh&&String(sh).trim()&&sum++}),`<td style="${summaryStyles}color:#22c55e;background:rgba(34,197,94,.08);font-size:14px">${sum||"—"}</td>`}).join("")}${_hrsColOn?`<td class="sched-hrs-col" style="background:#0f172a;border-left:2px solid rgba(34,197,94,.55);font-weight:900;color:#4ade80;text-align:center;font-size:11px;position:sticky;right:0;z-index:3">HR</td>`:""}\n  </tr>`,tbody+="</tbody>",document.getElementById("schedTbl").innerHTML=thead+tbody;try{typeof enhanceScheduleA11y=="function"&&enhanceScheduleA11y()}catch(_a11y){};try{"undefined"!=typeof _lang&&"hi"!==_lang&&"function"==typeof _translateDOM&&setTimeout(_translateDOM,50)}catch(e){}_alignSchedColumns();
 _updateSaveBar();syncStickyTop();
 const wrap=document.getElementById("schedWrap");
 const todayIndex=dates.indexOf(TODAY_STR);
@@ -404,8 +410,9 @@ if(wrap && todayIndex>0){
   const th=document.querySelector('#schedTbl .sched-date-row').cells[Math.max(0,todayIndex-2)+1];
   wrap.scrollLeft=Math.max(0,th.offsetLeft-_schedEcolWidth());
 }
-_bindSchedAdminScrollCollapse();
 try { window.MPScheduleCoverage?.render(dates,summaryScope,schedSubMulti); } catch (error) { console.warn('Machine coverage could not render',error); }
+if (typeof syncScheduleScrollCue==='function') syncScheduleScrollCue();
+renderScheduleStaffingKey(hiddenStaffing,dates,selectedMachine,!!document.querySelector('#schedTbl .mp-staffing-cell'));
 renderShiftTrends(allEmps,dates),clearMultiSelect(),setTimeout(_msAttachEvents,100)}document.addEventListener("keydown",e=>{"Escape"===e.key&&_msActive&&clearMultiSelect()});let _trendSortCol="name",_trendSortDir="asc",_trendBarMetric="L",_trendSectionOpen=!1,_barSectionOpen=!1;function toggleTrendSection(which){let dates;if("trends"===which&&(_trendSectionOpen=!_trendSectionOpen),"bar"===which&&(_barSectionOpen=!_barSectionOpen),_customRangeActive&&_customDateFrom&&_customDateTo){const d=new Date(_customDateFrom),e=new Date(_customDateTo);dates=[];let cur=new Date(d);for(;cur<=e;)dates.push(cur.toISOString().split("T")[0]),cur.setDate(cur.getDate()+1)}else dates=Array.from({length:_schedDayCount()},(_,i)=>addDays(TODAY_STR,schedOff+i));renderShiftTrends(getSchedFilteredEmps().filter(e=>e&&"resigned"!==e.status&&"left"!==e.status&&"left_team"!==e.status&&"removed"!==e.status),dates)}
 async function downloadShiftTrendsExcel(){
   try{
@@ -424,17 +431,17 @@ async function downloadShiftTrendsExcel(){
     const aoa=[headers];
     data.rows.forEach(r=>{
       const row=[r.name||"",r.empId||""];
-      data.cols.forEach(c=>{const v=r.counts&&r.counts[c.key];row.push(v>0?v:"")});
+      data.cols.forEach(c=>{const v=r.counts&&r.counts[c.key];row.push(v>0?v:c.important?0:"")});
       aoa.push(row);
     });
     // totals row
     const tot=["TOTAL",""];
-    data.cols.forEach(c=>{let s=0;data.rows.forEach(r=>{s+=(r.counts&&r.counts[c.key])||0});tot.push(s||"")});
+    data.cols.forEach(c=>{let s=0;data.rows.forEach(r=>{s+=(r.counts&&r.counts[c.key])||0});tot.push(s||(c.important?0:""))});
     aoa.push(tot);
     const ws=XLSX.utils.aoa_to_sheet(aoa);
     const wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb,ws,"Shift Trends");
-    const safe=(data.rangeLabel||"trends").replace(/[^a-zA-Z0-9]+/g,"_").slice(0,40);
+    const safe=data.dateStart && data.dateEnd ? data.dateStart+"_to_"+data.dateEnd : "trends";
     XLSX.writeFile(wb,"ManPower_Shift_Trends_"+safe+".xlsx");
     try{toast(typeof L==="function"?L("✅ Trend Excel डाउनलोड हो गया","✅ Trend Excel downloaded"):"✅ Trend Excel downloaded")}catch(e){}
   }catch(err){
@@ -443,13 +450,215 @@ async function downloadShiftTrendsExcel(){
   }
 }
 try{window.downloadShiftTrendsExcel=downloadShiftTrendsExcel}catch(e){}
-function renderShiftTrends(emps,dates){const el=document.getElementById("shiftTrendsSection");if(!el)return;if(!emps||0===emps.length)return void(el.innerHTML="");const cfg=getShiftConfigSync();let cfgShifts=_discoverAllShiftCodes(emps,cfg.shifts||[{code:"D"},{code:"N"}]);cfgShifts=cfgShifts.filter(s=>!(!s||!s.code)&&!1!==s.active);const shiftColClasses=["td-d","td-n","td-g"],
-_trendColor=function(code){try{if(typeof mpShiftStyle==="function"){var st=mpShiftStyle(code);if(st&&st.bg)return st.bg;}}catch(e){}return"";},
-SHIFT_COLS=cfgShifts.map((s,i)=>({key:s.code,label:s.code,cls:shiftColClasses[i%3],color:_trendColor(s.code)})),
-STATUS_COLS=[{key:"O",label:"O",cls:"td-o"},{key:"L",label:"L",cls:"td-l"},{key:"C/O",label:"C/O",cls:"td-co"},{key:"G",label:"G",cls:"td-g"},{key:"GP",label:"GP",cls:"td-gp"},{key:"HLF",label:"½",cls:"td-hlf"},{key:"Ab",label:"Ab",cls:"td-ab"},{key:"H",label:"H",cls:"td-h"},{key:"OD",label:"OD",cls:"td-od"}].map(function(c){return Object.assign({},c,{color:_trendColor(c.key)});}),
-totals={};[...SHIFT_COLS,...STATUS_COLS].forEach(c=>totals[c.key]=0),emps.forEach(e=>{dates.forEach(d=>{let sh=getShift(e,d);"CO"===sh&&(sh="C/O"),sh&&void 0!==totals[sh]&&totals[sh]++})});const COLS=[...SHIFT_COLS.filter(c=>(totals[c.key]||0)>0||SHIFT_COLS.length<=3),...STATUS_COLS.filter(c=>(totals[c.key]||0)>0)];!COLS.length&&SHIFT_COLS.length&&COLS.push(...SHIFT_COLS.slice(0,2));let rows=emps.map(e=>{const counts={};return COLS.forEach(c=>counts[c.key]=0),dates.forEach(d=>{const sh=getShift(e,d),norm="CO"===sh?"C/O":sh;void 0!==counts[norm]&&counts[norm]++}),{emp:e,counts:counts}});"name"===_trendSortCol?rows.sort((a,b)=>"asc"===_trendSortDir?a.emp.name.localeCompare(b.emp.name):b.emp.name.localeCompare(a.emp.name)):rows.sort((a,b)=>"asc"===_trendSortDir?(a.counts[_trendSortCol]||0)-(b.counts[_trendSortCol]||0):(b.counts[_trendSortCol]||0)-(a.counts[_trendSortCol]||0));const thName=`<th onclick="sortTrends('name')" class="${"name"===_trendSortCol?"sort-active":""} ${"name"===_trendSortCol?"asc"===_trendSortDir?"sort-asc":"sort-desc":""}">${"function"==typeof L?L("नाम","Name"):"Name"}</th>`,thCols=COLS.map(c=>`<th onclick="sortTrends('${c.key}')" class="${_trendSortCol===c.key?"sort-active":""} ${_trendSortCol===c.key?"asc"===_trendSortDir?"sort-asc":"sort-desc":""}" style="${c.color?"color:"+c.color:""}">${escHtml(c.label)}</th>`).join(""),tbodyRows=rows.map(r=>`<tr><td title="${escHtml(r.emp.name)}">${escHtml(r.emp.name.split(" ")[0])}</td>${COLS.map(c=>{const v=r.counts[c.key];return`<td class="${v>0?c.cls:"td-zero"}" style="${v>0&&c.color?"color:"+c.color+" !important;font-weight:800":""}">${v>0?v:"—"}</td>`}).join("")}</tr>`).join(""),rangeLabel=dates.length>0?`${fmtShort(dates[0])} – ${fmtShort(dates[dates.length-1])} (${dates.length} ${"function"==typeof L?L("दिन","days"):"days"})`:"";
-try{window._lastTrendExport={cols:COLS.map(c=>({key:c.key,label:c.label})),rows:rows.map(r=>({name:r.emp.name||"",empId:scheduleEmployeeCode(r.emp),counts:Object.assign({},r.counts)})),rangeLabel:rangeLabel,dateCount:dates?dates.length:0}}catch(_te){}
-let BAR_METRICS=[{key:"L",label:"Leave",color:"#f43f5e"},{key:"Ab",label:"Absent",color:"#ef4444"},{key:"HLF",label:"½ Day",color:"#f59e0b"},{key:"O",label:"Off",color:"#a78bfa"},{key:"D",label:"Day",color:"#f97316"},{key:"N",label:"Night",color:"#818cf8"},{key:"A",label:"A",color:"#16a34a"},{key:"B",label:"B",color:"#db2777"},{key:"C",label:"C",color:"#0891b2"},{key:"OD",label:"OD",color:"#0d9488"}];BAR_METRICS=BAR_METRICS.filter(m=>{const code=m.key;if(["D","N","A","B","C"].includes(code)){const sh=(cfg.shifts||[]).find(s=>String(s.code||"").toUpperCase()===code);if(sh&&!1===sh.active)return!1}return 0!==(totals[code]||0)}),BAR_METRICS.length||(BAR_METRICS=[{key:"L",label:"Leave",color:"#f43f5e"}]);const bm=BAR_METRICS.find(m=>m.key===_trendBarMetric)||BAR_METRICS[0];bm&&(_trendBarMetric=bm.key);const barData=[...rows].sort((a,b)=>(b.counts[bm.key]||0)-(a.counts[bm.key]||0)),barMax=Math.max(1,...barData.map(r=>r.counts[bm.key]||0)),barHtml=barData.map(r=>{const v=r.counts[bm.key]||0,pct=Math.round(v/barMax*100),name=r.emp.name.split(" ")[0];return`<div data-val="${v}" style="display:flex;align-items:center;gap:6px;margin-bottom:5px">\n      <div style="width:72px;font-size:11px;font-weight:700;color:var(--text);text-align:right;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escHtml(r.emp.name)}">${name}</div>\n      <div style="flex:1;background:var(--card2);border-radius:4px;height:18px;overflow:hidden">\n        <div style="height:100%;width:${pct}%;background:${bm.color};border-radius:4px;transition:width .3s ease;min-width:${v>0?"18px":"0"}"></div>\n      </div>\n      <div style="width:22px;font-size:11px;font-weight:800;color:${v>0?bm.color:"var(--muted)"};text-align:left;flex-shrink:0">${v>0?v:"—"}</div>\n    </div>`}).join(""),metricBtns=BAR_METRICS.map(m=>{const active=m.key===_trendBarMetric;return`<button onclick="setTrendBar('${m.key}')" style="padding:4px 10px;border-radius:6px;border:1px solid ${active?m.color:"var(--border2)"};background:${active?m.color+"22":"var(--card)"};color:${active?m.color:"var(--muted2)"};font-size:11px;font-weight:${active?"800":"600"};cursor:pointer;transition:all .2s">${escHtml(m.label)}</button>`}).join(""),chevT=_trendSectionOpen?"▼":"▶",chevB=_barSectionOpen?"▼":"▶";el.innerHTML=`\n    \x3c!-- SHIFT TRENDS (collapsed by default) --\x3e\n    <div style="margin-top:10px;background:var(--card);border:1px solid var(--border2);border-radius:12px;overflow:hidden">\n      <button type="button" onclick="toggleTrendSection('trends')"\n        style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:none;background:transparent;cursor:pointer;font-family:inherit;text-align:left">\n        <div style="display:flex;align-items:center;gap:8px">\n          <span style="font-size:12px;color:var(--muted2)">${chevT}</span>\n          <span style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--text)">📊 Shift Trends</span>\n        </div>\n        <span style="font-size:10px;color:var(--muted2);font-weight:600">${rangeLabel}</span>\n      </button>\n      <div id="trendTableBody" style="display:${_trendSectionOpen?"block":"none"};padding:0 10px 12px">\n        <div class="trends-wrap">\n          <table class="trends-tbl">\n            <thead><tr>${thName}${thCols}</tr></thead>\n            <tbody>${tbodyRows}</tbody>\n          </table>\n        </div>\n        <div style="font-size:10px;color:var(--muted);margin-top:6px;text-align:center">\n          ${"function"==typeof L?L("किसी भी column header पर tap करें — Low→High या High→Low sort होगा","Tap any column header to sort Low→High or High→Low"):"Tap any column header to sort Low→High or High→Low"}\n        </div>\n        <div style="margin-top:10px;display:flex;justify-content:center">\n          <button type="button" onclick="downloadShiftTrendsExcel()" class="mp-trend-excel-btn" style="padding:12px 22px;border-radius:12px;border:2px solid #15803d;background:#15803d;color:#ffffff !important;font-size:14px;font-weight:900;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(21,128,61,.4);letter-spacing:.02em">\n            ⬇️ ${"function"==typeof L?L("ट्रेंड Excel डाउनलोड","Download Trend Excel"):"Download Trend Excel"}\n          </button>\n        </div>\n      </div>\n    </div>\n    \x3c!-- EMPLOYEE BAR CHART (collapsed by default) --\x3e\n    <div id="trendBarChartBox" style="margin-top:10px;background:var(--card);border:1px solid var(--border2);border-radius:12px;overflow:hidden">\n      <button type="button" onclick="toggleTrendSection('bar')"\n        style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:none;background:transparent;cursor:pointer;font-family:inherit;text-align:left">\n        <div style="display:flex;align-items:center;gap:8px">\n          <span style="font-size:12px;color:var(--muted2)">${chevB}</span>\n          <span style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--text)">📈 Employee Bar Chart</span>\n        </div>\n        <span style="font-size:9px;color:var(--muted2)">Sorted High→Low</span>\n      </button>\n      <div id="trendBarBody" style="display:${_barSectionOpen?"block":"none"};padding:0 14px 14px">\n        <div style="display:flex;justify-content:flex-end;margin-bottom:8px">\n          <button onclick="downloadTrendBar()" title="Download as Image" style="display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;border:1px solid var(--border2);background:var(--card2);color:var(--muted2);font-size:11px;font-weight:700;cursor:pointer">⬇️ Save PNG</button>\n        </div>\n        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px">${metricBtns}</div>\n        <div id="trendBarChartBars">${barHtml}</div>\n      </div>\n    </div>`}function sortTrends(col){let dates;if(_trendSortCol===col?_trendSortDir="asc"===_trendSortDir?"desc":"asc":(_trendSortCol=col,_trendSortDir="name"===col?"asc":"desc"),_customRangeActive&&_customDateFrom&&_customDateTo){const d=new Date(_customDateFrom),e=new Date(_customDateTo);dates=[];let cur=new Date(d);for(;cur<=e;)dates.push(cur.toISOString().split("T")[0]),cur.setDate(cur.getDate()+1)}else dates=Array.from({length:_schedDayCount()},(_,i)=>addDays(TODAY_STR,schedOff+i));renderShiftTrends(getSchedFilteredEmps().filter(e=>e&&"resigned"!==e.status&&"left"!==e.status&&"left_team"!==e.status&&"removed"!==e.status),dates)}function setTrendBar(metric){let dates;if(_trendBarMetric=metric,_customRangeActive&&_customDateFrom&&_customDateTo){const d=new Date(_customDateFrom),e=new Date(_customDateTo);dates=[];let cur=new Date(d);for(;cur<=e;)dates.push(cur.toISOString().split("T")[0]),cur.setDate(cur.getDate()+1)}else dates=Array.from({length:_schedDayCount()},(_,i)=>addDays(TODAY_STR,schedOff+i));renderShiftTrends(getSchedFilteredEmps().filter(e=>e&&"resigned"!==e.status&&"left"!==e.status&&"left_team"!==e.status&&"removed"!==e.status),dates)}async function downloadTrendBar(){const box=document.getElementById("trendBarChartBox");if(!box)return void toast(L('⚠️ चार्ट नहीं मिला','⚠️ Chart not found'));const btn=box.querySelector('button[onclick="downloadTrendBar()"]');btn&&(btn.style.display="none");const cardBg=getComputedStyle(document.documentElement).getPropertyValue("--card").trim()||"#1a2232",wrapper=document.createElement("div");wrapper.style.cssText=`position:fixed;top:-99999px;left:0;background:${cardBg};padding:18px;width:${Math.max(box.offsetWidth,800)}px;font-family:'Barlow Condensed',Arial,sans-serif;`;const brandHdr=document.createElement("div");brandHdr.style.cssText="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-bottom:12px;border-bottom:2px solid rgba(255,255,255,0.12)";const rangeLbl=_customRangeActive&&_customDateFrom&&_customDateTo?`${_customDateFrom} → ${_customDateTo}`:"Recent 16 days";brandHdr.innerHTML=`\n    <div style="display:flex;align-items:center;gap:12px">\n      <img src="vkslogo512.png" crossorigin="anonymous" alt="VKS Tech" style="width:48px;height:48px;border-radius:12px;object-fit:contain;background:#fff;padding:2px" onerror="this.style.display='none'"/>\n      <div>\n        <div style="font-size:18px;font-weight:900;color:#fff;line-height:1.15;letter-spacing:0.2px">Made by VKS Tech</div>\n        <div style="font-size:11px;color:#94a3b8;font-weight:600">vkstech.com</div>\n      </div>\n    </div>\n    <div style="text-align:right">\n      <div style="font-size:15px;font-weight:900;color:#fff">Shift Trend Report</div>\n      <div style="font-size:11px;color:#94a3b8;font-weight:700;margin-top:2px">${rangeLbl}</div>\n    </div>`;const brandFtr=document.createElement("div");brandFtr.style.cssText="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:14px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);font-size:11px;color:#94a3b8;font-weight:600",brandFtr.innerHTML=`\n    <img src="vkslogo512.png" crossorigin="anonymous" style="width:14px;height:14px;border-radius:3px" onerror="this.style.display='none'"/>\n    <span>Made by <b style="color:#fff">VKS Tech</b> · vkstech.com · Generated ${(new Date).toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</span>`;const boxClone=box.cloneNode(!0),cloneBtn=boxClone.querySelector('button[onclick="downloadTrendBar()"]');cloneBtn&&cloneBtn.remove();boxClone.querySelectorAll('#trendBarChartBars > div[data-val="0"]').forEach(r=>{r.remove()});const barsContainer=boxClone.querySelector("#trendBarChartBars");barsContainer&&!barsContainer.children.length&&(barsContainer.innerHTML='<div style="padding:20px;text-align:center;color:#94a3b8;font-size:12px">No data for this metric in selected range</div>'),wrapper.appendChild(brandHdr),wrapper.appendChild(boxClone),wrapper.appendChild(brandFtr),document.body.appendChild(wrapper);try{const imgs=wrapper.querySelectorAll("img");if(await Promise.all(Array.from(imgs).map(img=>img.complete&&img.naturalWidth>0?Promise.resolve():new Promise(res=>{img.onload=res,img.onerror=res,setTimeout(res,2e3)}))),await new Promise(r=>setTimeout(r,200)),"function"==typeof ensureHtml2Canvas)try{await ensureHtml2Canvas()}catch(_h2c){console.warn("[html2canvas]",_h2c)}const canvas=await html2canvas(wrapper,{backgroundColor:cardBg,scale:2,useCORS:!0,logging:!1});btn&&(btn.style.display="");const bm=["L","Ab","HLF","O","D","N"].find(k=>k===_trendBarMetric)||_trendBarMetric,fname=`ShiftTrend_${{L:"Leave",Ab:"Absent",HLF:"HalfDay",O:"Off",D:"Day",N:"Night"}[bm]||bm}_${_customRangeActive&&_customDateFrom&&_customDateTo?_customDateFrom+"_to_"+_customDateTo:"recent"}.png`,link=document.createElement("a");link.download=fname,link.href=canvas.toDataURL("image/png"),link.click(),toast(L("✅ चार्ट सहेजा: ","✅ Chart saved: ")+fname)}catch(e){btn&&(btn.style.display=""),toast(L("⚠️ डाउनलोड विफल: ","⚠️ Download failed: ")+(e.message||e))}finally{wrapper.parentNode&&document.body.removeChild(wrapper)}}let _lvFilter="all";
+/** Trend counts describe saved shifts in the current Schedule dates and filter. */
+function _scheduleTrendData(emps, dates) {
+  const config=getShiftConfigSync() || {};
+  const statuses=[
+    {key:'Ab',label:L('अनुपस्थित','Absent'),important:true},
+    {key:'L',label:L('छुट्टी','Leave'),important:true},
+    {key:'O',label:'O'}, {key:'C/O',label:'C/O'}, {key:'GP',label:'GP'},
+    {key:'HLF',label:'½'}, {key:'H',label:'H'}, {key:'OD',label:'OD'}
+  ];
+  const statusKeys=new Set(statuses.map(col=>col.key));
+  const workCols=new Map();
+  const seenInactive=new Set();
+  const workCode=raw=>{
+    const code=String(raw||'').trim().toUpperCase();
+    return {DAY:'D',NIGHT:'N',GENERAL:'G',GEN:'G'}[code] || code;
+  };
+  const addWork=raw=>{
+    const code=workCode(raw);
+    if (/^[A-Z0-9][A-Z0-9/-]{0,5}$/.test(code) && !statusKeys.has(_normShiftCode(code)) && !workCols.has(code)) {
+      workCols.set(code,{key:code,label:code});
+    }
+  };
+  const shifts=(config.shifts || []).filter(s=>s?.code);
+  shifts.forEach(s=>{if (s.active===false) seenInactive.add(workCode(s.code));});
+  _discoverAllShiftCodes(emps,shifts).forEach(s=>{if (s?.active!==false && !seenInactive.has(workCode(s?.code))) addWork(s?.code);});
+  // A saved custom shift still counts when it exists only in this date range, not legacy employee.ms.
+  const schedules=emps.map(emp=>({emp,dayShifts:dates.map(d=>getShift(emp,d))}));
+  schedules.forEach(({dayShifts})=>dayShifts.forEach(shift=>{
+    if (!seenInactive.has(workCode(shift))) addWork(shift);
+  }));
+  const codes=new Set(workCols.keys());
+  const totals=Object.create(null);
+  const rows=schedules.map(({emp,dayShifts})=>{
+    const counts=Object.create(null);
+    dayShifts.forEach(shift=>{
+      const normal=normalizeShiftCode(shift);
+      const status=_normShiftCode(normal);
+      // Count only explicitly marked absences, never unplanned, off, or on leave.
+      const keys=statusKeys.has(status) ? [status] : parseShiftWorkCodes(shift,codes);
+      keys.forEach(key=>{counts[key]=(counts[key]||0)+1;totals[key]=(totals[key]||0)+1;});
+    });
+    return {emp,counts};
+  });
+  const work=[...workCols.values()];
+  const cols=[...statuses.slice(0,2),...work.filter(c=>totals[c.key] || work.length<=3),
+    ...statuses.slice(2).filter(c=>totals[c.key])];
+  return {cols,rows,totals};
+}
+
+function renderShiftTrends(emps,dates) {
+  const el=document.getElementById('shiftTrendsSection');
+  if (!el) return;
+  const keepScroll=el.querySelector('.trends-wrap')?.scrollLeft || 0;
+  const focused=el.contains(document.activeElement) ? document.activeElement.dataset : {};
+  const focusRole=focused.trendToggle ?? (focused.trendSort && 'sort') ?? (focused.trendMetric && 'metric');
+  const focusValue=focused.trendToggle || focused.trendSort || focused.trendMetric;
+  el._trendResize?.disconnect();
+  window._lastTrendExport=null;
+  if (!emps?.length || !dates?.length) { el.replaceChildren(); return; }
+  const data=_scheduleTrendData(emps,dates);
+  const {cols,rows,totals}=data;
+  const dateStart=dates[0],dateEnd=dates.at(-1);
+  const rangeLabel=`${fmtShort(dateStart)} – ${fmtShort(dateEnd)} (${dates.length} ${L('दिन','days')})`;
+  window._lastTrendExport={cols:cols.map(({key,label,important})=>({key,label,important})),
+    rangeLabel,dateStart,dateEnd,dateCount:dates.length};
+
+  if (_trendSortCol!=='name' && !cols.some(c=>c.key===_trendSortCol)) {_trendSortCol='name';_trendSortDir='asc';}
+  const direction=_trendSortDir==='asc' ? 1 : -1;
+  const nameOrder=(a,b)=>String(a.emp.name||'').localeCompare(String(b.emp.name||''));
+  rows.sort((a,b)=>_trendSortCol==='name' ? direction*nameOrder(a,b)
+    : direction*((a.counts[_trendSortCol]||0)-(b.counts[_trendSortCol]||0)) || nameOrder(a,b));
+  // Preserve spreadsheet row ordering after trend sorts.
+  window._lastTrendExport.rows=rows.map(r=>({name:r.emp.name||'',empId:scheduleEmployeeCode(r.emp),counts:{...r.counts}}));
+
+  const header=c=>{
+    const active=_trendSortCol===c.key;
+    const order=active ? ` aria-sort="${direction===1?'ascending':'descending'}"` : '';
+    return `<th scope="col"${order}><button type="button" data-trend-sort="${escHtml(c.key)}">${escHtml(c.label)}${active ? ` <span aria-hidden="true">${direction===1?'↑':'↓'}</span>` : ''}</button></th>`;
+  };
+  const tableRows=rows.map(r=>{
+    const name=escHtml(r.emp.name||'');
+    return `<tr><th scope="row" title="${name}"><span>${name}</span></th>${cols.map(c=>{
+      const count=r.counts[c.key]||0;
+      return `<td class="${count?'trend-count':'trend-count trend-zero'}">${count}</td>`;
+    }).join('')}</tr>`;
+  }).join('');
+  const metrics=[
+    {key:'Ab',label:L('अनुपस्थित','Absent'),color:'#ef4444',empty:L('कोई अनुपस्थिति दर्ज नहीं है।','No recorded absences.')},
+    {key:'L',label:L('छुट्टी','Leave'),color:'#ec4899',empty:L('कोई छुट्टी दर्ज नहीं है।','No recorded leave.')},
+    {key:'HLF',label:L('आधा दिन','Half day'),color:'#d97706'},
+    {key:'O',label:L('साप्ताहिक अवकाश','Weekly off'),color:'#8b5cf6'},
+    {key:'OD',label:'OD',color:'#0d9488'},
+    ...cols.filter(c=>!['Ab','L','HLF','O','OD','C/O','GP','H'].includes(c.key))
+      .map(c=>({key:c.key,label:c.key,color:'#2563eb'}))
+  ].filter(m=>m.key==='Ab'||m.key==='L'||totals[m.key]);
+  const chosen=metrics.find(m=>m.key===_trendBarMetric)||metrics[0];
+  _trendBarMetric=chosen.key;
+  const barRows=rows.slice().sort((a,b)=>(b.counts[chosen.key]||0)-(a.counts[chosen.key]||0)||nameOrder(a,b));
+  const max=Math.max(1,...barRows.map(r=>r.counts[chosen.key]||0));
+  const barHtml=barRows.map(r=>{
+    const value=r.counts[chosen.key]||0,name=escHtml(r.emp.name||'');
+    return `<div class="trend-bar-row" data-val="${value}"><span class="trend-bar-name" title="${name}">${name}</span><span class="trend-bar-track" aria-hidden="true"><span style="width:${Math.round(100*value/max)}%;background:${chosen.color}"></span></span><span class="trend-bar-value">${value}</span></div>`;
+  }).join('');
+  const emptyMessage=totals[chosen.key] ? '' : chosen.empty || L('इन तारीखों में कोई रिकॉर्ड नहीं है।','No entries in these dates.');
+  const arrow=open=>open?'▼':'▶';
+  el.innerHTML=`
+    <section class="mp-trend-card">
+      <button type="button" class="mp-trend-heading" data-trend-toggle="trends" aria-controls="trendTableBody" aria-expanded="${_trendSectionOpen}">
+        <span><span aria-hidden="true">${arrow(_trendSectionOpen)}</span> ${L('शिफ्ट रुझान','Shift Trends')}</span>
+        <span class="mp-trend-meta">${escHtml(rangeLabel)}</span>
+      </button>
+      <div id="trendTableBody" class="mp-trend-body"${_trendSectionOpen?'':' hidden'}>
+        <p id="trendScrollHint" class="mp-trend-hint" hidden>${L('अधिक कॉलम के लिए बाएँ या दाएँ स्वाइप करें।','Swipe sideways for more columns.')} <span aria-hidden="true">↔</span></p>
+        <div class="trends-wrap" tabindex="0" role="region" aria-label="${L('शिफ्ट रुझान तालिका','Shift Trends table')}">
+          <table class="trends-tbl" style="--trend-other-count:${Math.max(0,cols.length-2)}">
+            <colgroup><col class="trend-col-name"><col class="trend-col-status"><col class="trend-col-status">${cols.slice(2).map(()=>'<col class="trend-col-count">').join('')}</colgroup>
+            <thead><tr>${header({key:'name',label:L('कर्मचारी','Employee')})}${cols.map(header).join('')}</tr></thead>
+            <tbody>${tableRows}</tbody>
+          </table>
+        </div>
+        <p class="mp-trend-hint">${L('क्रम बदलने के लिए कॉलम शीर्षक चुनें।','Select a column heading to sort.')}</p>
+        <div class="mp-trend-export"><button type="button" onclick="downloadShiftTrendsExcel()" class="mp-trend-excel-btn">⬇️ ${L('ट्रेंड Excel डाउनलोड','Download Trend Excel')}</button></div>
+      </div>
+    </section>
+    <section class="mp-trend-card" id="trendBarChartBox" data-metric="${escHtml(chosen.key)}" data-date-start="${escHtml(dateStart)}" data-date-end="${escHtml(dateEnd)}">
+      <button type="button" class="mp-trend-heading" data-trend-toggle="bar" aria-controls="trendBarBody" aria-expanded="${_barSectionOpen}">
+        <span><span aria-hidden="true">${arrow(_barSectionOpen)}</span> ${L('कर्मचारी बार चार्ट','Employee Bar Chart')}</span>
+        <span class="mp-trend-meta">${escHtml(rangeLabel)}</span>
+      </button>
+      <div id="trendBarBody" class="mp-trend-body"${_barSectionOpen?'':' hidden'}>
+        <div class="mp-trend-bar-controls">
+          <div class="mp-trend-metrics" role="group" aria-label="${L('चार्ट माप','Chart metric')}">
+            ${metrics.map(m=>`<button type="button" data-trend-metric="${escHtml(m.key)}" aria-pressed="${m.key===chosen.key}">${escHtml(m.label)}</button>`).join('')}
+          </div>
+          <button type="button" class="mp-trend-png" onclick="downloadTrendBar()">⬇️ ${L('PNG सहेजें','Save PNG')}</button>
+        </div>
+        <p class="mp-trend-hint trend-bar-empty"${emptyMessage?'':' hidden'}>${escHtml(emptyMessage)}</p>
+        <div id="trendBarChartBars">${barHtml}</div>
+      </div>
+    </section>`;
+  const viewport=el.querySelector('.trends-wrap');
+  const hint=el.querySelector('#trendScrollHint');
+  const updateOverflow=()=>{
+    const overflow=viewport.scrollWidth>viewport.clientWidth+1;
+    hint.hidden=!overflow;
+    if (overflow) viewport.setAttribute('aria-describedby',hint.id);
+    else viewport.removeAttribute('aria-describedby');
+  };
+  viewport.scrollLeft=keepScroll;
+  updateOverflow();
+  if (typeof ResizeObserver==='function') {
+    el._trendResize=new ResizeObserver(updateOverflow);
+    el._trendResize.observe(viewport);
+  }
+  el.querySelectorAll('[data-trend-toggle]').forEach(btn=>btn.addEventListener('click',()=>{
+    if (btn.dataset.trendToggle==='trends') _trendSectionOpen=!_trendSectionOpen;
+    else _barSectionOpen=!_barSectionOpen;
+    renderShiftTrends(emps,dates);
+  }));
+  el.querySelectorAll('[data-trend-sort]').forEach(btn=>btn.addEventListener('click',()=>sortTrends(btn.dataset.trendSort,emps,dates)));
+  el.querySelectorAll('[data-trend-metric]').forEach(btn=>btn.addEventListener('click',()=>setTrendBar(btn.dataset.trendMetric,emps,dates)));
+  if (focusRole && focusValue) {
+    const attr='data-trend-'+(focusRole==='sort'||focusRole==='metric'?focusRole:'toggle');
+    [...el.querySelectorAll(`[${attr}]`)].find(node=>node.getAttribute(attr)===focusValue)?.focus({preventScroll:true});
+  }
+}
+function sortTrends(col,emps,dates) {
+  _trendSortDir=_trendSortCol===col ? (_trendSortDir==='asc'?'desc':'asc') : (col==='name'?'asc':'desc');
+  _trendSortCol=col;
+  renderShiftTrends(emps,dates);
+}
+function setTrendBar(metric,emps,dates) {
+  _trendBarMetric=metric;
+  renderShiftTrends(emps,dates);
+}
+async function downloadTrendBar() {
+  const box=document.getElementById('trendBarChartBox');
+  if (!box) { toast(L('चार्ट नहीं मिला','Chart not found')); return; }
+  const btn=box.querySelector('.mp-trend-png');
+  const {metric,dateStart,dateEnd}=box.dataset;
+  const metricLabel=box.querySelector('[data-trend-metric][aria-pressed="true"]')?.textContent || metric;
+  const name=`ShiftTrend_${{L:'Leave',Ab:'Absent',HLF:'HalfDay',O:'Off'}[metric]||metric}_${dateStart}_to_${dateEnd}.png`;
+  const clone=box.cloneNode(true),body=clone.querySelector('#trendBarBody');
+  body.hidden=false;
+  clone.querySelectorAll('.mp-trend-heading,.mp-trend-bar-controls').forEach(n=>n.remove());
+  clone.removeAttribute('id');
+  clone.querySelector('#trendBarBody').removeAttribute('id');
+  clone.querySelector('#trendBarChartBars').removeAttribute('id');
+  const wrapper=document.createElement('div');
+  const cardBg=getComputedStyle(box).getPropertyValue('--card').trim()||'#1a2232';
+  wrapper.className='mp-trend-print';
+  wrapper.style.background=cardBg;
+  wrapper.innerHTML=`<header><img src="vkslogo512.png" alt="" width="48" height="48"><div><strong>ManPower · ${escHtml(metricLabel)}</strong><div>${escHtml(dateStart)} – ${escHtml(dateEnd)}</div><div>VKS Tech · vkstech.com</div></div></header>`;
+  wrapper.appendChild(clone);
+  document.body.appendChild(wrapper);
+  if(btn) btn.disabled=true;
+  try {
+    await Promise.all([ensureHtml2Canvas(),Promise.race([wrapper.querySelector('img').decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,2000))])]);
+    const canvas=await html2canvas(wrapper,{backgroundColor:cardBg,scale:2,useCORS:true,logging:false});
+    const link=document.createElement('a');link.download=name;link.href=canvas.toDataURL('image/png');link.click();
+    toast(L('चार्ट सहेजा: ','Chart saved: ')+name);
+  } catch(e) {
+    toast(L('डाउनलोड विफल: ','Download failed: ')+(e.message||e));
+  } finally {
+    if(btn) btn.disabled=false;
+    wrapper.remove();
+  }
+}
+let _lvFilter="all";
 function selectFilterButton(button) {
   for (const item of button.parentElement.querySelectorAll('.chip')) {
     item.classList.toggle('on', item === button);
