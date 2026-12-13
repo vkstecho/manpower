@@ -197,3 +197,34 @@ test('Home counts the same cached team reports as Pending without fetching other
   await expect(summary).toContainText('0 leave requests · 0 reports');
   await expect(summary).toContainText('Open Pending for shift changes and other approvals.');
 });
+
+for(const [theme,lang,width] of [['light','en',320],['dark','hi',390]]){
+  test('calendar labels and touch controls stay readable in '+theme,async({page,baseURL})=>{
+    await openFixture(page,baseURL,'manager',width);
+    await page.evaluate(({theme,lang})=>{
+      _lang=lang;localStorage.setItem('mp_theme',theme);initTheme();applyLang();
+      goToFixtureTab('schedule');
+    },{theme,lang});
+    const future=page.locator('#schedTbl th.sched-empty-col:not(.sched-today-col)').first();
+    await expect(future).toBeVisible();
+    const colors=await future.evaluate(el=>{
+      const lum=color=>{
+        const channels=color.match(/[\d.]+/g).slice(0,3).map(Number).map(n=>n/255);
+        return channels.reduce((sum,n,i)=>sum+(n<=.04045?n/12.92:((n+.055)/1.055)**2.4)*[.2126,.7152,.0722][i],0);
+      };
+      const head=getComputedStyle(el), label=getComputedStyle(el.firstElementChild);
+      const [a,b]=[lum(head.backgroundColor),lum(label.color)].sort((a,b)=>b-a);
+      return {opacity:Number(head.opacity),contrast:(a+.05)/(b+.05),size:parseFloat(label.fontSize)};
+    });
+    expect(colors.opacity).toBe(1);
+    expect(colors.contrast).toBeGreaterThanOrEqual(4.5);
+    expect(colors.size).toBeGreaterThanOrEqual(12);
+    for(const [tab,selector] of [['myshift','.ms-nav-btn'],['leave','.chip'],['diary','#wdDate']]){
+      await page.evaluate(tab=>goToFixtureTab(tab),tab);
+      const control=page.locator('#tab-'+tab+' '+selector).first();
+      await expect(control).toBeVisible();
+      expect((await control.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+  });
+}

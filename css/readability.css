@@ -219,3 +219,71 @@ body.light { --ui-action:#7c2d12; --ui-action-bg:#fff7ed; --ui-action-border:#9a
   #schedDailyTools { display:flex; flex:1 0 100%; flex-wrap:wrap; gap:8px; }
   #schedDailyTools .sched-admin-btn { min-height:44px; }
 }
+
+/* Keep textual calendar cues readable even when no shifts have been entered. */
+#schedTbl th.sched-date-th.sched-empty-col:not(.sched-today-col) {
+  opacity:1; filter:none; background:#34445a!important
+}
+#schedTbl th.sched-date-th.sched-empty-col:not(.sched-today-col) > div {
+  color:#e2e8f0!important; -webkit-text-fill-color:currentColor!important
+}
+#schedTbl .sched-date-th > div:first-child {
+  font:650 var(--ui-small)/1.25 var(--ui-font)!important
+}
+#schedTbl .sec-row td .sec-row-lbl,
+#schedTbl .coverage-row td.ecol {
+  color:#f8fafc!important; -webkit-text-fill-color:currentColor!important;
+  font-size:var(--ui-label)!important
+}
+#schedTbl .coverage-row td.ecol { white-space:normal!important; overflow-wrap:anywhere }
+
+/* Retain action meaning without using low-contrast orange or red text. */
+:is(#tab-team,#tab-leave,#tab-reports,#tab-todo) .chip.on,
+:is(#tab-team,#tab-leave,#tab-reports,#tab-todo) .chip[aria-pressed="true"],
+body.light :is(#tab-team,#tab-leave,#tab-reports) :is(.action-primary[onclick="toggleTeamMultiSelectMode()"],.action-primary[onclick="openLeaveForm()"],.action-primary[onclick="openImpInfoForm()"],#impInfoBtn) {
+  background:#9a3412!important; color:#fff!important; -webkit-text-fill-color:currentColor!important;
+  border-color:#9a3412!important
+}
+:is(#tab-team,#tab-leave,#tab-reports,#tab-todo) .chip.on > span,
+:is(#tab-team,#tab-leave,#tab-reports,#tab-todo) .chip[aria-pressed="true"] > span,
+body.light #impInfoBtn > span { color:inherit!important; -webkit-text-fill-color:currentColor!important }
+:is(#tab-pending,#tab-leave) button.reject.act-btn {
+  color:var(--ui-alert)!important; -webkit-text-fill-color:currentColor!important;
+  background:var(--ui-alert-bg)!important; border-color:var(--ui-alert)!important
+}
+#tab-pending #myTeamPendingTitle { color:var(--text)!important; -webkit-text-fill-color:currentColor!important }
+:is(#myShiftPendingReqs > div > div:first-child,#tab-leave #leaveDlBtn,#tab-leave .pending) {
+  color:var(--ui-action)!important; -webkit-text-fill-color:currentColor!important
+}
+#tab-leave .pending { font-size:var(--ui-small)!important }
+:is(#tab-leave [data-i18n-orig="⚠️ कारण नहीं दिया गया"],#tab-team [onclick="toggleLeftMembers()"] > div > div > div:first-child) {
+  color:var(--ui-alert)!important; -webkit-text-fill-color:currentColor!important
+}
+#tab-myshift .mp-career-hist > div:last-child > div:first-child {
+  color:var(--text)!important; -webkit-text-fill-color:currentColor!important;
+  font-size:var(--ui-label)!important
+}
+#tab-myshift .mp-career-hist button[onclick^="mpAddCareerEntry"] {
+  color:#fff!important; -webkit-text-fill-color:currentColor!important; background:#1d4ed8!important
+}
+#tab-myshift .mp-career-hist label { font-size:var(--ui-small)!important }
+#tab-myshift .mp-career-hist input { min-width:0; max-width:100% }
+
+@media (max-width:768px) {
+  #mpHandoverChip, #tab-myshift .ms-nav-btn, #tab-myshift .mp-career-hist input,
+  #tab-leave .chip, #tab-diary :is(input[type="date"],.wd-export > summary) {
+    min-height:44px!important
+  }
+  #tab-myshift .ms-nav-btn { min-width:44px!important }
+}
+#modalBody .mp-profile-role-badge,
+#shiftHandoverForm #hoEditFields {
+  color:var(--ui-action)!important; -webkit-text-fill-color:currentColor!important;
+  background:var(--ui-action-bg)!important
+}
+#modalBody .mp-profile-role-badge { font-size:var(--ui-small)!important }
+#shiftHandoverForm #hoHistoryBtn {
+  color:var(--text)!important; -webkit-text-fill-color:currentColor!important;
+  background:var(--card2)!important; border-color:var(--border2)!important
+}
+#shiftHandoverForm :is(#hoHistoryBtn,#hoEditFields) { font-size:var(--ui-small)!important; min-height:44px }
