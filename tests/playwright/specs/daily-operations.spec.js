@@ -8,7 +8,7 @@ async function openFixture(page, baseURL, role='manager', width=390) {
   await page.route('**/js/config/firebase-init.js*',route=>route.abort());
   await page.clock.setFixedTime(new Date('2026-12-31T09:30:00Z')); // 15:00 local
   await page.goto('/app.html');
-  await page.waitForFunction(()=>typeof renderSchedule==='function'&&typeof renderMyShift==='function'&&typeof buildNav==='function');
+  await page.waitForFunction(()=>typeof renderSchedule==='function'&&typeof renderMyShift==='function'&&typeof buildNav==='function'&&typeof renderPending==='function');
   await page.evaluate(async role=>{
     await window.__sectionsReady;
     document.getElementById('loadingScreen').style.setProperty('display','none','important');
@@ -29,7 +29,7 @@ async function openFixture(page, baseURL, role='manager', width=390) {
     window.fbGet=async path=>{
       if(path.startsWith('schedules/')) return _cache.schedules[path.split('/')[1]]||null;
       if(path==='shiftChangeRequests') return {
-        own:{empObjId:'p1',status:'pending',date:'2027-01-02',currentShift:'B',newShift:'A'},
+        own:{empObjId:'p1',managerUid:'fixture-manager',status:'pending',date:'2027-01-02',currentShift:'B',newShift:'A'},
         foreign:{empObjId:'foreign',status:'pending',date:'2027-01-02',currentShift:'FOREIGN',newShift:'A'}
       };
       return null;
@@ -61,7 +61,7 @@ test('Home raises scoped coverage and decisions before the summary, and opens ha
 
 test('My Shift puts the next planned shift and own approval before downloads',async({page,baseURL})=>{
   await openFixture(page,baseURL,'member');
-  await expect(page.locator('#mpHomePriorities')).not.toContainText('Pending decisions');
+  await expect(page.locator('#mpHomePriorities')).not.toContainText('Pending leave and reports');
   await page.evaluate(()=>goToFixtureTab('myshift'));
   const next=page.locator('#mpMyNextShift');
   await expect(next.locator('[data-next-shift-code]')).toHaveAttribute('data-next-shift-code','B');
@@ -120,7 +120,7 @@ test('custom range does not carry over when the authenticated roster cache is re
 test('Home for verified Admin suppresses cross-company coverage totals until a company is selected',async({page,baseURL})=>{
   await openFixture(page,baseURL,'admin');
   const priorities=page.locator('#mpHomePriorities');
-  await expect(priorities).toContainText('Pending decisions');
+  await expect(priorities).toContainText('Pending leave and reports');
   await expect(priorities).not.toContainText('Today’s coverage');
   await page.evaluate(()=>{SESSION.viewCompanyId='fixture';renderHome()});
   await expect(priorities).toContainText('Packer · A Shift: 1/2');
@@ -169,4 +169,31 @@ test('Home and Schedule distinguish blank, partial and confirmed short staffing 
     await expect(press).toHaveAttribute('data-status',status);
     await expect(press).toContainText(status==='short'?'Short by 1':homeText);
   }
+});
+
+test('Home counts the same cached team reports as Pending without fetching other requests',async({page,baseURL})=>{
+  await openFixture(page,baseURL);
+  await page.evaluate(()=>{
+    const read=window.fbGet;
+    window.homeTestReads=[];
+    window.fbGet=async path=>{homeTestReads.push(path);return read(path);};
+    _cache.leaves=[];
+    _cache.reports=[
+      {aboutId:'all',reportedById:'p2',managerId:'fixture-manager',status:'pending',title:'Our team report'},
+      {aboutId:'all',reportedById:'foreign',managerId:'foreign-manager',status:'pending',title:'Other team report'}
+    ];
+    renderHome();
+  });
+  const summary=page.getByRole('region',{name:'Pending leave and reports'});
+  await expect(summary).toContainText('0 leave requests · 1 report');
+  await expect(summary).toContainText('Open Pending for shift changes and other approvals.');
+  expect(await page.evaluate(()=>homeTestReads.filter(path=>path!=='todos'))).toEqual([]);
+  await summary.getByRole('button',{name:'Open Pending'}).click();
+  const pending=page.locator('#tab-pending');
+  await expect(pending.locator('#pendingReports')).toContainText('Our team report');
+  await expect(pending.locator('#pendingReports')).not.toContainText('Other team report');
+  await expect(pending.locator('#pendingShiftChangeReqs')).toContainText('B → A');
+  await page.evaluate(()=>{_cache.reports=[]; goToFixtureTab('home');});
+  await expect(summary).toContainText('0 leave requests · 0 reports');
+  await expect(summary).toContainText('Open Pending for shift changes and other approvals.');
 });

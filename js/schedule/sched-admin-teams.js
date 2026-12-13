@@ -1336,6 +1336,17 @@ function _pendingOwnEmployee(empKey) {
   // without historical manager fields in that scoped result.
   return true;
 }
+// Shared by Pending and Home; these helpers never fetch or modify records.
+function _pendingCachedLeaves() {
+  if (!_pendingUserUid() || !canApproveLeave() || _cache.leaves == null) return null;
+  return getLeaves().filter(row=>row?.status==='pending' && _pendingOwnEmployee(row.empId || row.empObjId));
+}
+function _pendingCachedReports() {
+  if (!_pendingUserUid() || !canManageReports() || _cache.reports == null) return null;
+  return getReports().filter(row=>row?.status==='pending' && (isAdmin() ||
+    _pendingOwnEmployee(row.aboutId) || (!row.aboutId || row.aboutId==='all') &&
+      (_pendingOwnEmployee(row.reportedById) || _pendingSameManager(row.managerId))));
+}
 function _pendingShiftAllowed(row) {
   if (!row || !canEditSchedule()) return false;
   if (isAdmin()) return true;
@@ -1396,7 +1407,7 @@ function renderPending() {
   if (leaveHost) {
     if (!leavesAllowed) leaveHost.replaceChildren();
     else if (_cache.leaves == null) _pendingStatus(leaveHost,L('लोड हो रहा है…','Loading…'));
-    else _pendingRenderRows(leaveHost,getLeaves().filter(row=>row?.status==='pending' && _pendingOwnEmployee(row.empId || row.empObjId)),row=>{
+    else _pendingRenderRows(leaveHost,_pendingCachedLeaves() || [],row=>{
       const key = row._key || row.id;
       return _pendingCard(row.empName || L('सदस्य','Member'),
         [row.leaveType || L('छुट्टी','Leave'), [...new Set([_pendingDate(row.from),_pendingDate(row.to)].filter(Boolean))].join(' → '), row.reason],
@@ -1407,9 +1418,7 @@ function renderPending() {
   if (reports) {
     if (!reportsAllowed) reports.replaceChildren();
     else if (_cache.reports == null) _pendingStatus(reports,L('लोड हो रहा है…','Loading…'));
-    else _pendingRenderRows(reports,getReports().filter(row=>row?.status==='pending' && (admin ||
-      _pendingOwnEmployee(row.aboutId) || (!row.aboutId || row.aboutId==='all') &&
-        (_pendingOwnEmployee(row.reportedById) || _pendingSameManager(row.managerId)))),row=>{
+    else _pendingRenderRows(reports,_pendingCachedReports() || [],row=>{
       const key = row._key || row.id;
       const decision = async status => {
         if (_pendingUserUid() !== uid || !canManageReports() || row.status !== 'pending') return;

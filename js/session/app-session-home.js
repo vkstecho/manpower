@@ -87,14 +87,23 @@ function _renderHomeDailyPriorities(emps, coverageRows, loading, scheduleRecorde
       }
       cards.push(`<section class="mp-daily-card" aria-labelledby="mpDailyCoverageTitle"><h2 id="mpDailyCoverageTitle">${L('आज का स्टाफ़ कवरेज','Today’s coverage')}</h2><div>${line}</div>${button('schedule',L('अनुसूची देखें','View schedule'))}</section>`);
     }
-    const ids=new Set(emps.flatMap(e=>[e.id,e._key,e.empId,e.code]).filter(Boolean).map(String));
-    const inScope=record=>admin&&!scopedView || [record.empId,record.empObjId,record.aboutId].some(id=>id!=null&&ids.has(String(id)));
-    const leaves=getLeaves().filter(r=>r&&r.status==='pending'&&inScope(r)).length;
-    const reports=getReports().filter(r=>r&&r.status==='pending'&&inScope(r)).length;
+    // Pending is the action queue. Home summarizes only the cached leave and
+    // report cards, keeping the selected-company filter for an Admin on Home.
+    const ids=admin&&scopedView ? new Set(emps.flatMap(e=>[e.id,e._key,e.empObjId,e.empId,e.code]).filter(Boolean).map(String)) : null;
+    const matchesIds=(...keys)=>keys.some(id=>id!=null&&ids?.has(String(id)));
+    const leaveRows=window._pendingCachedLeaves?.();
+    const reportRows=window._pendingCachedReports?.();
     const counts=[];
-    if(_cache.leaves!==null) counts.push(`${leaves} ${L('छुट्टी अनुरोध',leaves===1?'leave request':'leave requests')}`);
-    if(_cache.reports!==null) counts.push(`${reports} ${L('रिपोर्ट',reports===1?'report':'reports')}`);
-    cards.push(`<section class="mp-daily-card" aria-labelledby="mpDailyDecisionTitle"><h2 id="mpDailyDecisionTitle">${L('लंबित निर्णय','Pending decisions')}</h2><div>${counts.length?counts.join(' · '):L('अनुरोध लोड हो रहे हैं।','Loading requests.')}</div>${button('pending',L('लंबित अनुरोध देखें','Open Pending'))}</section>`);
+    if(leaveRows){
+      const n=(ids?leaveRows.filter(row=>matchesIds(row.empId,row.empObjId)):leaveRows).length;
+      counts.push(`${n} ${L('छुट्टी अनुरोध',n===1?'leave request':'leave requests')}`);
+    }
+    if(reportRows){
+      const n=(ids?reportRows.filter(row=>matchesIds(row.aboutId,row.empId,row.empObjId) ||
+        (!row.aboutId||row.aboutId==='all')&&matchesIds(row.reportedById)):reportRows).length;
+      counts.push(`${n} ${L('रिपोर्ट',n===1?'report':'reports')}`);
+    }
+    cards.push(`<section class="mp-daily-card" aria-labelledby="mpDailyDecisionTitle"><h2 id="mpDailyDecisionTitle">${L('लंबित छुट्टी और रिपोर्ट','Pending leave and reports')}</h2><div>${counts.length?counts.join(' · '):L('अनुरोध लोड हो रहे हैं।','Loading requests.')}</div><div>${L('शिफ्ट बदलाव और अन्य मंज़ूरियों के लिए लंबित अनुरोध खोलें।','Open Pending for shift changes and other approvals.')}</div>${button('pending',L('लंबित अनुरोध देखें','Open Pending'))}</section>`);
   }
   if(myEmp()?.id && window.MP_OPS?.isFeatureOn('shiftHandover') && typeof window.openHandoverHistory==='function'){
     cards.push(`<section class="mp-daily-card" aria-labelledby="mpDailyHandoverTitle"><h2 id="mpDailyHandoverTitle">${L('शिफ्ट हैंडओवर','Shift handover')}</h2><div>${L('पिछली शिफ्ट से मिले नोट और अपने भेजे गए नोट देखें।','Review notes sent to you by the previous shift and notes you’ve sent.')}</div>${button('handover',L('मेरे हैंडओवर देखें','View my handovers'))}</section>`);
