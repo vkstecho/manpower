@@ -111,9 +111,14 @@
       </div>
     </section>
 
-    <section class="more">
-      <p data-text="more">Ready to manage real shifts and share them with your team?</p>
-      <a class="button" href="../app.html?setup=1" data-text="getStarted">Get started with ManPower</a>
+    <section class="more" aria-labelledby="setup-title">
+      <h2 id="setup-title" data-text="setupTitle">Set up your team</h2>
+      <p class="note" data-text="setupImport">After signing in as a Manager, go to Team → Import Team from Excel. Use the Schedule template or add an Emp ID column with a unique, stable ID for each employee.</p>
+      <p class="note" data-text="setupKeep">Keep your Excel file. Neither the workbook nor the demo draft carries over to your account.</p>
+      <div class="actions">
+        <a class="button primary" href="../app.html?setup=1" data-text="getStarted">Get started with ManPower</a>
+        <a class="button" href="../assets/launch/ManPower-Sample-Roster.xlsx" download="ManPower_Schedule_Template_30Emp.xlsx" data-text="setupTemplate">Download the Schedule template</a>
+      </div>
     </section>
   </main>
 </body>

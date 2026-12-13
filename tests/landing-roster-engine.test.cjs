@@ -168,3 +168,26 @@ test('an unfamiliar weekday code prevents both rotation and stable fallback from
   assert.equal(proposed.summary.blank,5);
   assert.ok(proposed.dates.every((d,i)=>proposed.employees[0].shifts[i]===(new Date(d).getUTCDay()===6?'':'A')));
 });
+
+test('a shuffled demo workbook needs a stable Emp ID before Manager import can preview it',()=>{
+  const setup=require('../js/team/roster-excel.js');
+  const dates=daysIn(2026,12,31).slice(10);
+  const shuffled=[...dates.slice(9),...dates.slice(0,9)];
+  const header=['Department',...shuffled.slice(0,9),'Employee Name',...shuffled.slice(9)];
+  const person=['Packing',...Array(9).fill('A'),'Synthetic Operator',...Array(12).fill('A')];
+  const workbook=(rows)=>{
+    const book=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet(rows),'Schedule');
+    return XLSX.read(XLSX.write(book,{type:'buffer',bookType:'xlsx'}),{type:'buffer'});
+  };
+  const noIds=workbook([header,person]);
+  const raw=XLSX.utils.sheet_to_json(noIds.Sheets.Schedule,{header:1,raw:true,defval:null});
+  const result=demo.generateNext(demo.importRoster(raw));
+  assert.equal(result.month,'2027-01');
+  assert.equal(result.summary.generated,31);
+  assert.throws(()=>setup.parseWorkbook(XLSX,noIds),/No Emp ID header found/);
+  const [ready]=setup.parseWorkbook(XLSX,workbook([[...header,'Emp ID'],[...person,'PX01']]));
+  assert.equal(ready.status,'ready');
+  assert.equal(ready.fields.empId,'PX01');
+  assert.deepEqual(Object.keys(ready.shifts).sort(),dates);
+});

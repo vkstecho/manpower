@@ -141,3 +141,28 @@ test('shows the exact source and target, preserves placeholders, and leaves unkn
   await expect(page.locator('#roster-grid td[data-shift=empty]')).toHaveCount(5);
   await expect(page.locator('#roster-grid td[data-shift=off]')).toHaveCount(0);
 });
+
+test('setup tells visitors what carries over and downloads the original import template',async({page})=>{
+  await page.setViewportSize({width:320,height:740});
+  await page.goto(route);
+  const setup=page.getByRole('region',{name:'Set up your team'});
+  await expect(setup).toContainText('Team → Import Team from Excel');
+  await expect(setup).toContainText('unique, stable ID');
+  await expect(setup).toContainText('Neither the workbook nor the demo draft carries over');
+  await expect(setup.getByRole('link',{name:'Get started with ManPower'})).toHaveAttribute('href','../app.html?setup=1');
+  const link=setup.getByRole('link',{name:'Download the Schedule template'});
+  const [download]=await Promise.all([page.waitForEvent('download'),link.click()]);
+  expect(download.suggestedFilename()).toBe('ManPower_Schedule_Template_30Emp.xlsx');
+  const bytes=require('node:fs').readFileSync(await download.path());
+  const book=XLSX.read(bytes,{type:'buffer'});
+  const parser=require('../../../js/team/roster-excel.js');
+  const rows=parser.parseWorkbook(XLSX,book);
+  expect(rows).toHaveLength(30);
+  expect(rows.every(row=>row.status==='ready'&&row.fields.empId)).toBe(true);
+  await page.getByRole('button',{name:'Switch to Hindi'}).click();
+  const hindi=page.getByRole('region',{name:'अपनी टीम सेट करें'});
+  await expect(hindi).toContainText('एक्सेल से टीम आयात');
+  await expect(hindi).toContainText('डेमो का ड्राफ्ट आपके खाते में नहीं जाते');
+  await expect(hindi.getByRole('link',{name:'शेड्यूल टेम्पलेट डाउनलोड करें'})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
