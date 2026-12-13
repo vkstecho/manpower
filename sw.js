@@ -9,7 +9,7 @@ importScripts('/js/notifications/push-shared.js?v=6.39-r54');
    - Keeps mp-integrity cache (session token) across version bumps
 */
 const SW_VERSION = '6.39';
-const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r55';
+const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r56';
 const KEEP_CACHES = new Set([CACHE, 'mp-integrity']);
 
 const PRECACHE = [
@@ -17,6 +17,9 @@ const PRECACHE = [
   './index.html',
   './app.html',
   './css/readability.css?v=6.39-r55',
+  './css/schedule-compact.css?v=6.39-r56',
+  './css/schedule-trends.css?v=6.39-r56',
+  './css/schedule-staffing.css?v=6.39-r56',
   './css/sched-coverage-summary.css?v=6.39-r54',
   './css/app.css?v=6.39-r54',
   './css/auth-contrast-r38.css?v=6.39-r54',
@@ -24,7 +27,7 @@ const PRECACHE = [
 './js/core/app.js',
   './js/notifications/push-shared.js?v=6.39-r54',
   './js/notifications/push-client.js?v=6.39-r54',
-  './js/core/app-core.js',
+  './js/core/app-core.js?v=6.39-r56',
   './js/core/form-actions.js',
   './js/auth/app-login.js?v=6.39-r54',
   './js/auth/app-login-device.js',
@@ -46,7 +49,7 @@ const PRECACHE = [
   './js/session/pay-admin.js',
   './js/session/app-session-payment.js',
   './js/auth/app-login-session.js',
-  './js/schedule/app-schedule.js?v=6.39-r54',
+  './js/schedule/app-schedule.js?v=6.39-r56',
   './js/schedule/sched-coverage-summary.js?v=6.39-r54',
   './js/schedule/sched-admin-teams.js',
   './js/team/app-team.js',

@@ -1,0 +1,19 @@
+#schedStaffingKey {
+  margin-block: 6px;
+  padding-inline: 8px;
+  color: var(--text);
+  font-size: var(--ui-small, 12px);
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  background: var(--card);
+}
+#schedStaffingKey[hidden] { display: none !important; }
+#schedStaffingKey summary { padding-block: 8px; cursor: pointer; font-weight: 650; }
+#schedStaffingKey p { margin-block: 4px 8px; }
+#schedTbl .mp-staffing-cell[data-staffing-state="short"] {
+  color: #fecdd3; background: #4c1525;
+}
+#schedTbl .mp-staffing-cell[data-staffing-state="review"] { color: #fde68a; background: #3d2c19; }
+#schedTbl .mp-staffing-cell[data-staffing-state="unplanned"] { color: var(--text); background: var(--card2); }
+body.light #schedTbl .mp-staffing-cell[data-staffing-state="short"] { color: #9f1239; background: #ffe4e6; }
+body.light #schedTbl .mp-staffing-cell[data-staffing-state="review"] { color: #78350f; background: #fef3c7; }
