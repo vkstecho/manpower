@@ -341,12 +341,13 @@
     const status = sub ? states[sub.status] || unknown : !entitlement ? unknown : Number.isFinite(valid) ?
       (valid >= Date.now() ? L('सक्रिय','Active') : L('समाप्त','Expired')) :
       entitlement.enabled === false ? L('सदस्यता आवश्यक नहीं','No subscription required') : L('वैधता दर्ज नहीं','No validity recorded');
+    const currentName = (current ? (hi?current.hi:current.name) : planLabel || planId) || unknown;
     const rows = [
-      [L('वर्तमान योजना','Current plan'),current ? (hi?current.hi:current.name) : planLabel || planId],
-      [L('प्रभावी टीम क्षमता','Effective team capacity'),capacity != null ? String(capacity)+(capacityApplied?admin:'') : unknown],
+      [L('वर्तमान योजना','Current plan'),currentName],
+      [L('टीम की सीट सीमा','Team seat limit'),capacity != null ? String(capacity)+(capacityApplied?admin:'') : unknown],
       [L('उपयोग में सीटें','Employee seats in use'),usage],
       [sub ? L('मूल वैधता','Base validity') : L('सदस्यता की वैधता','Subscription validity'),sub ? formatDate(Date.parse(sub.base?.validUntil)) : validityApplied ? unknown : date],
-      [L('प्रभावी अंतिम तिथि','Effective valid upto'),date+(validityApplied?admin:'')],
+      [L('ऐप की पहुँच इस तारीख तक','Access valid until'),date+(validityApplied?admin:'')],
       ...(sub ? [
         [L('मूल क्षमता','Base capacity'),sub.base?.capacity],
         [L('योजना अवधि','Plan period'),({monthly:L('मासिक','Monthly'),annual:L('वार्षिक','Annual')})[sub.plan?.period]],
@@ -355,7 +356,12 @@
       [L('खरीदी गई सदस्यता की वैधता','Purchased validity'),purchasedDate],
       [L('स्थिति','Status'),status]
     ];
-    const summary = '<dl>'+rows.map(([key,value])=>'<dt>'+key+'</dt><dd>'+escHtml(String(value ?? unknown))+'</dd>').join('')+'</dl>';
+    const seats = Number.isSafeInteger(usage) && Number.isSafeInteger(capacity) && capacity > 0
+      ? L(usage+' / '+capacity+' सीटें उपयोग में',usage+' of '+capacity+' seats used') : L('सीट उपयोग उपलब्ध नहीं','Seat use unavailable');
+    const access = Number.isFinite(valid) ? L('पहुँच '+date+' तक','Access until '+date) : null;
+    const overview = '<p data-subscription-overview style="background:var(--panel);border:1px solid var(--border2);border-radius:12px;padding:10px 12px;line-height:1.5;margin-top:0"><strong>'+escHtml(currentName+' · '+status)+'</strong><br>'+
+      escHtml([seats,access].filter(Boolean).join(' · '))+'</p>';
+    const summary = overview+'<dl>'+rows.map(([key,value])=>'<dt>'+key+'</dt><dd>'+escHtml(String(value ?? unknown))+'</dd>').join('')+'</dl>';
     let term = period === 'annual' ? 'annual' : 'monthly';
     const terms = {monthly:L('मासिक','Monthly'),annual:L('वार्षिक','Annual')};
     const buttons = Object.entries(terms).map(([key,label])=>'<button type="button" class="mp-plan-toggle" data-plan-period="'+key+'" aria-pressed="'+(term===key)+'">'+label+'</button>').join('');
@@ -367,7 +373,9 @@
         '<button class="mp-plan-pay" type="button" data-select-plan="'+plan.id+'" aria-pressed="false" '+(blocked?'disabled':'')+'>'+action+'</button>'+
         (blocked?'<p>'+L('उपयोग में सीटें इस योजना की सीमा से अधिक हैं।','Seats in use exceed this plan’s limit.')+'</p>':'')+'</article>';
     }).join('');
-    body.innerHTML = summary + (plans.length ? '<div class="mp-plan-period" role="group" aria-label="'+L('बिलिंग अवधि','Billing period')+'">'+buttons+'</div><div class="mp-plan-list">'+cards+'</div>' :
+    const instructions = '<p style="font-size:13px;color:var(--muted2);line-height:1.5">'+
+      L('भुगतान का तरीका देखने के लिए योजना चुनें। मैन्युअल भुगतान का सत्यापन सहायता टीम करती है।','Choose a plan for payment instructions. For manual payments, support confirms your payment before activation.')+'</p>';
+    body.innerHTML = summary + (plans.length ? instructions+'<div class="mp-plan-period" role="group" aria-label="'+L('बिलिंग अवधि','Billing period')+'">'+buttons+'</div><div class="mp-plan-list">'+cards+'</div>' :
       '<p>'+L('प्रकाशित योजनाएँ उपलब्ध नहीं हैं।','Published plans unavailable.')+'</p>') +
       '<div data-plan-selection aria-live="polite"></div><button class="cancel-btn" type="button" data-plan-support>'+L('सदस्यता सहायता','Subscription support')+'</button>';
     body.dataset.loaded = 'true';

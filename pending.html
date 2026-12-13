@@ -1,19 +1,31 @@
-<!-- ── PENDING (ADMIN) ── -->
+<!-- ── PENDING APPROVALS ── -->
 <div class="tab" id="tab-pending">
   <div class="page-title" id="pageTitlePending">Pending approvals</div>
+  <section id="pendingLeavesGroup" aria-labelledby="pendingLeavesTitle">
+    <div class="stitle pending-group-title" id="pendingLeavesTitle">🌴 Leave requests</div>
+    <div id="pendingLeaves"></div>
+  </section>
+  <section id="pendingShiftChangesGroup" aria-labelledby="pendingShiftChangesTitle">
+    <div class="stitle pending-group-title" id="pendingShiftChangesTitle">📅 Shift change requests</div>
+    <div id="pendingShiftChangeReqs" aria-live="polite"></div>
+  </section>
+  <section id="pendingReportsGroup" aria-labelledby="pendingReportsTitle">
+    <div class="stitle pending-group-title" id="pendingReportsTitle">📋 Reports</div>
+    <div id="pendingReports"></div>
+  </section>
   <div id="adminOnlyPendingBlock" style="display:none">
     <button id="smsSettingsBtn" onclick="openSmsSettings()" style="display:none;width:100%;padding:14px;border-radius:12px;border:1px solid rgba(34,197,94,.3);background:rgba(34,197,94,.08);color:var(--green);font-family:'Noto Sans Devanagari',sans-serif;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:14px">
       ⚙️ SMS Notification Settings
     </button>
-    <div class="stitle pending-group-title">📱 Login Requests (Admin Approval)</div>
+    <div class="stitle pending-group-title" id="pendingLoginTitle">📱 Login requests (Admin only)</div>
     <div id="pendingLoginRequests"></div>
-    <div class="stitle pending-group-title">📱 New device requests</div>
+    <div class="stitle pending-group-title" id="pendingDevicesTitle">📱 New device requests</div>
     <div id="pendingDevices"></div>
     <div id="adminMgrRegsBlock">
-        <div class="stitle pending-group-title">🔑 New manager registrations (Admin only)</div>
+        <div class="stitle pending-group-title" id="pendingManagersTitle">🔑 New manager registrations (Admin only)</div>
         <div id="mgrApprovalsSection"><div class="empty-text" style="padding:12px;font-size:12px">Loading...</div></div>
     </div>
-    <div class="stitle pending-group-title">👤 New registrations</div>
+    <div class="stitle pending-group-title" id="pendingRegsTitle">👤 Legacy registrations</div>
     <div id="pendingRegs"></div>
   </div>
   <div id="myTeamApprovalsBlock" style="display:none">
@@ -22,8 +34,4 @@
     </div>
     <div id="myTeamApprovalsSection"><div class="empty-text" style="padding:12px;font-size:12px">Loading...</div></div>
   </div>
-  <div class="stitle pending-group-title">🌴 Leave requests</div>
-  <div id="pendingLeaves"></div>
-  <div class="stitle pending-group-title">📋 Reports</div>
-  <div id="pendingReports"></div>
 </div>

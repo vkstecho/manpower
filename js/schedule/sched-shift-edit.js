@@ -2133,53 +2133,28 @@ async function _submitOwnShiftChangeRequest(empId, empName, date, currentShift, 
 }
 
 
-async function _renderPendingShiftChangeRequests(){
-  if(!(typeof isAdminOrMgr==='function' && isAdminOrMgr()) && !(typeof canEditSchedule==='function' && canEditSchedule())) return;
-  let host = document.getElementById('pendingShiftChangeReqs');
-  if(!host){
-    // Create container above device pending if possible
-    const parent = document.getElementById('pendingLoginRequests') || document.getElementById('adminOnlyPendingBlock') || document.getElementById('pendingRegs');
-    if(!parent || !parent.parentNode) return;
-    host = document.createElement('div');
-    host.id = 'pendingShiftChangeReqs';
-    parent.parentNode.insertBefore(host, parent.nextSibling);
-  }
-  try{
-    const data = await fbGet('shiftChangeRequests') || {};
-    let list = Object.entries(data).filter(([k,v])=>v && v.status==='pending');
-    if(typeof isAdmin==='function' && isAdmin()){
-      // all
-    } else {
-      list = list.filter(([k,v])=> _isMyTeamLoginRequest({ managerId: v.managerId, type:'manager_login_approval' }) ||
-        (SESSION.empObjId && v.managerId===SESSION.empObjId) || (SESSION.uid && v.managerId===SESSION.uid));
-    }
-    if(!list.length){ host.innerHTML=''; return; }
-    const isEn = (typeof _lang !== 'undefined' && _lang !== 'hi');
-    host.innerHTML = `<div style="font-size:13px;font-weight:900;color:#38bdf8;margin:12px 0 8px">📅 ${L('Shift बदलने के अनुरोध','Shift change requests')}</div>` +
-      list.map(([k,v])=>`
-        <div class="card" style="margin-bottom:8px;border-left:3px solid #38bdf8">
-          <div class="card-name">${escHtml((v.empName||'').replace(/</g,''))}</div>
-          <div class="card-sub">${v.date||''} · <b>${v.currentShift||'—'}</b> → <b style="color:#38bdf8">${v.newShift||''}</b></div>
-          <div class="card-meta">${v.requestedAt?new Date(v.requestedAt).toLocaleString((typeof mpLocale==='function'?mpLocale():'en-IN')):''}</div>
-          <div class="action-row" style="margin-top:8px;display:flex;gap:8px">
-            <button class="act-btn approve" onclick="approveShiftChangeRequest('${k}')">✅ Approve</button>
-            <button class="act-btn reject" onclick="rejectShiftChangeRequest('${k}')">❌ Reject</button>
-          </div>
-        </div>`).join('');
-  }catch(e){ console.warn('[pending shift reqs]', e); }
+function _renderPendingShiftChangeRequests() {
+  return _pendingRead('pendingShiftChangeReqs',canEditSchedule,'shiftChangeRequests',
+    rows=>rows.filter(([,row])=>_pendingShiftAllowed(row)),([key,row])=>
+      _pendingCard(row.empName || L('सदस्य','Member'),[
+        [_pendingDate(row.date), String(row.currentShift || '—') + ' → ' + String(row.newShift || '—')].filter(Boolean).join(' · ')
+      ],_pendingDecisionButtons(()=>approveShiftChangeRequest(key),()=>rejectShiftChangeRequest(key))));
 }
 
 async function approveShiftChangeRequest(reqKey){
+  const uid = _pendingUserUid();
+  if (!uid || !canEditSchedule()) return;
   try{
     const rec = await fbGet('shiftChangeRequests/'+reqKey);
     if(!rec || rec.status!=='pending'){ toast(L('पहले से निपटाया गया','Already handled')); return; }
-    if(!canEditSchedule() && !(typeof isAdmin==='function' && isAdmin())){
+    if(_pendingUserUid() !== uid || !_pendingShiftAllowed(rec)){
       toast(L('❌ अनुमति नहीं है','❌ Permission denied')); return;
     }
     const okAuth = await _ensureWriteAuth();
-    if(!okAuth){ toast(L('❌ Phone verify करें','❌ Verify phone')); return; }
+    if(!okAuth || _pendingUserUid() !== uid || !_pendingShiftAllowed(rec)){ toast(L('❌ Phone verify करें','❌ Verify phone')); return; }
     const ovKey = rec.empObjId+'_'+rec.date;
     await window._fbCall('reviewShiftRequest', {key:reqKey, status:'approved'});
+    if (_pendingUserUid() !== uid) return;
     _cache.overrides = {...(getOverrides()||{}), [ovKey]: rec.newShift};
     // Notify member
     try{
@@ -2200,7 +2175,12 @@ async function approveShiftChangeRequest(reqKey){
 }
 
 async function rejectShiftChangeRequest(reqKey){
+  const uid = _pendingUserUid();
+  if (!uid || !canEditSchedule()) return;
   try{
+    const rec = await fbGet('shiftChangeRequests/'+reqKey);
+    if (rec?.status !== 'pending' || _pendingUserUid() !== uid || !_pendingShiftAllowed(rec)) return;
+    if (!await _ensureWriteAuth() || _pendingUserUid() !== uid || !_pendingShiftAllowed(rec)) return;
     await window._fbCall('reviewShiftRequest', {key:reqKey, status:'rejected'});
     toast(L('अनुरोध अस्वीकृत','Request rejected'));
     try{ if(typeof renderPending==='function') renderPending(); }catch(e){}

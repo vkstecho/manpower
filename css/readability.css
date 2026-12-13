@@ -202,3 +202,20 @@ body.light { --ui-action:#7c2d12; --ui-action-bg:#fff7ed; --ui-action-border:#9a
 #profileSubscription [data-profile-subscription-plan] {
   font-size:var(--ui-label); color:var(--ui-secondary)
 }
+
+/* Daily schedule overview, shared by the Home and My Shift views. */
+#mpHomePriorities { display:grid; gap:10px; margin:0 0 12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr)); }
+#mpHomePriorities:empty { display:none; }
+.mp-daily-card { padding:12px; color:var(--text); background:var(--card); border:1px solid var(--border2); border-inline-start:3px solid #059669; border-radius:10px; line-height:1.5; overflow-wrap:anywhere; }
+.mp-daily-card h2 { margin:0 0 4px; font-size:var(--ui-title,16px); }
+.mp-daily-card ul { margin:4px 0; padding-inline-start:20px; }
+.mp-daily-action { display:inline-flex; align-items:center; min-height:44px; margin-top:6px; padding:0 10px; border:1px solid var(--border2); border-radius:8px; font-weight:700; color:var(--text); background:var(--card2); }
+#mpMyNextShift { margin-bottom:12px; }
+#schedDailyToolsToggle { display:none; }
+#schedDailyTools { display:contents; }
+@media (max-width:768px) {
+  #schedDailyToolsToggle { display:inline-flex; align-items:center; min-height:44px; }
+  #schedDailyToolsToggle[aria-expanded="false"] + #schedDailyTools { display:none; }
+  #schedDailyTools { display:flex; flex:1 0 100%; flex-wrap:wrap; gap:8px; }
+  #schedDailyTools .sched-admin-btn { min-height:44px; }
+}

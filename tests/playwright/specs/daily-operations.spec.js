@@ -1,0 +1,199 @@
+const { test, expect } = require('@playwright/test');
+test.use({ timezoneId: 'Asia/Kolkata' });
+
+async function openFixture(page, baseURL, role='manager', width=390) {
+  const origin=new URL(baseURL).origin;
+  await page.setViewportSize({width,height:844});
+  await page.route(url=>url.origin!==origin,route=>route.abort());
+  await page.route('**/js/config/firebase-init.js*',route=>route.abort());
+  await page.clock.setFixedTime(new Date('2026-12-31T09:30:00Z')); // 15:00 local
+  await page.goto('/app.html');
+  await page.waitForFunction(()=>typeof renderSchedule==='function'&&typeof renderMyShift==='function'&&typeof buildNav==='function'&&typeof renderPending==='function');
+  await page.evaluate(async role=>{
+    await window.__sectionsReady;
+    document.getElementById('loadingScreen').style.setProperty('display','none','important');
+    document.getElementById('loginScreen').style.setProperty('display','none','important');
+    document.getElementById('mainContent').style.display='block';
+    document.getElementById('mainHdr').style.display='block';
+    const uid='fixture-'+role;
+    _lang='en';
+    SESSION={rosterLinked:role!=='admin',authUid:uid,role,empObjId:'p1',empId:'P1',managerUid:'fixture-manager',companyId:'fixture'};
+    window._fbAuth={currentUser:{uid,isAnonymous:false}};
+    const p1={id:'p1',empId:'P1',name:'Fixture Operator',companyId:'fixture',machine:'Packer',managerUid:'fixture-manager',status:'active'};
+    const p2={...p1,id:'p2',empId:'P2',name:'Fixture Operator 2'};
+    _cache.employees=[p1,p2];
+    _cache.schedules={'2026_12':{p1:{30:'A'},p2:{30:'B'}},'2027_01':{p1:{0:'O',1:'B'},p2:{0:'A'}}};
+    _cache.leaves=[{empId:'p1',status:'pending'},{empId:'foreign',status:'pending'}];
+    _cache.reports=[{aboutId:'p2',status:'pending'},{aboutId:'foreign',status:'pending'}];
+    _cache.overrides={};
+    window.fbGet=async path=>{
+      if(path.startsWith('schedules/')) return _cache.schedules[path.split('/')[1]]||null;
+      if(path==='shiftChangeRequests') return {
+        own:{empObjId:'p1',managerUid:'fixture-manager',status:'pending',date:'2027-01-02',currentShift:'B',newShift:'A'},
+        foreign:{empObjId:'foreign',status:'pending',date:'2027-01-02',currentShift:'FOREIGN',newShift:'A'}
+      };
+      return null;
+    };
+    window.getShiftConfigSync=()=>({shifts:[{code:'A',label:'A Shift',start:'06:00',end:'14:00'},{code:'B',label:'B Shift',start:'14:00',end:'22:00'}],
+      minByMachineShift:{Packer:{A:2,B:1}}});
+    window.goToFixtureTab=tab=>_goTabDirect(tab);
+    window._fbCall=async()=>({enabled:true,paidUntil:'2027-02-28',plan:{planId:'plant'},seatLimit:75});
+    await buildNav();
+    goToFixtureTab('home');
+  },role);
+}
+
+test('Home raises scoped coverage and decisions before the summary, and opens handover history',async({page,baseURL})=>{
+  await openFixture(page,baseURL);
+  const priorities=page.locator('#mpHomePriorities');
+  await expect(priorities).toBeVisible();
+  await expect(priorities).toContainText('1 machine-shift gap');
+  await expect(priorities).toContainText('Packer · A Shift: 1/2');
+  await expect(priorities).toContainText('1 leave request · 1 report');
+  expect(await priorities.evaluate(e=>Boolean(e.compareDocumentPosition(document.getElementById('homeStats'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await priorities.getByRole('button',{name:'View my handovers'}).click();
+  await expect(page.locator('#handoverHistory')).toBeVisible();
+  await page.locator('#hoHistBack').click();
+  await page.evaluate(()=>{ window.getShiftConfigSync=()=>({shifts:[{code:'A',label:'A Shift'}]});renderHome(); });
+  await expect(priorities).toContainText('No staffing minimums');
+  await expect(priorities).not.toContainText('machine-shift gaps');
+});
+
+test('My Shift puts the next planned shift and own approval before downloads',async({page,baseURL})=>{
+  await openFixture(page,baseURL,'member');
+  await expect(page.locator('#mpHomePriorities')).not.toContainText('Pending leave and reports');
+  await page.evaluate(()=>goToFixtureTab('myshift'));
+  const next=page.locator('#mpMyNextShift');
+  await expect(next.locator('[data-next-shift-code]')).toHaveAttribute('data-next-shift-code','B');
+  await expect(next.locator('time')).toHaveAttribute('datetime','2027-01-02');
+  await expect(next).toContainText('2:00');
+  await expect(next).toContainText('Pending Manager approval');
+  await expect(next).not.toContainText('FOREIGN');
+  expect(await next.evaluate(e=>e.nextElementSibling.className)).toBe('ms-dl-bar');
+});
+
+test('Schedule uses seven days and collapsible tools on mobile without changing manual ranges',async({page,baseURL})=>{
+  await openFixture(page,baseURL);
+  await page.evaluate(()=>goToFixtureTab('schedule'));
+  const days=page.locator('#schedTbl .sched-date-th');
+  await expect(days).toHaveCount(7);
+  expect(await page.evaluate(()=>schedOff)).toBe(0);
+  const toggle=page.getByRole('button',{name:'Schedule tools'});
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await expect(page.locator('#schedBuildBtn')).toBeHidden();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded','true');
+  await expect(page.locator('#schedBuildBtn')).toBeVisible();
+  await toggle.click();
+  await page.locator('#tab-schedule .nav-btn[onclick="moveW(7)"]').click();
+  expect(await page.evaluate(()=>schedOff)).toBe(7);
+  await page.locator('#customRangeBtn').click();
+  await page.locator('#customDateFrom').fill('2026-12-12');
+  await page.locator('#customDateTo').fill('2026-12-24');
+  await page.locator('#customRangeApplyBtn').click();
+  await expect(days).toHaveCount(13);
+  await page.evaluate(()=>{goToFixtureTab('home');goToFixtureTab('schedule');});
+  await expect(days).toHaveCount(13);
+  await page.setViewportSize({width:1100,height:844});
+  await expect(days).toHaveCount(13);
+  await page.evaluate(()=>resetCustomRange());
+  await expect(days).toHaveCount(36); // preserve the existing desktop range
+  await expect(toggle).toBeHidden();
+  await expect(page.locator('#schedBuildBtn')).toBeVisible();
+});
+
+test('custom range does not carry over when the authenticated roster cache is replaced',async({page,baseURL})=>{
+  await openFixture(page,baseURL);
+  await page.evaluate(()=>goToFixtureTab('schedule'));
+  await page.locator('#customRangeBtn').click();
+  await page.locator('#customDateFrom').fill('2026-12-12');
+  await page.locator('#customDateTo').fill('2026-12-24');
+  await page.locator('#customRangeApplyBtn').click();
+  const days=page.locator('#schedTbl .sched-date-th');
+  await expect(days).toHaveCount(13);
+  // Simulates a rebuilt authenticated roster, even if the same login is restored.
+  await page.evaluate(()=>{_cache={..._cache};goToFixtureTab('home');goToFixtureTab('schedule');});
+  await expect(days).toHaveCount(7);
+  await expect(page.locator('#resetRangeBtn')).toBeHidden();
+});
+
+test('Home for verified Admin suppresses cross-company coverage totals until a company is selected',async({page,baseURL})=>{
+  await openFixture(page,baseURL,'admin');
+  const priorities=page.locator('#mpHomePriorities');
+  await expect(priorities).toContainText('Pending leave and reports');
+  await expect(priorities).not.toContainText('Today’s coverage');
+  await page.evaluate(()=>{SESSION.viewCompanyId='fixture';renderHome()});
+  await expect(priorities).toContainText('Packer · A Shift: 1/2');
+  await expect(priorities).toContainText('1 leave request · 1 report');
+});
+
+test('Home and Schedule distinguish blank, partial and confirmed short staffing on the same machine',async({page,baseURL})=>{
+  await openFixture(page,baseURL);
+  await page.evaluate(()=>{
+    const [first,second]=_cache.employees;
+    _cache.employees=[first,{...second,machine:'Press 2'},{...second,id:'p3',empId:'P3',machine:'Press 2'}];
+    window.getShiftConfigSync=()=>({
+      shifts:[{code:'A',label:'A Shift',start:'06:00',end:'14:00'}],
+      minByMachineShift:{Packer:{A:1},'Press 2':{A:1}}
+    });
+  });
+  const coverage=page.getByRole('region',{name:'Today’s coverage'});
+  const badge=page.locator('#homeSections .home-manpower-machine').filter({hasText:'Press 2'}).locator('[data-shift="A"]');
+  const panel=page.locator('#schedCoverageSummary');
+  const press=panel.locator('li').filter({hasText:'Press 2'});
+  for(const [shifts,status,homeText] of [
+    [{},'unplanned','No confirmed shifts'],
+    [{p2:{30:'O'}},'partial','Review unfilled cells'],
+    [{p2:{30:'O'},p3:{30:'O'}},'short','Press 2 · A Shift: 0/1']
+  ]){
+    await page.evaluate(shifts=>{
+      _cache.schedules['2026_12']={p1:{30:'A'},...shifts};
+      invalidateShiftCache();
+      goToFixtureTab('home');
+      renderHome();
+    },shifts);
+    await expect(coverage).toContainText(homeText);
+    if(status==='short'){
+      await expect(coverage).toContainText('1 machine-shift gap');
+      await expect(badge).toHaveClass(/is-short/);
+    } else {
+      await expect(coverage).toContainText('Needs review: 1');
+      await expect(coverage).not.toContainText('machine-shift gap');
+      await expect(badge).toContainText(status==='unplanned'?'—/1 · Review':'0/1 · Review');
+      await expect(badge).not.toHaveClass(/is-short/);
+    }
+    await coverage.getByRole('button',{name:'View schedule'}).click();
+    await expect(panel).toBeVisible();
+    if(!await panel.evaluate(el=>el.open)) await panel.locator('summary').click();
+    await expect(panel.getByLabel('Date',{exact:true})).toHaveValue('2026-12-31');
+    await expect(press).toHaveAttribute('data-status',status);
+    await expect(press).toContainText(status==='short'?'Short by 1':homeText);
+  }
+});
+
+test('Home counts the same cached team reports as Pending without fetching other requests',async({page,baseURL})=>{
+  await openFixture(page,baseURL);
+  await page.evaluate(()=>{
+    const read=window.fbGet;
+    window.homeTestReads=[];
+    window.fbGet=async path=>{homeTestReads.push(path);return read(path);};
+    _cache.leaves=[];
+    _cache.reports=[
+      {aboutId:'all',reportedById:'p2',managerId:'fixture-manager',status:'pending',title:'Our team report'},
+      {aboutId:'all',reportedById:'foreign',managerId:'foreign-manager',status:'pending',title:'Other team report'}
+    ];
+    renderHome();
+  });
+  const summary=page.getByRole('region',{name:'Pending leave and reports'});
+  await expect(summary).toContainText('0 leave requests · 1 report');
+  await expect(summary).toContainText('Open Pending for shift changes and other approvals.');
+  expect(await page.evaluate(()=>homeTestReads.filter(path=>path!=='todos'))).toEqual([]);
+  await summary.getByRole('button',{name:'Open Pending'}).click();
+  const pending=page.locator('#tab-pending');
+  await expect(pending.locator('#pendingReports')).toContainText('Our team report');
+  await expect(pending.locator('#pendingReports')).not.toContainText('Other team report');
+  await expect(pending.locator('#pendingShiftChangeReqs')).toContainText('B → A');
+  await page.evaluate(()=>{_cache.reports=[]; goToFixtureTab('home');});
+  await expect(summary).toContainText('0 leave requests · 0 reports');
+  await expect(summary).toContainText('Open Pending for shift changes and other approvals.');
+});

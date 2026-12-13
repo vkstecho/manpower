@@ -461,7 +461,7 @@ function _goTabDirect(t){
   if(t==='home')         renderHome();
   if(t==='myshift')      renderMyShift();
   if(t==='todo')         renderTodo();
-  if(t==='schedule')     { schedOff=(typeof _schedDefaultOff==='function'?_schedDefaultOff():-5); _customRangeActive=false; try{ _updateSchedAdminVisibility(); }catch(e){} renderSchedule(); setTimeout(syncStickyTop,100); setTimeout(syncStickyTop,400); }
+  if(t==='schedule')     { _prepareScheduleNavigation(); try{ _updateSchedAdminVisibility(); }catch(e){} renderSchedule(); setTimeout(syncStickyTop,100); setTimeout(syncStickyTop,400); }
   if(t==='leave')        { try{ renderLeaves(); }catch(e){ console.warn('[leave]',e); } try{ renderResignations(); }catch(e){ console.warn('[resign]',e); } }
   if(t==='reports')      renderReports();
   if(t==='pending')      renderPending();

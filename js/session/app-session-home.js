@@ -3,7 +3,13 @@
  * Split from app-login-session.js for maintainability.
  * Global function names unchanged — load order matters (see index.html).
  */
-function _homeManpowerCards(departments, workByEmployee, shifts, config) {
+function _homeManpowerCards(departments, workByEmployee, shifts, coverageRows) {
+  const coverageByMachine=new Map();
+  for (const row of coverageRows) {
+    const key=String(row.machine).trim().toLowerCase();
+    if(!coverageByMachine.has(key)) coverageByMachine.set(key,new Map());
+    coverageByMachine.get(key).set(row.code,row);
+  }
   let html='';
   for (const [department,employees] of departments) {
     const machines=new Map();
@@ -23,19 +29,89 @@ function _homeManpowerCards(departments, workByEmployee, shifts, config) {
     }
     const badges=(counts,machine)=>shifts.map(shift=>{
       const code=String(shift.code).toUpperCase();
-      const count=counts.get(code) || 0;
-      const minimum=machine ? machineShiftMinimum(config,machine,code) : 0;
-      const shortage=minimum>0 && count<minimum;
+      const coverage=machine && coverageByMachine.get(String(machine).trim().toLowerCase())?.get(code);
+      const count=coverage ? coverage.assigned ?? '—' : counts.get(code) || 0;
+      const shortage=coverage?.status==='short';
+      const review=coverage?.status==='partial'||coverage?.status==='unplanned';
       const label=String(shift.label||code);
+      const detail=coverage ? label+' · '+L('पूरी मशीन का कवरेज','Whole-machine coverage')+(review?' · '+L('समीक्षा आवश्यक','Needs review'):'') : label;
       const rawColor=String(shift.bg||shift.color||mpShiftStyle(code)?.bg||'');
       const color=/^#[0-9a-f]{3,8}$/i.test(rawColor) ? rawColor : 'var(--border2)';
-      return `<span class="home-manpower-count${shortage?' is-short':''}" data-shift="${escHtml(code)}" title="${escHtml(label)}" style="--mp-shift-color:${color}">${escHtml(label)}: ${shortage?'⚠ ':''}${count}${minimum?'/'+minimum:''}</span>`;
+      return `<span class="home-manpower-count${shortage?' is-short':''}" data-shift="${escHtml(code)}" title="${escHtml(detail)}" style="--mp-shift-color:${color}">${escHtml(label)}: ${shortage?'⚠ ':''}${count}${coverage?'/'+coverage.required:''}${review?' · '+L('जाँचें','Review'):''}</span>`;
     }).join('');
     const machineCards=[...machines].map(([machine,row])=>`<div class="home-manpower-machine"><strong>${escHtml(machine)} (${row.size})</strong><div>${badges(row.counts,machine)}</div></div>`).join('');
     html+=`<div class="sec-card home-manpower-department"><div><strong>${escHtml(department)}</strong> <span class="sec-count-lbl">${headcount}/${employees.length} ${L('ड्यूटी पर','working')}</span></div><div>${badges(departmentCounts)}</div>${machineCards}</div>`;
   }
   return html;
 }
+// Use the same saved coverage as Schedule, without making another read.
+function _renderHomeDailyPriorities(emps, coverageRows, loading, scheduleRecorded) {
+  const anchor=document.getElementById('homeStats');
+  if(!anchor) return;
+  let host=document.getElementById('mpHomePriorities');
+  if(!host){
+    host=document.createElement('div');
+    host.id='mpHomePriorities';
+    anchor.before(host);
+    host.addEventListener('click',event=>{
+      const action=event.target.closest('button[data-daily-action]')?.dataset.dailyAction;
+      if(action==='schedule'||action==='pending') goTab(action);
+      if(action==='handover') window.openHandoverHistory?.('mine');
+    });
+  }
+  const user=window._fbAuth?.currentUser;
+  const admin=isAdmin(), manager=isMgr();
+  if(!user?.uid || user.isAnonymous || SESSION.authUid!==user.uid || (!admin && !SESSION.rosterLinked) || isPendingMember()){
+    host.replaceChildren();
+    return;
+  }
+  const view=String(SESSION.viewCompanyId||'ALL');
+  const scopedView=!admin||view.toUpperCase()!=='ALL';
+  const cards=[];
+  const button=(action,label)=>`<button type="button" data-daily-action="${action}" class="mp-daily-action">${label}</button>`;
+  if(admin||manager){
+    if(scopedView){
+      const gaps=coverageRows.filter(row=>row.status==='short')
+        .sort((a,b)=>b.gap-a.gap||a.machine.localeCompare(b.machine));
+      const review=coverageRows.filter(row=>row.status==='partial'||row.status==='unplanned');
+      let line=L('आज की अनुसूची लोड हो रही है।','Loading today’s schedule.');
+      if(!loading){
+        if(!emps.length) line=L('अभी कोई टीम सदस्य उपलब्ध नहीं है।','No team members are available yet.');
+        else if(!coverageRows.length) line=L('दिख रही मशीनों के लिए न्यूनतम स्टाफ़ तय नहीं है।','No staffing minimums are set for the machines shown.');
+        else if(!scheduleRecorded) line=L('आज के लिए अभी कोई शिफ्ट दर्ज नहीं है।','No shifts are recorded for today yet.');
+        else if(!gaps.length&&!review.length) line=L('दिख रही मशीनें तय न्यूनतम स्टाफ़ पूरा करती हैं।','The machines shown meet their configured minimums.');
+        else {
+          line=gaps.length ? `<strong>${gaps.length} ${L('मशीन-शिफ्ट में स्टाफ़ कम है',gaps.length===1?'machine-shift gap':'machine-shift gaps')}</strong><ul>${gaps.slice(0,3).map(row=>`<li>${escHtml(row.machine)} · ${escHtml(row.label)}: ${row.assigned}/${row.required}</li>`).join('')}</ul>` : '';
+          if(review.length) line+=`<div><strong>${L('समीक्षा आवश्यक: ','Needs review: ')}${review.length}</strong><ul>${review.slice(0,3).map(row=>`<li>${escHtml(row.machine)} · ${escHtml(row.label)}: ${row.status==='unplanned'?L('शिफ्ट तय नहीं','No confirmed shifts'):L('खाली सेल जाँचें','Review unfilled cells')}</li>`).join('')}</ul></div>`;
+        }
+      }
+      cards.push(`<section class="mp-daily-card" aria-labelledby="mpDailyCoverageTitle"><h2 id="mpDailyCoverageTitle">${L('आज का स्टाफ़ कवरेज','Today’s coverage')}</h2><div>${line}</div>${button('schedule',L('अनुसूची देखें','View schedule'))}</section>`);
+    }
+    // Pending is the action queue. Home summarizes only the cached leave and
+    // report cards, keeping the selected-company filter for an Admin on Home.
+    const ids=admin&&scopedView ? new Set(emps.flatMap(e=>[e.id,e._key,e.empObjId,e.empId,e.code]).filter(Boolean).map(String)) : null;
+    const matchesIds=(...keys)=>keys.some(id=>id!=null&&ids?.has(String(id)));
+    const leaveRows=window._pendingCachedLeaves?.();
+    const reportRows=window._pendingCachedReports?.();
+    const counts=[];
+    if(leaveRows){
+      const n=(ids?leaveRows.filter(row=>matchesIds(row.empId,row.empObjId)):leaveRows).length;
+      counts.push(`${n} ${L('छुट्टी अनुरोध',n===1?'leave request':'leave requests')}`);
+    }
+    if(reportRows){
+      const n=(ids?reportRows.filter(row=>matchesIds(row.aboutId,row.empId,row.empObjId) ||
+        (!row.aboutId||row.aboutId==='all')&&matchesIds(row.reportedById)):reportRows).length;
+      counts.push(`${n} ${L('रिपोर्ट',n===1?'report':'reports')}`);
+    }
+    cards.push(`<section class="mp-daily-card" aria-labelledby="mpDailyDecisionTitle"><h2 id="mpDailyDecisionTitle">${L('लंबित छुट्टी और रिपोर्ट','Pending leave and reports')}</h2><div>${counts.length?counts.join(' · '):L('अनुरोध लोड हो रहे हैं।','Loading requests.')}</div><div>${L('शिफ्ट बदलाव और अन्य मंज़ूरियों के लिए लंबित अनुरोध खोलें।','Open Pending for shift changes and other approvals.')}</div>${button('pending',L('लंबित अनुरोध देखें','Open Pending'))}</section>`);
+  }
+  if(myEmp()?.id && window.MP_OPS?.isFeatureOn('shiftHandover') && typeof window.openHandoverHistory==='function'){
+    cards.push(`<section class="mp-daily-card" aria-labelledby="mpDailyHandoverTitle"><h2 id="mpDailyHandoverTitle">${L('शिफ्ट हैंडओवर','Shift handover')}</h2><div>${L('पिछली शिफ्ट से मिले नोट और अपने भेजे गए नोट देखें।','Review notes sent to you by the previous shift and notes you’ve sent.')}</div>${button('handover',L('मेरे हैंडओवर देखें','View my handovers'))}</section>`);
+  }
+  const markup=cards.join('');
+  if(host.innerHTML!==markup) host.innerHTML=markup;
+}
+
 async function renderHome(){
   window.MP_LAUNCH_ONBOARDING?.render();
   try{ if(typeof _forceShiftBadgeColors==='function') _forceShiftBadgeColors(); }catch(e){}
@@ -58,6 +134,12 @@ async function renderHome(){
   const today=new Map(emps.map(employee=>[employee,getShift(employee,TODAY_STR)]));
   const workByEmployee=new Map([...today].map(([employee,shift])=>[employee,parseShiftWorkCodes(shift,workingCodes)]));
   const getTodayShift=employee=>today.get(employee);
+  const coverageLoading=stillLoading||_cache.schedules===null;
+  let coverageRows=[];
+  try {
+    if(!coverageLoading) coverageRows=window.MPScheduleCoverage?.getRows(TODAY_STR)||[];
+    _renderHomeDailyPriorities(emps,coverageRows,coverageLoading,[...today.values()].some(Boolean));
+  } catch(e){ console.warn('[home priorities]',e); }
   const departments=new Map();
   for (const employee of emps) {
     const department=getEmpSection(employee) || L('अविभाजित','Unassigned');
@@ -147,7 +229,7 @@ async function renderHome(){
     : ('आज की शिफ्ट — ' + (secNames.join(' · ') || 'सभी'));
 
   const sections=document.getElementById('homeSections');
-  if (sections) sections.innerHTML = _homeManpowerCards(departments,workByEmployee,workingShifts,config);
+  if (sections) sections.innerHTML = _homeManpowerCards(departments,workByEmployee,workingShifts,coverageRows);
 
   function _nameChip(emp, sh){
     const role=(typeof getEmpRole==='function'?getEmpRole(emp):null)||{role:'assist'};
@@ -1414,6 +1496,46 @@ async function mpSubmitMonthlyTarget(form) {
     button.disabled=false;input.readOnly=false;button.textContent=original;
   }
 }
+// Preview only shifts visible in the existing roster; this must not fetch or write.
+function _myUpcomingShift(employee, now=new Date()) {
+  const shifts=getActiveWorkShifts();
+  const byCode=new Map(shifts.map(shift=>[String(shift.code).toUpperCase(),shift]));
+  const workCodes=new Set(byCode.keys());
+  const current=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12);
+  const dateKey=d=>String(d.getFullYear())+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const timeOn=(day,raw)=>{
+    const m=/^(\d{1,2}):(\d{2})$/.exec(String(raw||''));
+    if(!m||+m[1]>23||+m[2]>59) return null;
+    return new Date(day.getFullYear(),day.getMonth(),day.getDate(),+m[1],+m[2]);
+  };
+  for(let i=0;i<31;i++){
+    const day=new Date(current.getFullYear(),current.getMonth(),current.getDate()+i,12);
+    const date=dateKey(day);
+    const codes=parseShiftWorkCodes(getShift(employee,date),workCodes);
+    const candidates=codes.map(code=>({date,day,code,shift:byCode.get(code),start:timeOn(day,byCode.get(code)?.start)}))
+      .filter(row=>!row.start||row.start>=now).sort((a,b)=>(a.start?.getTime()??Infinity)-(b.start?.getTime()??Infinity));
+    if(candidates.length) return candidates[0];
+  }
+  return null;
+}
+
+function _myUpcomingShiftHtml(employee) {
+  const user=window._fbAuth?.currentUser;
+  if(!user?.uid || user.isAnonymous || user.uid!==SESSION.authUid || !SESSION.rosterLinked) return '';
+  const row=isPendingMember()?null:_myUpcomingShift(employee);
+  const locale=typeof mpLocale==='function'?mpLocale():'en-IN';
+  const message=isPendingMember()
+    ? L('प्रबंधक की स्वीकृति के बाद आपकी शिफ्ट यहाँ दिखेगी।','Your shift will appear here after manager approval.')
+    : (_cache.schedules===null
+      ? L('आपकी अनुसूची लोड हो रही है।','Loading your schedule.')
+      : L('दिख रही अनुसूची में अगले 31 दिनों की कोई आगामी शिफ्ट दर्ज नहीं है।','No upcoming shift is listed in the next 31 days of the schedule shown.'));
+  const content=row?`<strong data-next-shift-code="${escHtml(row.code)}">${escHtml(row.shift?.label||row.code)}</strong>
+    <div><time datetime="${row.date}">${escHtml(row.day.toLocaleDateString(locale,{weekday:'short',month:'short',day:'numeric'}))}</time> ·
+    ${row.start?escHtml(row.start.toLocaleTimeString(locale,{hour:'numeric',minute:'2-digit'})):L('शुरू होने का समय तय नहीं है','Start time not set')}</div>`
+    : `<div>${message}</div>`;
+  return `<section id="mpMyNextShift" class="mp-daily-card" aria-labelledby="mpNextShiftTitle"><h2 id="mpNextShiftTitle">${L('अगली शिफ्ट','Next shift')}</h2>${content}<div id="myShiftPendingReqs"></div></section>`;
+}
+
 function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColors==='function')_forceShiftBadgeColors();}catch(_e){}
   try{
     if(!_myShiftMonth) _myShiftMonth = new Date((typeof TODAY_STR!=='undefined'?TODAY_STR:new Date().toISOString().slice(0,10))+'T12:00:00');
@@ -1508,6 +1630,7 @@ function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColo
   });
 
   el.innerHTML = `
+  ${_myUpcomingShiftHtml(e) || '<div id="myShiftPendingReqs"></div>'}
   <div class="ms-dl-bar" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">
     <button type="button" onclick="openMyShiftRecordsPanel()" class="mp-download-action">📥 ${L('शिफ्ट विवरण डाउनलोड करें','Shift Details Download')}</button>
     <button type="button" onclick="openShiftCalendarDownload()" class="mp-download-action">📅 ${L('शिफ्ट कैलेंडर डाउनलोड करें','Shift Calendar Download')}</button>
@@ -1524,7 +1647,6 @@ function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColo
     <div class="ms-hint">${canEditSchedule()
       ? L('दिन पर टैप करें — यहीं save होगा (अपनी shift पर WhatsApp नहीं)','Tap a day to change shift — saves here (no WhatsApp for your own shift)')
       : L('दिन पर टैप करें — Manager approve करेगा तब schedule अपडेट होगा','Tap a day to request a shift change — your Manager will approve')}</div>
-    <div id="myShiftPendingReqs"></div>
   </div>
   ${(function(){ try{ if(typeof mpCareerHistoryHtml==='function') return mpCareerHistoryHtml(e); }catch(ex){} return ''; })()}
   <div class="stitle" style="margin-top:18px">👥 ${L('आज के Shift Mates','Shift Mates Today')}</div>
@@ -1618,15 +1740,16 @@ function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColo
 
 async function _renderMyShiftPendingReqs(empObjId){
   const host = document.getElementById('myShiftPendingReqs');
-  if(!host || !empObjId) return;
+  const uid=window._fbAuth?.currentUser?.uid;
+  if(!host || !empObjId || !uid || uid!==SESSION.authUid) return;
   try{
     const data = await fbGet('shiftChangeRequests') || {};
-    const mine = Object.entries(data).filter(([k,v])=>v && v.empObjId===empObjId && v.status==='pending');
-    if(!mine.length){ host.innerHTML=''; return; }
-    const isEn = (_lang !== 'hi');
+    if(!host.isConnected || window._fbAuth?.currentUser?.uid!==uid || SESSION.authUid!==uid || myEmp()?.id!==empObjId) return;
+    const mine = Object.values(data).filter(v=>v && v.empObjId===empObjId && v.status==='pending');
+    if(!mine.length){ host.replaceChildren(); return; }
     host.innerHTML = `<div style="margin-top:12px;padding:12px;border-radius:12px;background:rgba(249,115,22,.1);border:1px solid rgba(249,115,22,.3)">
       <div style="font-size:13px;font-weight:800;color:#f97316;margin-bottom:8px">${L('⏳ Manager approval pending','⏳ Pending Manager approval')}</div>
-      ${mine.map(([k,v])=>`<div style="font-size:12px;color:var(--text);margin:4px 0">${v.date}: <b>${v.currentShift||'—'}</b> → <b style="color:#38bdf8">${v.newShift}</b></div>`).join('')}
+      ${mine.map(v=>`<div style="font-size:12px;color:var(--text);margin:4px 0">${escHtml(String(v.date||''))}: <b>${escHtml(String(v.currentShift||'—'))}</b> → <b>${escHtml(String(v.newShift||''))}</b></div>`).join('')}
     </div>`;
   }catch(e){ host.innerHTML=''; }
 }
