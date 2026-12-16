@@ -1,3 +1,4 @@
+const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
 test.use({ timezoneId: 'Asia/Kolkata' });
 
@@ -104,6 +105,50 @@ test('Schedule uses seven days and collapsible tools on mobile without changing 
   await toggle.click();
   await expect(page.locator('#schedBuildBtn')).toBeVisible();
   await expect(page.locator('#excelBtn')).toBeVisible();
+});
+
+test('expanded mobile tools fit, and Schedule Excel downloads the selected dates and full roster',async({page,baseURL})=>{
+  await openFixture(page,baseURL,'manager',320);
+  await page.evaluate(()=>goToFixtureTab('schedule'));
+  for (const width of [320,390,600]) {
+    await page.setViewportSize({width,height:844});
+    const toggle=page.locator('#schedDailyToolsToggle');
+    const excel=page.locator('#excelBtn');
+    await expect(excel).toBeHidden();
+    await toggle.click();
+    await expect(excel).toHaveAccessibleName(/Download Schedule Excel/);
+    await expect(excel).toBeInViewport();
+    await excel.click({trial:true});
+    const bounds=await page.locator('#schedAdminRow').evaluate(row=>{
+      const box=row.getBoundingClientRect();
+      const buttons=[...row.querySelectorAll('button')].filter(el=>el.getClientRects().length && getComputedStyle(el).visibility==='visible');
+      return {height:box.height,fullyInside:buttons.every(el=>{
+        const r=el.getBoundingClientRect();
+        return r.height>=44 && r.left>=box.left-1 && r.right<=box.right+1 && r.bottom<=box.bottom+1;
+      }), sameRow:Math.abs(row.querySelector('#excelBtn').getBoundingClientRect().top-row.querySelector('#schedDailyToolsToggle').getBoundingClientRect().top)<1};
+    });
+    expect(bounds.fullyInside).toBe(true);
+    expect(bounds.sameRow).toBe(true);
+    expect(bounds.height).toBeLessThanOrEqual(200);
+    await toggle.click();
+  }
+  await page.locator('#customRangeBtn').click();
+  await page.locator('#customDateFrom').fill('2026-12-31');
+  await page.locator('#customDateTo').fill('2027-01-02');
+  await page.locator('#customRangeApplyBtn').click();
+  await page.locator('#schedDailyToolsToggle').click();
+  const pending=page.waitForEvent('download');
+  await page.locator('#excelBtn').click();
+  const file=await pending;
+  expect(file.suggestedFilename()).toBe('VKS-Tech-ManPower-Schedule-2026-12-31-to-2027-01-02.xlsx');
+  const rows=await page.evaluate(bytes=>{
+    const book=XLSX.read(new Uint8Array(bytes),{type:'array'});
+    return XLSX.utils.sheet_to_json(book.Sheets.Schedule,{header:1,defval:''});
+  },[...fs.readFileSync(await file.path())]);
+  expect(rows[4].slice(11)).toEqual(['2026-12-31','2027-01-01','2027-01-02']);
+  expect(rows.slice(6).map(row=>[row[1],...row.slice(11)])).toEqual([
+    ['P1','A','O','B'],['P2','B','A','']
+  ]);
 });
 
 test('custom range does not carry over when the authenticated roster cache is replaced',async({page,baseURL})=>{

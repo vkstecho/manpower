@@ -1,12 +1,30 @@
-/* Keep the employee grid central while preserving existing Schedule actions. */
+/* Schedule tools stay collapsed by default and never clip expanded actions. */
 #schedDailyToolsToggle { display:inline-flex; align-items:center; min-height:44px }
 #schedDailyToolsToggle[aria-expanded="false"] + #schedDailyTools { display:none }
-#schedDailyTools { display:flex; flex:1 1 100%; flex-wrap:wrap; gap:8px }
+#schedDailyTools { display:contents }
 #schedDailyTools .sched-admin-btn { min-height:44px }
-@media (min-width:769px) { #schedDailyTools { display:contents } }
+#schedAdminRow.sched-admin-toolbar:has(#schedDailyToolsToggle[aria-expanded="true"]) {
+  max-height:none; overflow:visible
+}
 #tab-schedule #excelBtn {
-  border:1px solid var(--ui-action-border); background:var(--ui-action-bg); color:var(--ui-action);
+  border-color:var(--ui-action-border)!important;
+  background:var(--ui-action-bg)!important; color:var(--ui-action)!important;
   -webkit-text-fill-color:currentColor
+}
+@media (max-width:768px) {
+  /* Put the expanded actions into the same grid as the toggle, not a narrow nested column. */
+  #schedAdminRow.sched-admin-toolbar {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:6px!important; margin-bottom:6px
+  }
+  #schedAdminRow.sched-admin-toolbar .sched-admin-btn {
+    min-width:0; min-height:44px; padding:4px 6px!important;
+    white-space:normal; overflow-wrap:anywhere; line-height:1.2; text-align:center
+  }
+  #schedAdminRow #excelBtn, #schedAdminRow #printBtn { grid-column:auto }
+}
+@media (min-width:520px) and (max-width:768px) {
+  #schedAdminRow.sched-admin-toolbar { grid-template-columns:repeat(3,minmax(0,1fr))!important }
 }
 #tab-schedule #schedFilterSecondary {
   flex-wrap:nowrap; gap:6px; max-width:100%; overflow-x:auto;
