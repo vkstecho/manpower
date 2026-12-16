@@ -1,0 +1,197 @@
+/* Premium Schedule presentation only. The app retains its own roster, actions and theme. */
+.mp-schedule-sidebar-brand { display:none }
+body:has(#tab-schedule.on) {
+  --sp-navy:#122036; --sp-section:#25354a; --sp-accent:#a63710;
+  --sp-page:#151e2b; --sp-paper:#202c3d; --sp-ink:#f3f6fa;
+  --sp-muted:#becadb; --sp-border:#4b5b70; --sp-soft:#263449;
+}
+body.light:has(#tab-schedule.on) {
+  --sp-page:#f1f3f6; --sp-paper:#fff; --sp-ink:#112035;
+  --sp-muted:#4b586b; --sp-border:#b9c2cf; --sp-soft:#e8edf3;
+}
+#tab-schedule.on {
+  max-width:none; color:var(--sp-ink); font-family:var(--ui-font);
+}
+.mp-schedule-title { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 10px }
+.mp-schedule-title h1 { margin:0; color:var(--sp-ink); font:780 clamp(1.65rem, 1.3rem + 1.1vw, 2.25rem)/1.13 var(--ui-font); letter-spacing:-.035em }
+.mp-schedule-title p { margin:3px 0 0; color:var(--sp-muted); font:550 .875rem/1.28 var(--ui-font); overflow-wrap:anywhere }
+.mp-schedule-title p[hidden], #mpSchedBuildDesktop, #mpSchedWideRange { display:none }
+#tab-schedule .mp-schedule-toolbar { min-width:0 }
+#tab-schedule .sched-toolbar-top { margin:0 0 8px; gap:6px; padding:0; min-width:0 }
+#tab-schedule .sched-nav { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; flex:1 1 auto!important; column-gap:0; min-width:0; width:auto; padding:0; border:1px solid var(--sp-border); border-radius:9px; background:var(--sp-paper) }
+#tab-schedule .sched-lbl { margin:0; padding:6px 2px; color:var(--sp-ink)!important; font:730 .84rem/1.2 var(--ui-font)!important; min-width:0; text-align:center; white-space:normal }
+#tab-schedule .sched-nav .nav-btn { min-height:44px; border:0!important; background:transparent!important; color:var(--sp-ink)!important; font-size:1.4rem; width:44px; box-shadow:none }
+#tab-schedule :is(#customRangeBtn,#resetRangeBtn,#mpSchedWideRange) {
+  background:var(--sp-paper)!important; color:var(--sp-ink)!important; border:1px solid var(--sp-border)!important;
+  border-radius:8px!important; padding:4px 7px!important; min-height:44px!important;
+}
+#tab-schedule #schedAdminRow.sched-admin-toolbar { gap:6px!important; margin-bottom:6px; min-width:0; transform:none }
+#tab-schedule #schedAdminRow .sched-admin-btn {
+  background:var(--sp-paper)!important; color:var(--sp-ink)!important; border:1px solid var(--sp-border)!important;
+  box-shadow:none; border-radius:8px; min-height:44px!important; font:680 .78rem/1.15 var(--ui-font)!important;
+}
+#tab-schedule #schedAdminRow #excelBtn { background:var(--sp-accent)!important; color:#fff!important; border-color:var(--sp-accent)!important; -webkit-text-fill-color:currentColor }
+#tab-schedule #schedDailyToolsToggle::after { content:'⌄'; font-size:1.15em }
+#tab-schedule #schedDailyToolsToggle[aria-expanded="true"]::after { content:'⌃' }
+#tab-schedule #schedAdminRow #schedMoreWrap { display:block!important }
+#tab-schedule #schedAdminRow:not(:has(#schedDailyToolsToggle[aria-expanded="true"])) #schedMoreWrap { display:none!important }
+#tab-schedule #schedMoreMenu { inset-inline-end:0; inset-inline-start:auto; min-width:150px }
+#tab-schedule .sched-sticky-hdr { background:var(--sp-page)!important; box-shadow:none!important; padding-block:2px; margin-top:1px }
+#tab-schedule :is(#schedFilter,#schedFilterSecondary) { gap:6px; padding:2px 2px 4px; margin:0; border:0; box-shadow:none }
+#tab-schedule :is(#schedFilter,#schedFilterSecondary) .chip {
+  border:1px solid var(--sp-border)!important; background:var(--sp-paper)!important; color:var(--sp-ink)!important;
+  border-radius:999px; padding:4px 10px; font:640 .78rem/1.2 var(--ui-font)!important; box-shadow:none!important
+}
+#tab-schedule :is(#schedFilter,#schedFilterSecondary) .chip.on {
+  background:var(--sp-accent)!important; border-color:var(--sp-accent)!important; color:#fff!important; -webkit-text-fill-color:currentColor
+}
+#tab-schedule .sched-grid-controls { justify-content:flex-end; margin:0 }
+#tab-schedule .sched-grid-controls:has(> [hidden]) { display:none }
+#tab-schedule #schedScrollCue:not([hidden]) { display:block; margin:5px auto; text-align:center; color:var(--sp-muted); font:550 .75rem/1.35 var(--ui-font) }
+#tab-schedule #schedCoverageSummary { background:var(--sp-paper); border-color:var(--sp-border); margin:5px 0 8px }
+#tab-schedule #schedCoverageLabel { min-height:38px; color:var(--sp-ink); padding:6px 10px }
+#tab-schedule #schedCoverageStatus:not([data-status="short"]) { color:var(--sp-muted) }
+#tab-schedule #schedWrap { border:1px solid var(--sp-border); border-radius:9px; background:var(--sp-paper) }
+#tab-schedule #schedTbl { color:var(--sp-ink); border-collapse:separate; border-spacing:0 }
+#tab-schedule #schedTbl .mp-roster-employee-heading { font:700 .77rem/1.2 var(--ui-font); text-align:start; padding-inline:9px!important }
+#tab-schedule #schedTbl .sched-date-row th { background:var(--sp-navy)!important; color:#fff!important; box-shadow:none!important; border-inline-end:1px solid #425167!important }
+#tab-schedule #schedTbl .sched-date-row th.sched-today-col { background:#743313!important }
+#tab-schedule #schedTbl .sched-date-th > div { color:#e0e7f1!important }
+#tab-schedule #schedTbl .sched-date-th > div:last-child { color:#fff!important }
+#tab-schedule #schedTbl.mp-single-month-week .sched-month-row { display:none }
+#tab-schedule #schedTbl.mp-single-month-week .sched-date-row th { top:0!important }
+#tab-schedule #schedTbl tbody tr:not(.sec-row):not(.coverage-row) > td { border-color:var(--sp-border); }
+#tab-schedule #schedTbl tbody .ecol { text-align:start; padding-inline:8px; box-shadow:2px 0 0 var(--sp-border) }
+#tab-schedule #schedTbl tbody tr:not(.sec-row):not(.coverage-row) .ecol { background:var(--sp-paper)!important; color:var(--sp-ink)!important }
+#tab-schedule #schedTbl .emp-nm { color:var(--sp-ink)!important; font-weight:730!important }
+#tab-schedule #schedTbl .emp-id { color:var(--sp-muted)!important; font-weight:550!important }
+#tab-schedule #schedTbl .sec-row td { background:var(--sp-section)!important }
+#tab-schedule #schedTbl .sec-row .sched-group-label { padding-inline:3px; text-align:start; font-weight:700!important }
+#tab-schedule #schedTbl tbody .shc { box-shadow:none; font-weight:750!important }
+#tab-schedule .sched-shift-key { background:var(--sp-paper); border-color:var(--sp-border) }
+
+@media (max-width:900px) {
+  body:has(#tab-schedule.on) #mainContent {
+    background:var(--sp-page); padding:8px 10px calc(70px + env(safe-area-inset-bottom,0px))!important
+  }
+  body:has(#tab-schedule.on) #mainHdr { background:var(--sp-navy)!important }
+  body:has(#tab-schedule.on) #mainHdr .hdr-top { padding:7px 11px!important; min-height:44px; margin:0 }
+  body:has(#tab-schedule.on) #mainHdr .hdr-brand-name { color:#fff!important; -webkit-text-fill-color:#fff!important }
+  body:has(#tab-schedule.on) #mainHdr #syncRow { margin:0; min-height:20px }
+  body:has(#tab-schedule.on) #mainNav {
+    position:fixed!important; inset:auto 0 0!important; display:flex!important; justify-content:space-around!important;
+    gap:0; padding:2px 3px calc(2px + env(safe-area-inset-bottom,0px))!important; margin:0!important;
+    border:0!important; border-top:1px solid var(--sp-border)!important; background:var(--sp-paper)!important;
+    z-index:90; width:auto; max-width:none!important; box-shadow:0 -2px 10px #12203615
+  }
+  body:has(#tab-schedule.on) #mainNav .nb {
+    flex:1 1 0!important; min-width:0!important; min-height:48px; border:0!important; color:var(--sp-ink)!important;
+    box-shadow:none!important; background:transparent!important; padding:4px 1px!important; line-height:1;
+  }
+  body:has(#tab-schedule.on) #mainNav .nb.on { color:var(--sp-accent)!important; box-shadow:inset 0 3px var(--sp-accent)!important }
+  body:not(.light):has(#tab-schedule.on) #mainNav .nb.on { color:#ffaf7d!important }
+  body:has(#tab-schedule.on) #mainNav .nb span { color:inherit!important; -webkit-text-fill-color:currentColor!important; letter-spacing:0 }
+  #tab-schedule #schedAdminRow.sched-admin-toolbar { grid-template-columns:repeat(4,minmax(0,1fr))!important }
+  #tab-schedule #schedAdminRow :is(#schedDailyToolsToggle,#excelBtn) { grid-column:span 2 }
+  #tab-schedule #schedAdminRow .sched-admin-btn { padding:3px 4px!important; white-space:normal; overflow-wrap:anywhere }
+  #tab-schedule #minManpowerBtn { grid-column:span 2 }
+  #tab-schedule #schedMoreMenu { inset-inline-end:0 }
+  #tab-schedule #schedTbl tbody tr:not(.sec-row):not(.coverage-row) td { height:31px }
+}
+@media (min-width:901px) {
+  body:has(#tab-schedule.on) #pcSidebar {
+    background:var(--sp-navy)!important; width:196px!important; padding:12px 9px!important;
+    top:0!important; height:100dvh!important; box-sizing:border-box; gap:2px; z-index:91
+  }
+  body:has(#tab-schedule.on) #pcSidebar .mp-schedule-sidebar-brand {
+    display:flex; align-items:center; gap:7px; color:#fff; padding:5px 4px 13px; white-space:nowrap; font-size:1.12rem
+  }
+  body:has(#tab-schedule.on) #pcSidebar .pc-nav-btn {
+    width:100%!important; min-height:42px; justify-content:flex-start!important; padding:5px 9px!important;
+    background:transparent!important; color:#e4ebf4!important; border:0!important; border-radius:7px; box-shadow:none
+  }
+  body:has(#tab-schedule.on) #pcSidebar .pc-nav-btn.on { background:var(--sp-accent)!important; color:#fff!important }
+  body:has(#tab-schedule.on) #pcSidebar .pc-nav-lbl { display:inline!important; color:inherit!important; -webkit-text-fill-color:currentColor!important }
+  body:has(#tab-schedule.on) #mainHdr { padding-inline-start:196px!important; background:var(--sp-page)!important }
+  body:has(#tab-schedule.on) #mainHdr .hdr-brand { visibility:hidden }
+  body:has(#tab-schedule.on) #mainHdr .hdr-top { padding-inline:12px!important }
+  body:has(#tab-schedule.on) #mainContent { margin-inline-start:196px!important; margin-left:196px!important; padding:10px 15px 24px!important; background:var(--sp-page) }
+  #mpSchedBuildDesktop:not([hidden]) {
+    display:inline-flex; align-items:center; padding:0 13px; min-height:44px; border:1px solid var(--sp-accent);
+    border-radius:8px; background:var(--sp-accent); color:#fff; font:700 .88rem/1.2 var(--ui-font)
+  }
+  #tab-schedule .mp-schedule-toolbar {
+    display:flex; gap:9px; align-items:center; flex-wrap:wrap; border:1px solid var(--sp-border);
+    background:var(--sp-paper); border-radius:9px; padding:6px; margin-bottom:5px
+  }
+  #tab-schedule .sched-toolbar-top { flex:0 1 auto; margin:0 }
+  #tab-schedule .sched-nav { grid-template-columns:34px minmax(144px,auto) 34px }
+  #tab-schedule .sched-nav .nav-btn { min-height:38px; width:34px }
+  #tab-schedule #mpSchedWideRange:not([hidden]) { display:inline-block }
+  #tab-schedule #schedAdminRow.sched-admin-toolbar {
+    display:flex!important; width:auto; flex:1 0 auto; margin:0; flex-wrap:wrap; justify-content:flex-start
+  }
+  #tab-schedule #schedAdminRow[style*="display: none"] { display:none!important }
+  #tab-schedule #schedAdminRow .sched-admin-btn { width:auto; min-width:0; padding:4px 9px!important }
+  #tab-schedule #schedAdminRow #schedBuildBtn { display:none!important }
+  #tab-schedule #schedAdminRow #excelBtn { color:var(--sp-accent)!important; background:var(--sp-paper)!important }
+  body:not(.light) #tab-schedule #schedAdminRow #excelBtn { color:#ffc3a0!important }
+  #tab-schedule #schedTbl tbody tr:not(.sec-row):not(.coverage-row) td { height:34px }
+  #tab-schedule #schedTbl .emp-nm { font-size:.86rem!important }
+  #tab-schedule #schedTbl tbody td .shc { width:36px!important; min-width:36px!important; height:23px!important }
+}
+@media (max-width:360px) {
+  #tab-schedule .sched-nav { grid-template-columns:38px minmax(0,1fr) 38px }
+  #tab-schedule .sched-nav .nav-btn { width:38px }
+  #tab-schedule #schedAdminRow.sched-admin-toolbar { grid-template-columns:repeat(2,minmax(0,1fr))!important }
+  #tab-schedule #schedAdminRow :is(#schedDailyToolsToggle,#excelBtn,#minManpowerBtn) { grid-column:auto }
+}
+@media print {
+  .mp-schedule-title, .mp-schedule-toolbar, #schedScrollCue { display:none!important }
+}
+/* Match the clean icon family in the mockups without replacing navigation. */
+body:has(#tab-schedule.on) :is(#pcSidebar,#mainNav) :is(.pc-nav-ico,.nb-ico) {
+  font-size:0!important; width:21px; height:21px; display:inline-grid; place-items:center;
+}
+body:has(#tab-schedule.on) :is(#pcSidebar,#mainNav) :is(.pc-nav-ico,.nb-ico)::before {
+  content:''; width:20px; height:20px; background:currentColor;
+  mask:var(--sp-icon, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='4' y='4' width='16' height='16' rx='3'/%3E%3Cpath d='M8 9h8m-8 5h8'/%3E%3C/svg%3E")) center / contain no-repeat;
+}
+:is(#pc-nb-home,#nb-home) { --sp-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='m2 11 10-8 10 8m-3-2v12h-5v-6h-4v6H5V9'/%3E%3C/svg%3E") }
+:is(#pc-nb-myshift,#nb-myshift) { --sp-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") }
+:is(#pc-nb-schedule,#nb-schedule) { --sp-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='3'/%3E%3Cpath d='M8 3v4m8-4v4M3 10h18m-12 5h6'/%3E%3C/svg%3E") }
+:is(#pc-nb-team,#nb-team) { --sp-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='9' cy='8' r='3'/%3E%3Cpath d='M3 20v-3c0-4 12-4 12 0v3m3-6c2 0 3 1 3 3v3M17 5a3 3 0 0 1 0 6'/%3E%3C/svg%3E") }
+:is(#pc-nb-leave,#nb-leave) { --sp-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 0 1 18 0H3Zm9 0v6a2 2 0 0 0 4 0M12 3V2'/%3E%3C/svg%3E") }
+:is(#pc-nb-reports,#nb-reports) { --sp-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 21h18M6 18v-5m6 5V8m6 10V3'/%3E%3C/svg%3E") }
+#nb-more { --sp-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3C/svg%3E") }
+#tab-schedule #schedTbl.mp-single-month-week .sched-month-row { display:none!important }
+#tab-schedule #schedTbl :is(.emp-nm, .emp-nm *) {
+  color:var(--sp-ink)!important; -webkit-text-fill-color:currentColor!important
+}
+#tab-schedule #schedTbl .emp-id { -webkit-text-fill-color:currentColor!important }
+#tab-schedule #schedTbl .you-tag { color:#78350f!important; background:#fff3d8!important }
+.mp-schedule-quick-filters { display:none }
+@media (min-width:901px) {
+  body:has(#tab-schedule.on) #mainHdr .hdr-top { min-height:44px; padding-block:1px!important }
+  body:has(#tab-schedule.on) #mainHdr #syncRow { position:absolute!important; inset:8px auto auto 211px; margin:0!important; min-height:0 }
+  body:has(#tab-schedule.on) #pcSidebar .mp-schedule-sidebar-brand { order:-2 }
+  body:has(#tab-schedule.on) #pcSidebar :is(#pc-nb-home,#pc-nb-myshift,#pc-nb-schedule,#pc-nb-team,#pc-nb-leave,#pc-nb-reports) { order:-1 }
+  body:has(#tab-schedule.on) #pcSidebar #pc-nb-team { order:-1 }
+  #tab-schedule .mp-schedule-quick-filters { display:flex; gap:5px; flex:0 1 auto; }
+  #tab-schedule .mp-schedule-quick-filters label { display:grid; font:650 .68rem/1.15 var(--ui-font); gap:2px; color:var(--sp-muted) }
+  #tab-schedule .mp-schedule-quick-filters label[hidden] { display:none }
+  #tab-schedule .mp-schedule-quick-filters select {
+    background:var(--sp-paper); color:var(--sp-ink); border:1px solid var(--sp-border);
+    min-height:30px; max-width:132px; width:100%; padding:2px 5px; border-radius:6px;
+    font:650 .74rem/1.2 var(--ui-font);
+  }
+}
+#tab-schedule #schedAdminRow:is([style="display:none"],[style*="display: none"]) { display:none!important }
+@media (min-width:901px) {
+  #tab-schedule:has(#mpSchedFiltersToggle[aria-expanded="false"]) #schedStickyHdr { display:none!important }
+  #tab-schedule #mpSchedFiltersToggle {
+    align-self:end; padding:3px 6px; min-height:32px; background:var(--sp-paper); border:1px solid var(--sp-border);
+    border-radius:6px; color:var(--sp-ink); font:650 .74rem/1.2 var(--ui-font); cursor:pointer
+  }
+  #tab-schedule #mpSchedFiltersToggle[aria-expanded="true"] { border-color:var(--sp-accent); }
+}

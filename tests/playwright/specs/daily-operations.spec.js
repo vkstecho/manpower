@@ -98,12 +98,16 @@ test('Schedule uses seven days and collapsible tools on mobile without changing 
   await page.setViewportSize({width:1100,height:844});
   await expect(days).toHaveCount(13);
   await page.evaluate(()=>resetCustomRange());
-  await expect(days).toHaveCount(36); // preserve the existing desktop range
+  await expect(days).toHaveCount(7);
+  await page.locator("#mpSchedWideRange").click();
+  await expect(days).toHaveCount(36); // the previous wider view remains available
+  await page.locator("#mpSchedWideRange").click();
+  await expect(days).toHaveCount(7);
   await expect(toggle).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-expanded','false');
   await expect(page.locator('#excelBtn')).toBeHidden();
   await toggle.click();
-  await expect(page.locator('#schedBuildBtn')).toBeVisible();
+  await expect(page.locator('#mpSchedBuildDesktop')).toBeVisible();
   await expect(page.locator('#excelBtn')).toBeVisible();
 });
 
@@ -149,6 +153,45 @@ test('expanded mobile tools fit, and Schedule Excel downloads the selected dates
   expect(rows.slice(6).map(row=>[row[1],...row.slice(11)])).toEqual([
     ['P1','A','O','B'],['P2','B','A','']
   ]);
+});
+
+test('premium Schedule reuses role-scoped navigation, filters and roster controls',async({page,baseURL})=>{
+  await openFixture(page,baseURL,'manager',1440);
+  await page.evaluate(()=>{
+    SESSION.companyName='West Plant';
+    _cache.employees[0].section='Finishing';
+    _cache.employees[1].section='Packing';
+    goToFixtureTab('schedule');
+  });
+  await expect(page.getByRole('heading',{name:'Schedule',exact:true})).toBeVisible();
+  await expect(page.locator('#mpSchedPlant')).toHaveText('West Plant');
+  await expect(page.locator('#pc-nb-schedule')).toHaveAttribute('aria-current','page');
+  await expect(page.locator('#mpSchedBuildDesktop')).toBeVisible();
+  await expect(page.locator('#schedTbl .sched-date-th')).toHaveCount(7);
+  await expect(page.locator('#schedStickyHdr')).toBeHidden();
+  await page.locator('#mpSchedFiltersToggle').click();
+  await expect(page.locator('#schedStickyHdr')).toBeVisible();
+  await page.locator('#mpSchedFiltersToggle').click();
+  await page.locator('#mpSchedDepartment').selectOption('Finishing');
+  await expect(page.locator('#schedTbl [data-date="2026-12-31"]')).toHaveCount(1);
+  await page.locator('#mpSchedDepartment').selectOption('');
+  await expect(page.locator('#schedTbl [data-date="2026-12-31"]')).toHaveCount(2);
+  await page.locator('#schedDailyToolsToggle').click();
+  await page.locator('#schedMoreBtn').click();
+  await expect(page.locator('#minManpowerBtn')).toBeVisible();
+  await page.locator('#schedMoreBtn').click();
+  await page.evaluate(()=>goToFixtureTab('home'));
+  await expect(page.locator('.mp-schedule-sidebar-brand')).toBeHidden();
+});
+
+test('premium Schedule keeps manager tools unavailable to an ordinary Member',async({page,baseURL})=>{
+  await openFixture(page,baseURL,'member',390);
+  await page.evaluate(()=>goToFixtureTab('schedule'));
+  await expect(page.locator('#mpSchedBuildDesktop')).toBeHidden();
+  await expect(page.locator('#schedDailyToolsToggle')).toBeHidden();
+  await expect(page.locator('#excelBtn')).toBeHidden();
+  const bottom=await page.locator('#mainNav').evaluate(nav=>nav.getBoundingClientRect().bottom);
+  expect(Math.abs(bottom-844)).toBeLessThan(2);
 });
 
 test('custom range does not carry over when the authenticated roster cache is replaced',async({page,baseURL})=>{
