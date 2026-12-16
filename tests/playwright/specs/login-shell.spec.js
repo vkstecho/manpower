@@ -33,6 +33,7 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
     await caches.open('manpower-v639-r54');
     await caches.open('manpower-v639-r55');
     await caches.open('manpower-v639-r56');
+    await caches.open('manpower-v639-r58');
     localStorage.setItem('mp_sched_offline_quarantine_synthetic',JSON.stringify([{day:3,shift:'B'}]));
     await (await caches.open('mp-integrity')).put('/synthetic-integrity-check', new Response('preserve'));
   });
@@ -57,11 +58,12 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
   expect(state.caches).not.toContain('manpower-v639-r54');
   expect(state.caches).not.toContain('manpower-v639-r55');
   expect(state.caches).not.toContain('manpower-v639-r56');
-  expect(state.worker.cache).toBe('manpower-v639-r58');
+  expect(state.caches).not.toContain('manpower-v639-r58');
+  expect(state.worker.cache).toBe('manpower-v639-r59');
   expect(state.integrity).toBe('preserve');
   const offlineScripts = await page.evaluate(async cacheName => {
     const cache = await caches.open(cacheName);
-    const scripts = ['app-work-diary.js', 'sched-work-hours.js', 'app-announce.js', 'app-team-skills.js', 'app-team-ops-layer.js', 'app-schedule.js', 'schedule.html', 'schedule-compact.css', 'schedule-trends.css', 'schedule-staffing.css'];
+    const scripts = ['app-work-diary.js', 'sched-work-hours.js', 'app-announce.js', 'app-team-skills.js', 'app-team-ops-layer.js', 'app-schedule.js', 'schedule.html', 'schedule-compact.css', 'schedule-premium.css', 'schedule-trends.css', 'schedule-staffing.css'];
     const entries = (await cache.keys()).map(entry => new URL(entry.url).pathname.split('/').pop());
     return scripts.filter(script => !entries.includes(script));
   }, state.worker.cache);

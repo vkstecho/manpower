@@ -1,5 +1,10 @@
 <!-- ── SCHEDULE ── -->
 <div class="tab" id="tab-schedule">
+  <header class="mp-schedule-title">
+    <div><h1 id="mpSchedTitle">Schedule</h1><p id="mpSchedPlant" hidden></p></div>
+    <button type="button" id="mpSchedBuildDesktop" onclick="openScheduleBuilder()" hidden>Auto Create Schedule</button>
+  </header>
+  <div class="mp-schedule-toolbar">
   <div class="sched-toolbar-top">
     <!-- View/Edit: only for Admin/Manager or schedule-permission; hidden for normal members via _updateSchedAdminVisibility -->
     <!-- View/Edit removed: managers always edit schedule directly -->
@@ -12,6 +17,7 @@
       <div class="sched-lbl" id="schedLbl"></div>
       <button class="nav-btn" onclick="moveW(7)" aria-label="Next">›</button>
     </div>
+    <button type="button" id="mpSchedWideRange" onclick="toggleScheduleWideRange()" aria-pressed="false">36 days</button>
     <button id="customRangeBtn" onclick="openCustomRange()" class="act-btn edit" title="Custom date range"
       style="padding:8px 12px;border-radius:10px;font-size:12px;min-height:36px;font-weight:700">🗓️</button>
     <button id="resetRangeBtn" onclick="resetCustomRange()" style="display:none;padding:8px 12px;border-radius:10px;border:1px solid rgba(244,63,94,.4);background:rgba(244,63,94,.08);color:var(--lv);font-size:12px;cursor:pointer;min-height:36px;font-weight:700">✕</button>
@@ -20,17 +26,22 @@
   <div id="schedEditHint" class="sched-edit-hint" style="display:none"></div>
 
   <!-- Manager/Admin actions stay under Schedule tools. -->
+  <div class="mp-schedule-quick-filters" aria-label="Quick filters">
+    <label><span id="mpSchedDepartmentLabel">Department</span><select id="mpSchedDepartment" onchange="setScheduleQuickFilter('section',this.value)"></select></label>
+    <label id="mpSchedMachineField"><span id="mpSchedMachineLabel">Machine</span><select id="mpSchedMachine" onchange="setScheduleQuickFilter('machine',this.value)"></select></label>
+    <button type="button" id="mpSchedFiltersToggle" aria-expanded="false" aria-controls="schedStickyHdr" onclick="toggleSchedulePremiumFilters()">Filters</button>
+  </div>
   <div class="sched-admin-row sched-admin-toolbar" id="schedAdminRow" style="display:none">
     <button type="button" id="schedDailyToolsToggle" class="sched-admin-btn" aria-expanded="false" aria-controls="schedDailyTools" onclick="toggleScheduleDailyTools()">Schedule tools</button>
     <div id="schedDailyTools">
     <button type="button" id="excelBtn" onclick="exportSchedExcel()" class="sched-admin-btn">📥 Download Schedule Excel</button>
     <button type="button" id="schedBuildBtn" onclick="openScheduleBuilder()" class="sched-admin-btn green" aria-label="Auto Create Schedule">📋 Auto Create Schedule</button>
-    <button type="button" id="minManpowerBtn" onclick="openMinManpowerCalc()" class="sched-admin-btn" style="border-color:rgba(249,115,22,.5);color:#fb923c;background:rgba(249,115,22,.08)" aria-label="Minimum Manpower Calculator">🧮 Min Manpower</button>
     <button id="uploadSchedBtn" onclick="openExcelUpload()" class="sched-admin-btn blue">📤 Upload</button>
     <button id="printBtn" onclick="printSched()" class="sched-admin-btn">🖨️ Print</button>
     <div class="sched-more-wrap" id="schedMoreWrap">
       <button type="button" class="sched-admin-btn" id="schedMoreBtn" aria-expanded="false" aria-controls="schedMoreMenu" onclick="toggleSchedMoreMenu()">⋯ More</button>
       <div id="schedMoreMenu" class="sched-more-menu" style="display:none">
+    <button type="button" id="minManpowerBtn" onclick="openMinManpowerCalc()" aria-label="Minimum Manpower Calculator">🧮 Min Manpower</button>
         <button type="button" id="msToggleBtn" onclick="closeSchedMoreMenu();toggleSelectMode()">☑️ Multi-Select</button>
         <button type="button" id="historicalReviewBtn" hidden onclick="closeSchedMoreMenu();openHistoricalOverrideReview()">Historical shift records</button>
         <button type="button" id="empReorderBtn" onclick="closeSchedMoreMenu();openEmpReorderPanel()">↕️ Reorder</button>
@@ -38,6 +49,7 @@
     </div>
     </div>
   </div>
+  </div><!-- /.mp-schedule-toolbar -->
   <div id="customRangeRow" style="display:none"></div>
   <div class="sched-sticky-hdr" id="schedStickyHdr">
     <div class="chips" id="schedFilter">
@@ -55,10 +67,10 @@
     </div>
   </div><!-- end sched-sticky-hdr -->
   <div class="sched-grid-controls">
-    <span id="schedScrollCue" hidden>↔ Swipe or scroll for more dates</span>
     <button type="button" id="schedHoursToggle" aria-controls="schedTbl" aria-pressed="false" onclick="toggleScheduleHours()" hidden>Show hours</button>
   </div>
   <div class="sched-wrap" id="schedWrap" role="region" aria-label="Schedule grid" tabindex="0"><table class="sched-tbl" id="schedTbl" role="grid" aria-label="Shift schedule"></table></div>
+  <span id="schedScrollCue" hidden>↔ Swipe or scroll for more dates</span>
   <details id="schedStaffingKey" hidden></details>
   <details class="sched-shift-key" id="schedShiftKey">
     <summary id="schedShiftKeyLabel">Shift key</summary>
