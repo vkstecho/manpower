@@ -1,10 +1,10 @@
 const {test,expect}=require('@playwright/test');
 test.use({timezoneId:'Asia/Kolkata'});
-for (const scenario of ['control','scoped','offline','unsupported','denied']) {
+for (const scenario of ['control','scoped','offline','rollover','todo','unsupported','denied']) {
  test('real startup flow: '+scenario,async({page,context,baseURL})=>{
   const origin=new URL(baseURL).origin;
   await context.route(url=>url.origin!==origin,r=>r.abort());
-  await page.clock.setFixedTime(new Date('2026-12-29T09:30:00Z'));
+  await page.clock.setFixedTime(new Date(scenario==='rollover'?'2026-12-17T17:30:00Z':'2026-12-29T09:30:00Z'));
   await page.goto('/app.html');
   await page.waitForFunction(()=>navigator.serviceWorker.controller && typeof launchVerifiedRosterSession==='function');
   await page.evaluate(async mode=>{
@@ -27,6 +27,7 @@ for (const scenario of ['control','scoped','offline','unsupported','denied']) {
         const error=new Error('Synthetic scoped read error');error.code=mode==='denied'?'functions/permission-denied':'functions/invalid-argument';
         throw error;
       }
+      if(key==='schedules' && mode==='todo') throw new Error('Synthetic history outage');
       if(key==='schedules') await new Promise(resolve=>setTimeout(resolve,650));
       if(key.startsWith('schedules/')) await new Promise(resolve=>setTimeout(resolve,80));
       return key.startsWith('schedules/') ? months[key.split('/')[1]]||null : data[key]??null;
@@ -51,6 +52,26 @@ for (const scenario of ['control','scoped','offline','unsupported','denied']) {
   const state=await page.evaluate(()=>({ms:Math.round(performance.now()-fixtureStart),calls:fixtureCalls,months:Object.keys(getSchedules()),watches:fixtureWatches}));
   console.log(scenario,JSON.stringify(state));
   expect(state.calls).not.toContain('settings/guestTabs');
+  if(scenario==='rollover'){
+    expect(state.months).toEqual(['2026_12']);
+    expect(state.calls).not.toContain('schedules/2027_01');
+    await page.clock.setFixedTime(new Date('2026-12-17T18:31:00Z'));
+    await page.evaluate(()=>_checkDateRollover());
+    await expect.poll(()=>page.evaluate(()=>fixtureWatches.includes('schedules/2027_01'))).toBe(true);
+    await expect(page.locator('#homeShiftCalendar')).toContainText('B3');
+    await page.evaluate(()=>{_checkDateRollover();_checkDateRollover();});
+    expect(await page.evaluate(()=>fixtureCalls.filter(x=>x==='schedules/2027_01').length)).toBe(1);
+    expect(await page.evaluate(()=>fixtureCalls)).not.toContain('schedules');
+    return;
+  }
+  if(scenario==='todo'){
+    await page.evaluate(()=>{window._verifiedCommercialEntitlement={uid:SESSION.authUid,enabled:false,checkedAt:Date.now()};});
+    await page.locator('#nb-more').click();
+    await page.locator('#navMoreGrid').getByRole('button',{name:/To-Do/}).click();
+    await expect(page.locator('#tab-todo')).toHaveClass(/\bon\b/);
+    expect(await page.evaluate(()=>fixtureCalls)).not.toContain('schedules');
+    return;
+  }
   if(!['offline','scoped'].includes(scenario)){expect(state.calls).toContain('schedules');return;}
   expect(state.calls).not.toContain('schedules');
   expect(state.calls).toEqual(expect.arrayContaining(['schedules/2026_12','schedules/2027_01']));
@@ -59,8 +80,8 @@ for (const scenario of ['control','scoped','offline','unsupported','denied']) {
   expect(state.watches).not.toContain('schedules');
   await expect(page.locator('#homeShiftCalendar')).toContainText('B3');
   if(scenario==='offline'){
-    // Mount the existing My Shift opt-in, without expanding the history scope.
-    await page.evaluate(()=>window.MP_OFFLINE_MY_SHIFT.mount(document.getElementById('homeStats')));
+    await page.locator('#nb-myshift').click();
+    await expect(page.locator('#tab-myshift')).toHaveClass(/\bon\b/);
     await page.getByRole('button',{name:/Save My Shift/}).click();
     await expect(page.getByRole('button',{name:'Remove offline copy'})).toBeVisible();
     await context.setOffline(true);

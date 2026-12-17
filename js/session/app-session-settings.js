@@ -447,7 +447,7 @@ function _setScheduleSidebarWide(on){
 let _startupHistoryNavigation = 0;
 function _goTabDirect(t){
   const request = ++_startupHistoryNavigation;
-  if (t !== 'home' && _needStartupHistory()) {
+  if (!['home','todo','instructions'].includes(t) && _needStartupHistory()) {
     const uid=SESSION.authUid;
     const stillRequested = () => request===_startupHistoryNavigation && uid===SESSION.authUid &&
       uid===window._fbAuth?.currentUser?.uid && !window._mpLoggingOut;
