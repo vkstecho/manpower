@@ -195,13 +195,6 @@ async function buildNav(){
     {id:'team',      ico:'👥', lbl:'टीम',        lblEn:'Team',      roles:['admin','manager']},
   ];
 
-  // ── DYNAMIC GUEST TAB VISIBILITY (admin-controlled via Firebase) ──
-  let guestVisibility = {};
-  try {
-    const gv = await fbGet('settings/guestTabs');
-    if(gv) guestVisibility = gv;
-  } catch(e){}
-
   // Determine effective role for nav
   // Pending Team Member: only Home (own shift) + To-Do (+ Learn header always on)
   // Elevated members (schedule/leave/reports) must never get pending_member nav (missing Schedule)
@@ -241,6 +234,12 @@ async function buildNav(){
   } else if(effectiveRole === 'worker'){
     tabs = ALL_TABS.filter(t => t.roles.includes('worker'));
   } else {
+    // Fetch admin-controlled tab settings only for the effective Guest role.
+    let guestVisibility = {};
+    try {
+      const gv = await fbGet('settings/guestTabs');
+      if(gv) guestVisibility = gv;
+    } catch(e){}
     // Guest: show tabs admin has enabled + always show todo
     tabs = ALL_TABS.filter(t => {
       if(t.id === 'todo') return true;

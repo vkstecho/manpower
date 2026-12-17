@@ -177,8 +177,8 @@
     window._fbSeedRosterListeners = data => {
       const uid = verifiedUser()?.uid;
       seeds.clear();
-      if (uid) for (const [branch,value] of Object.entries(data)) {
-        seeds.set(JSON.stringify([uid,[branch]]),{value:JSON.stringify(value),at:Date.now()});
+      if (uid) for (const [path,value] of Object.entries(data)) {
+        seeds.set(JSON.stringify([uid,path.split('/')]),{value:JSON.stringify(value),at:Date.now()});
       }
     };
 
