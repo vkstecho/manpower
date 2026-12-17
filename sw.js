@@ -65,7 +65,7 @@ const PRECACHE = [
   './js/team/app-team-import.js?v=5100',
   './js/team/app-team-print.js?v=6.39-r54',
 './js/schedule/sched-offline-queue.js?v=6.39-r54',
-  './js/config/firebase-init.js?v=6.39-r64',
+  './js/config/firebase-init.js?v=6.39-r64trace',
   './js/commercial/mp-commercial.js?v=6.39-r54',
   './js/core/polyfill.js',
   './js/config/config.js?v=6.39-r54',

@@ -4,6 +4,38 @@
   import { getAuth, connectAuthEmulator, signInWithCustomToken, signInAnonymously, signOut, onAuthStateChanged, signInWithPhoneNumber, RecaptchaVerifier } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
   import { getFunctions, connectFunctionsEmulator, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js";
 
+  // Local, opt-in startup diagnostics on this protected branch only. No telemetry.
+  const startupDebug = location.hostname === 'manpower-git-review-r64-startup-rollover-vkstechos-projects.vercel.app' &&
+    new URLSearchParams(location.search).get('startupTrace') === '1';
+  const trace= startupDebug ? [] : null;
+  let traceDone=false;
+  const time=()=>Math.round(performance.now());
+  const record=(label,meta={})=>{
+    if(trace && !traceDone && trace.length<35)trace.push({label,at:time(),...meta});
+  };
+  if(trace){
+    record('firebase_module');
+    const observer=new MutationObserver(()=>{
+      const entry = document.querySelector('#tab-home.on #mpDailyCoverageTitle');
+      const nav = document.querySelector('#pc-nb-schedule,#nb-schedule');
+      if(!entry?.getClientRects().length || !nav || traceDone)return;
+      record('home_populated');
+      traceDone=true;
+      observer.disconnect();
+      const panel=document.createElement('details');
+      panel.id='mp-startup-diagnostic';
+      const label=document.createElement('summary');
+      label.textContent='Startup timing (this browser only)';
+      const content=document.createElement('pre');
+      content.textContent=JSON.stringify(trace,null,2);
+      panel.append(label,content);
+      panel.style.cssText='position:fixed;right:8px;bottom:8px;max-width:94vw;max-height:70vh;overflow:auto;z-index:9999;padding:8px;background:white;color:#111;border:1px solid #aaa';
+      document.body.append(panel);
+    });
+    observer.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style']});
+    setTimeout(()=>observer.disconnect(),20000);
+  }
+
   const firebaseConfig = window.MP_FIREBASE_CONFIG;
 
   try{
@@ -51,6 +83,7 @@
     }
     // Firebase's default persistence restores IndexedDB before falling back to browser storage.
     const authReady = auth.authStateReady();
+    if(trace) { record("auth_wait"); void authReady.then(()=>record("auth_restored"),()=>record("auth_failed")); }
     window._fbAuthStateReady = () => authReady;
     const verifiedUser = () => {
       const user = auth.currentUser;
@@ -321,11 +354,19 @@
       const timeout=longRunningCallables.has(name)?115000:['writeEmployee','saveShiftBatch'].includes(name)?25000:undefined;
       if (!callables.has(key)) callables.set(key,httpsCallable(functionsFor(region),name,
         timeout ? {timeout} : undefined));
+      const track=trace && !traceDone && ['getMyRosterIdentity','readRosterData','getMyCommercialEntitlement'].includes(name);
+      const start=track?time():0;
+      const paths=track&&name==='readRosterData'?(data?.paths ?? (data?.path?[data.path]:[])):[];
+      const scopedSchedule=paths.find(path=>path[0]==='schedules');
+      const info=track?{region,paths:paths.length,schedules:scopedSchedule?(scopedSchedule.length===1?'root':'month'):'none'}:null;
+      if(track)record(name+'_start',info);
       try {
         const result = await callables.get(key)(data || {});
         if (uid !== auth.currentUser?.uid) throw new Error('Firebase account changed');
+        if(track)record(name+'_end',{...info,ms:time()-start,status:'ok'});
         return result.data;
       } catch (error) {
+        if(track)record(name+'_end',{...info,ms:time()-start,status:['functions/resource-exhausted','functions/permission-denied','functions/invalid-argument','functions/unavailable','functions/deadline-exceeded','functions/unimplemented'].includes(error?.code)?error.code:'other_failure'});
         if (uid && uid === auth.currentUser?.uid && error.code === 'functions/permission-denied' &&
             /session is locked or expired/i.test(error.message || '')) {
           document.dispatchEvent(new CustomEvent('mp-firebase-revoked',{detail:{uid}}));
