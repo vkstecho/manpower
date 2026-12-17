@@ -9,7 +9,7 @@ importScripts('/js/notifications/push-shared.js?v=6.39-r54');
    - Keeps mp-integrity cache (session token) across version bumps
 */
 const SW_VERSION = '6.39';
-const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r60';
+const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r61';
 const KEEP_CACHES = new Set([CACHE, 'mp-integrity']);
 
 const PRECACHE = [
@@ -25,12 +25,12 @@ const PRECACHE = [
   './css/app.css?v=6.39-r54',
   './css/auth-contrast-r38.css?v=6.39-r54',
   './css/launch.css',
-'./js/core/app.js?v=6.39-r60',
+'./js/core/app.js?v=6.39-r61',
   './js/notifications/push-shared.js?v=6.39-r54',
   './js/notifications/push-client.js?v=6.39-r54',
-  './js/core/app-core.js?v=6.39-r59',
+  './js/core/app-core.js?v=6.39-r61',
   './js/core/form-actions.js?v=6.39-r54',
-  './js/auth/app-login.js?v=6.39-r54',
+  './js/auth/app-login.js?v=6.39-r61',
   './js/auth/app-login-device.js?v=6.39-r54',
   './js/auth/app-session-auth.js?v=6.39-r54',
   './js/schedule/sched-work-hours.js?v=6.39-r54',
@@ -38,13 +38,13 @@ const PRECACHE = [
   './js/session/app-work-diary.js?v=6.39-r60',
   './js/team/app-team-ops-layer.js?v=6.39-r60',
   './js/team/app-team-skills.js?v=5014',
-  './js/session/app-session-nav.js?v=6.39-r60',
+  './js/session/app-session-nav.js?v=6.39-r61',
   './js/session/app-session-settings-shift.js?v=6.39-r54',
   './js/session/app-session-settings-profile.js?v=6.39-r54',
   './js/session/app-session-settings-security.js?v=6.39-r60',
   './js/session/app-session-settings.js?v=6.39-r60',
   './js/session/app-account-backup.js?v=6.39-r54',
-  './js/session/app-session-home.js?v=6.39-r60',
+  './js/session/app-session-home.js?v=6.39-r61',
   './js/session/pay-gate.js?v=6.39-r54',
   './js/session/pay-trial.js?v=6.39-r54',
   './js/session/pay-admin.js?v=6.39-r54',
@@ -116,6 +116,8 @@ const PRECACHE = [
   './js/config/firebase.local.js',
   './css/home-pending-premium.css?v=6.39-r60',
   './css/manager-premium.css?v=6.39-r60',
+  './css/offline-my-shift.css?v=6.39-r61',
+  './js/session/offline-my-shift.js?v=6.39-r61',
   './css/launch-premium.css',
   './assets/launch/schedule-phone-r59-en.webp',
   './assets/launch/schedule-desktop-r59-en.webp',

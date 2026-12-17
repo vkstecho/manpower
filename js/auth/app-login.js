@@ -724,12 +724,23 @@ async function launchVerifiedRosterSession(mobile, expectedEmployeeId = null, re
   const fullPhone = _registrationPhone(mobile);
   mobile = _registrationPhoneKey(fullPhone);
   if (!user || user.isAnonymous || !fullPhone || user.phoneNumber !== fullPhone) return false;
-  const identity = await window._fbCall('getMyRosterIdentity',{includeDetails:true});
-  if (identity.uid !== user.uid || window._fbAuth?.currentUser?.uid !== user.uid ||
-      (expectedEmployeeId && identity.employeeId !== expectedEmployeeId)) return false;
+  let identity;
+  try {
+    identity = await window._fbCall('getMyRosterIdentity',{includeDetails:true});
+  } catch (error) {
+    if(['functions/permission-denied','functions/unauthenticated','functions/not-found'].includes(error?.code))window.MP_OFFLINE_MY_SHIFT?.invalidate();
+    throw error;
+  }
+  if (identity?.uid !== user.uid || window._fbAuth?.currentUser?.uid !== user.uid ||
+      (expectedEmployeeId && identity.employeeId !== expectedEmployeeId)) {
+    window.MP_OFFLINE_MY_SHIFT?.invalidate(); return false;
+  }
   if (recoveryUid && (identity.uid !== recoveryUid || !identity.manager || identity.admin)) return false;
-  if (identity.admin) return _launchAsHardAdmin(fullPhone, identity.uid, restoring);
-  if (!identity.employeeId) return false;
+  if (identity.admin) {
+    window.MP_OFFLINE_MY_SHIFT?.invalidate();
+    return _launchAsHardAdmin(fullPhone, identity.uid, restoring);
+  }
+  if (!identity.employeeId) {window.MP_OFFLINE_MY_SHIFT?.invalidate();return false;}
   const [employee, profiles] = Object.hasOwn(identity,'employee') ? [identity.employee, identity.profiles] : await Promise.all([
     _mpFbGet('employees/' + identity.employeeId),
     window._fbCall('getMyOwnedProfiles')
@@ -743,7 +754,9 @@ async function launchVerifiedRosterSession(mobile, expectedEmployeeId = null, re
   if (profile?.profileUpdatedAt) for (const field of ['name','dob','joiningDate','salary','monthlySalary','woff','designation','sec','mc','machine','resp','responsibility','photoUrl']) {
     if (Object.hasOwn(profile,field)) profileValues[field] = profile[field];
   }
-  if (window._fbAuth?.currentUser?.uid !== user.uid || !employee || profile?.forceFreshLogin || ['removed','revoked','left','left_team'].includes(profile?.status)) return false;
+  if (window._fbAuth?.currentUser?.uid !== user.uid || !employee || profile?.forceFreshLogin || ['removed','revoked','left','left_team'].includes(profile?.status)) {
+    window.MP_OFFLINE_MY_SHIFT?.invalidate(); return false;
+  }
   _launchAsNewUser({
     ...profile, profileKey, profileValues, name: profileValues.name || employee.name, mobile: fullPhone || '',
     company: employee.companyLabel || profile?.company || employee.companyId,
@@ -754,6 +767,14 @@ async function launchVerifiedRosterSession(mobile, expectedEmployeeId = null, re
     joinRequestPending: identity.independent && profile?.status === 'pending'
   });
   if (SESSION.joinRequestPending) _watchApprovalStatus(mobile);
+  if(identity.independent||profile?.status==='pending')window.MP_OFFLINE_MY_SHIFT?.invalidate();
+  else if(window.MP_OFFLINE_MY_SHIFT){
+    try{
+      if(typeof getDeviceId==='function')getDeviceId();
+      window.MP_OFFLINE_MY_SHIFT.verified({uid:identity.uid,phone:fullPhone,employee:identity.employeeId,
+        company:identity.companyKey,role:identity.manager?'manager':'member'});
+    }catch(_){}
+  }
   return true;
 }
 
