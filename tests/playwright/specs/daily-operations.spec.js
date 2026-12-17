@@ -438,3 +438,39 @@ test('fixed Schedule ranges disable week navigation and clear back to a movable 
   await next.click();
   expect(await page.evaluate(()=>schedOff)).toBe(7);
 });
+
+test('the Schedule Hours clock stays visible in compact weeks and cross-month ranges',async({page,baseURL})=>{
+  await openFixture(page,baseURL,'manager',1440);
+  await page.evaluate(()=>{
+    const get=getShiftConfigSync;
+    window.getShiftConfigSync=(...args)=>({...get(...args),timeLegendEnabled:true});
+    goToFixtureTab('schedule');
+  });
+  const hours=page.locator('#schedTbl th.sched-hrs-th');
+  const setDates=async(from,to)=>{
+    await page.locator('#customRangeBtn').click();
+    await page.locator('#customDateFrom').fill(from);
+    await page.locator('#customDateTo').fill(to);
+    await page.locator('#customRangeApplyBtn').click();
+  };
+  await setDates('2026-12-17','2026-12-23');
+  await expect(page.locator('#schedTbl')).toHaveClass(/mp-single-month-week/);
+  await expect(page.locator('#schedTbl .sched-month-row')).toBeHidden();
+  await expect(hours).toBeVisible({timeout:3000});
+  await expect(hours).toHaveAccessibleName('Total worked hours');
+  expect(await hours.evaluate(e=>Math.round(e.getBoundingClientRect().right))).toBe(await page.locator('#schedTbl').evaluate(e=>Math.round(e.getBoundingClientRect().right)));
+  await setDates('2026-12-31','2027-01-02');
+  await expect(page.locator('#schedTbl .sched-month-row')).toBeVisible();
+  await expect(hours).toBeVisible();
+  await expect(hours).toHaveAccessibleName('Total worked hours');
+  await page.setViewportSize({width:390,height:850});
+  await setDates('2026-12-17','2026-12-23');
+  await expect(hours).toHaveCount(0);
+  await page.locator('#schedHoursToggle').click();
+  await expect(hours).toBeVisible();
+  const wrap=page.locator('#schedWrap');
+  await wrap.evaluate(node=>{node.scrollLeft=node.scrollWidth;});
+  await expect(hours).toBeInViewport();
+  await page.locator('#schedHoursToggle').click();
+  await expect(hours).toHaveCount(0);
+});

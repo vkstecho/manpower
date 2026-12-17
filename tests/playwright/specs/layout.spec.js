@@ -321,7 +321,7 @@ for (const width of [390,768,1440]) {
           const dates=t.querySelectorAll('th.sched-date-th');
           const bar=document.querySelector('#multiSelectBar');
           _positionMultiSelectBar(bar);
-          const clockVisible=!!clock&&visible(clock.querySelector('span'));
+          const clockVisible=!!clock&&visible(clock.querySelector('svg'));
           bar.style.display='none';
           return {scrollable:w.scrollWidth>w.clientWidth,months:t.querySelectorAll('.sched-month-label').length,
             clockVisible,edges:frozen.every(cell=>{
