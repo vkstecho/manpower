@@ -1,0 +1,132 @@
+/* Daily work screens. Match the schedule's contrast and touch targets without changing shared navigation. */
+@media screen {
+  #tab-diary .wd-heading {
+    flex-wrap: wrap;
+    column-gap: 16px;
+    row-gap: 6px;
+    padding-block: max(6px, env(safe-area-inset-top, 0px)) 6px;
+    background: var(--panel);
+  }
+  #tab-diary .wd-heading h1 { font-size: clamp(20px, 2.2vw, 26px); }
+  #tab-diary .wd-mode-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+    flex: 0 0 min(100%, 19rem);
+    width: min(100%, 19rem);
+    min-width: min(100%, 19rem);
+    padding: 2px;
+    border: 1px solid var(--border2);
+    border-radius: 12px;
+    background: var(--bg2);
+  }
+  #tab-diary .wd-mode-btn { min-height: 44px; min-width: 0; padding-inline: 5px; font-size: 14px; }
+  #tab-diary .wd-mode-btn:not(.active) { background: transparent; color: var(--text); }
+  #tab-diary :is(#wdDate, .wd-block-head input[type="time"], #wnTitle, #wcDate, #wcTime, #wcRemind) {
+    box-sizing: border-box;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  #tab-diary .wd-date-tools { flex: 1 1 auto; }
+  #tab-diary .wd-date-tools #wdDate { flex: 1 1 9rem; inline-size: 9rem; max-inline-size: 13rem; }
+  #tab-diary .wd-diary-tools { flex: 1 1 29rem; gap: 5px 14px; min-width: 0; margin: 0; }
+  #tab-diary .wd-diary-tools :is(.wd-actions, .wd-date-tools) { gap: 4px 5px; }
+  #tab-diary :is(.wd-diary-tools, .wn-editor-tools, .wn-format-tools, .wn-editor-footer, .wd-block-head) :is(button, summary) { min-height: 44px; min-width: 44px; }
+  #tab-diary .wd-diary-tools .wd-actions :is(button, summary) { padding-inline: 6px; }
+  #tab-diary .wd-page-meta {
+    gap: 4px 12px;
+    margin-block: 3px 6px;
+    padding: 7px 9px;
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    background: var(--panel);
+  }
+  #tab-diary .wd-entry-date time { font-size: 16px; }
+  #tab-diary :is(#wdDay, .wd-shift, #wdStatus, .wd-slot-label, #wnStatus, #wcStatus, label > span) { font-size: 13px; line-height: 1.45; }
+  #tab-diary :is(.wd-note-body, .wd-block-notes) { font-size: 16px; line-height: 1.55; }
+  #tab-diary .wd-block-head { align-items: end; }
+  #tab-diary .wd-block-head .wd-remove { align-self: end; }
+  #tab-diary .wd-editor {
+    border-color: var(--border2);
+    border-radius: 12px;
+    box-shadow: 0 5px 15px rgba(10, 35, 62, .06);
+  }
+  #tab-diary .wn-editor-footer { padding-block-start: 6px; border-block-start: 1px solid var(--border2); gap: 5px; }
+  #tab-diary .wn-editor-footer #wnStatus { flex: 1 1 100%; }
+  #tab-diary #wcList { margin-block-start: 9px; }
+  #tab-diary #wcList .wc-item { padding-block: 10px; }
+  #tab-diary #wcList .wc-item-time time { font-size: 13px; }
+  #tab-todo .todo-header-row { padding-block: 5px 10px; }
+  #tab-todo .todo-add-btn { min-height: 44px; font: 700 14px/1.35 var(--ui-font, sans-serif); align-items: center; }
+  #tab-todo #todoFilter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px 14px;
+    padding: 10px;
+    margin-block: 10px;
+    border: 1px solid var(--border2);
+    border-radius: 12px;
+    background: var(--panel);
+    overflow: visible;
+  }
+  #tab-todo .mp-todo-filter-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+  #tab-todo .mp-todo-filter-label { font: 700 13px/1.4 var(--ui-font, sans-serif); color: var(--ui-secondary, var(--muted2)); margin-inline-end: 4px; }
+  #tab-todo #todoFilter .chip { min-height: 44px; padding-inline: 8px; font: 700 13px/1.2 var(--ui-font, sans-serif); }
+  #tab-todo .todo-stat-lbl { font-size: 13px; }
+  #tab-todo .todo-card { border-radius: 13px; border-color: var(--border2); box-shadow: 0 2px 9px rgba(10, 35, 62, .06); }
+  #tab-todo .todo-card.done-card { opacity: 1; }
+  #tab-todo .todo-title { font: 750 17px/1.35 var(--ui-font, sans-serif); overflow-wrap: anywhere; }
+  #tab-todo .todo-desc { font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+  #tab-todo .todo-check { box-sizing: border-box; width: 44px; min-height: 44px; flex: 0 0 44px; font: 800 17px/1 var(--ui-font, sans-serif); }
+  #tab-todo .todo-check:focus-visible { outline: 2px solid var(--ui-action, var(--m1)); outline-offset: 3px; }
+  #tab-todo .todo-actions .act-btn { min-height: 44px; }
+  #tab-todo .todo-meta-row { gap: 6px; }
+  #tab-todo .todo-meta-row span, #tab-todo .mp-todo-byline { font-size: 13px; overflow-wrap: anywhere; }
+  #tab-todo .todo-meta-row .todo-priority, #tab-todo .todo-meta-row .todo-due { color: var(--text); }
+  #tab-todo .mp-todo-empty {
+    text-align: center;
+    background: var(--panel);
+    border: 1px dashed var(--border2);
+    border-radius: 13px;
+    padding: 20px 12px;
+  }
+  #tab-todo .mp-todo-empty p { font-size: 15px; margin: 0; }
+  #tab-todo .mp-todo-empty button {
+    min-height: 44px;
+    margin-block-start: 10px;
+    padding: 6px 14px;
+    border: 1px solid var(--ui-action-border, var(--border2));
+    border-radius: 9px;
+    background: var(--ui-action-bg, var(--card));
+    color: var(--ui-action, var(--text));
+    font: 750 14px/1.3 var(--ui-font, sans-serif);
+  }
+  #shiftHandoverForm .mp-ho-head { background: var(--panel); padding: max(10px, env(safe-area-inset-top, 0px)) 12px 10px; }
+  #shiftHandoverForm .mp-ho-title { min-width: min(100%, 9rem); flex: 1 1 auto; }
+  #shiftHandoverForm .mp-ho-title h1 { margin: 0; font: 800 20px/1.25 var(--ui-font, sans-serif); color: var(--text); }
+  #shiftHandoverForm .mp-ho-title p { margin: 3px 0 0; font-size: 13px; color: var(--ui-secondary, var(--muted2)); }
+  #shiftHandoverForm .mp-ho-head button { min-height: 44px; }
+  #shiftHandoverForm .mp-ho-body { min-height: 0; width: min(100%, 58rem); align-self: center; box-sizing: border-box; }
+  #shiftHandoverForm .mp-ho-context { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 9rem),1fr)); gap: 6px 10px; margin: 0 0 12px; padding: 11px; border: 1px solid var(--border2); border-radius: 11px; background: var(--panel); }
+  #shiftHandoverForm .mp-ho-context > div { min-width: 0; overflow-wrap: anywhere; }
+  #shiftHandoverForm .mp-ho-context dt { color: var(--ui-secondary, var(--muted2)); font-size: 13px; font-weight: 700; }
+  #shiftHandoverForm .mp-ho-context dd { margin: 1px 0 0; font-size: 15px; font-weight: 750; }
+  #shiftHandoverForm .mp-ho-context .mp-ho-incoming { grid-column: 1 / -1; border-block-start: 1px solid var(--border2); padding-block-start: 6px; }
+  #shiftHandoverForm .mp-ho-field-label { display: block; font-size: 14px; font-weight: 750; color: var(--text); }
+  #shiftHandoverForm #hoPhoto { display: block; max-width: 100%; margin-block-start: 6px; font: inherit; }
+  #shiftHandoverForm #hoPhoto::file-selector-button { min-height: 44px; padding-inline: 9px; border: 1px solid var(--border2); border-radius: 8px; background: var(--panel); color: var(--text); }
+  #shiftHandoverForm .mp-ho-footer { width: min(100%,58rem); margin-inline: auto; box-sizing: border-box; padding-block-end: max(12px, env(safe-area-inset-bottom,0px)); }
+  #shiftHandoverForm #hoSubmit { min-height: 44px; line-height: 1.35; }
+}
+@media screen and (max-width: 420px) {
+  #tab-diary .wd-mode-bar { flex-basis: 100%; width: 100%; min-width: 100%; }
+  #tab-diary .wd-heading { padding-inline: 7px; }
+  #tab-diary .wd-diary-tools, #tab-diary .wd-diary-tools .wd-date-tools { flex-basis: 100%; }
+  #tab-diary .wd-diary-tools #wdDate { flex-basis: 6.5rem; }
+  #shiftHandoverForm .mp-ho-head { gap: 5px; }
+}
+@media screen and (max-width: 360px) {
+  #tab-diary .wd-diary-tools .wd-actions { column-gap: 3px; }
+  #tab-diary .wd-diary-tools .wd-actions :is(button, summary) { padding-inline: 4px; }
+  #tab-todo #todoFilter { padding: 7px; }
+}

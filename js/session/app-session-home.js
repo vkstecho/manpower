@@ -63,10 +63,26 @@ function _renderHomeDailyPriorities(emps, coverageRows, loading, scheduleRecorde
   const admin=isAdmin(), manager=isMgr();
   if(!user?.uid || user.isAnonymous || SESSION.authUid!==user.uid || (!admin && !SESSION.rosterLinked) || isPendingMember()){
     host.replaceChildren();
+    const title=document.getElementById('mpHomeManagerTitle');
+    if(title) title.hidden=true;
+    document.getElementById('homeDateLbl')?.classList.remove('mp-home-manager-date');
+    host.classList.remove('mp-home-manager-priorities');
     return;
   }
   const view=String(SESSION.viewCompanyId||'ALL');
   const scopedView=!admin||view.toUpperCase()!=='ALL';
+  // Manager-only shell polish. Keep the live date element so existing refreshes
+  // and hooks continue to update the same node.
+  const date=document.getElementById('homeDateLbl');
+  let title=document.getElementById('mpHomeManagerTitle');
+  if(date && manager && !admin && !title){
+    title=document.createElement('h1');
+    title.id='mpHomeManagerTitle';
+    date.before(title);
+  }
+  if(title){ title.hidden=!manager||admin; title.textContent=L('होम','Home'); }
+  date?.classList.toggle('mp-home-manager-date',manager&&!admin);
+  host.classList.toggle('mp-home-manager-priorities',manager&&!admin);
   const cards=[];
   const button=(action,label)=>`<button type="button" data-daily-action="${action}" class="mp-daily-action">${label}</button>`;
   if(admin||manager){
@@ -85,7 +101,7 @@ function _renderHomeDailyPriorities(emps, coverageRows, loading, scheduleRecorde
           if(review.length) line+=`<div><strong>${L('समीक्षा आवश्यक: ','Needs review: ')}${review.length}</strong><ul>${review.slice(0,3).map(row=>`<li>${escHtml(row.machine)} · ${escHtml(row.label)}: ${row.status==='unplanned'?L('शिफ्ट तय नहीं','No confirmed shifts'):L('खाली सेल जाँचें','Review unfilled cells')}</li>`).join('')}</ul></div>`;
         }
       }
-      cards.push(`<section class="mp-daily-card" aria-labelledby="mpDailyCoverageTitle"><h2 id="mpDailyCoverageTitle">${L('आज का स्टाफ़ कवरेज','Today’s coverage')}</h2><div>${line}</div>${button('schedule',L('अनुसूची देखें','View schedule'))}</section>`);
+      cards.push(`<section class="mp-daily-card mp-home-coverage" aria-labelledby="mpDailyCoverageTitle"><h2 id="mpDailyCoverageTitle">${L('आज का स्टाफ़ कवरेज','Today’s coverage')}</h2><div>${line}</div>${button('schedule',L('अनुसूची देखें','View schedule'))}</section>`);
     }
     // Pending is the action queue. Home summarizes only the cached leave and
     // report cards, keeping the selected-company filter for an Admin on Home.
@@ -93,20 +109,19 @@ function _renderHomeDailyPriorities(emps, coverageRows, loading, scheduleRecorde
     const matchesIds=(...keys)=>keys.some(id=>id!=null&&ids?.has(String(id)));
     const leaveRows=window._pendingCachedLeaves?.();
     const reportRows=window._pendingCachedReports?.();
-    const counts=[];
-    if(leaveRows){
-      const n=(ids?leaveRows.filter(row=>matchesIds(row.empId,row.empObjId)):leaveRows).length;
-      counts.push(`${n} ${L('छुट्टी अनुरोध',n===1?'leave request':'leave requests')}`);
-    }
-    if(reportRows){
-      const n=(ids?reportRows.filter(row=>matchesIds(row.aboutId,row.empId,row.empObjId) ||
-        (!row.aboutId||row.aboutId==='all')&&matchesIds(row.reportedById)):reportRows).length;
-      counts.push(`${n} ${L('रिपोर्ट',n===1?'report':'reports')}`);
-    }
-    cards.push(`<section class="mp-daily-card" aria-labelledby="mpDailyDecisionTitle"><h2 id="mpDailyDecisionTitle">${L('लंबित छुट्टी और रिपोर्ट','Pending leave and reports')}</h2><div>${counts.length?counts.join(' · '):L('अनुरोध लोड हो रहे हैं।','Loading requests.')}</div><div>${L('शिफ्ट बदलाव और अन्य मंज़ूरियों के लिए लंबित अनुरोध खोलें।','Open Pending for shift changes and other approvals.')}</div>${button('pending',L('लंबित अनुरोध देखें','Open Pending'))}</section>`);
+    const leaveCount=leaveRows?(ids?leaveRows.filter(row=>matchesIds(row.empId,row.empObjId)):leaveRows).length:null;
+    const reportCount=reportRows?(ids?reportRows.filter(row=>matchesIds(row.aboutId,row.empId,row.empObjId) ||
+      (!row.aboutId||row.aboutId==='all')&&matchesIds(row.reportedById)):reportRows).length:null;
+    const leaveLabel=leaveCount==null ? L('छुट्टी के अनुरोध लोड हो रहे हैं','Leave requests loading')
+      : `${leaveCount} ${L('छुट्टी अनुरोध',leaveCount===1?'leave request':'leave requests')}`;
+    const reportLabel=reportCount==null ? L('रिपोर्ट लोड हो रही हैं','Reports loading')
+      : `${reportCount} ${L('रिपोर्ट',reportCount===1?'report':'reports')}`;
+    // Never add the shift-change/team-join queues to this subtotal: those are
+    // only read on Pending. They may be nonempty even when both numbers are zero.
+    cards.push(`<section class="mp-daily-card mp-home-decisions" aria-labelledby="mpDailyDecisionTitle"><h2 id="mpDailyDecisionTitle">${L('लंबित छुट्टी और रिपोर्ट','Pending leave and reports')}</h2><div class="mp-home-decision-counts"><span>${leaveLabel}</span><span class="mp-home-count-separator" aria-hidden="true"> · </span><span>${reportLabel}</span></div><p class="mp-home-card-detail">${L('शिफ्ट बदलाव और अन्य मंज़ूरियों के लिए लंबित अनुरोध खोलें।','Open Pending for shift changes and other approvals.')}</p>${button('pending',L('लंबित अनुरोध देखें','Open Pending'))}</section>`);
   }
   if(myEmp()?.id && window.MP_OPS?.isFeatureOn('shiftHandover') && typeof window.openHandoverHistory==='function'){
-    cards.push(`<section class="mp-daily-card" aria-labelledby="mpDailyHandoverTitle"><h2 id="mpDailyHandoverTitle">${L('शिफ्ट हैंडओवर','Shift handover')}</h2><div>${L('पिछली शिफ्ट से मिले नोट और अपने भेजे गए नोट देखें।','Review notes sent to you by the previous shift and notes you’ve sent.')}</div>${button('handover',L('मेरे हैंडओवर देखें','View my handovers'))}</section>`);
+    cards.push(`<section class="mp-daily-card mp-home-handover" aria-labelledby="mpDailyHandoverTitle"><h2 id="mpDailyHandoverTitle">${L('शिफ्ट हैंडओवर','Shift handover')}</h2><div>${L('पिछली शिफ्ट से मिले नोट और अपने भेजे गए नोट देखें।','Review notes sent to you by the previous shift and notes you’ve sent.')}</div>${button('handover',L('मेरे हैंडओवर देखें','View my handovers'))}</section>`);
   }
   const markup=cards.join('');
   if(host.innerHTML!==markup) host.innerHTML=markup;
@@ -1638,9 +1653,9 @@ function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColo
   <div id="myShiftDlPanel"></div>
   <div class="ms-cal-wrap">
     <div class="ms-cal-nav">
-      <button type="button" class="ms-nav-btn" onclick="_myShiftMonth=new Date(${y},${m}-1,1);renderMyShift()">‹</button>
+      <button type="button" class="ms-nav-btn" aria-label="${L('पिछला महीना','Previous month')}" onclick="_myShiftMonth=new Date(${y},${m}-1,1);renderMyShift()">‹</button>
       <div class="ms-cal-title">${monthName}</div>
-      <button type="button" class="ms-nav-btn" onclick="_myShiftMonth=new Date(${y},${m}+1,1);renderMyShift()">›</button>
+      <button type="button" class="ms-nav-btn" aria-label="${L('अगला महीना','Next month')}" onclick="_myShiftMonth=new Date(${y},${m}+1,1);renderMyShift()">›</button>
     </div>
     <div class="ms-weekdays">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(x=>'<div>'+x+'</div>').join('')}</div>
     <div class="ms-grid">${cells}</div>${monthHrsBar||""}
@@ -1654,6 +1669,11 @@ function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColo
     ${mates.length?mates.slice(0,30).map(emp=>`<div class="ms-mate-chip"><b>${escHtml(emp.name||'')}</b><span>${escHtml(emp.mc||emp.sec||'')}</span></div>`).join('')
       :`<div style="font-size:13px;color:var(--muted2);padding:8px">${L('आज आपकी shift पर कोई mate नहीं','No shift mates for your shift today')}</div>`}
   </div>`;
+
+  if(document.body.classList.contains('mp-premium-manager')){
+    const cal=el.querySelector('.ms-cal-wrap'), actions=el.querySelector('.ms-dl-bar'), panel=el.querySelector('#myShiftDlPanel');
+    if(cal&&actions&&panel) cal.after(actions,panel);
+  }
 
   // Manager: select team member + their monthly calendar (edits → schedule + WhatsApp)
   try{

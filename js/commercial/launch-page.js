@@ -60,10 +60,11 @@
     const hero=document.querySelector('[data-shot]');
     const display=id('feature-img');
     for(const [img,key] of [[hero,'shift'],[display,feature]]) {
-      const source='assets/launch/'+key+'-'+lang+'.webp';
+      const source='assets/launch/'+(key==='shift'?'schedule-desktop-r59':key)+'-'+lang+'.webp';
       if(img.getAttribute('src')!==source) img.src=source;
       img.alt=t(...descriptions[key])+t(' · Synthetic demo data',' · काल्पनिक डेमो डेटा');
     }
+    id('hero-mobile-shot').srcset='assets/launch/schedule-phone-r59-'+lang+'.webp';
   }
   const description = document.querySelector('meta[name="description"]').content;
   function renderMetadata() {
@@ -97,6 +98,9 @@
     id('refund').hidden=!refund;id('refund-policy').textContent=refund;
     id('analytics-choice').hidden=!catalogueData?.analyticsId;
     renderFeature();renderPlans(contact);videos.setOffer(offer);
+    const publishedVideos=Object.keys(offer).some(key=>/^video(?:Short|Long)Url(?:Hi)?$/.test(key)&&catalogue.httpsURL(offer[key]));
+    id('mp-landing-videos').hidden=!publishedVideos;
+    id('published-video-intro').hidden=!publishedVideos;
   }
   id('language').addEventListener('click',()=>{
     lang=t('hi','en');

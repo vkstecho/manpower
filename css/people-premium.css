@@ -1,0 +1,77 @@
+/* Manager tools: restrained action hierarchy and readable team records. */
+:is(#tab-team,#tab-leave,#tab-reports) .page-sub {
+  color:var(--ui-secondary,var(--muted2)); font-size:14px; line-height:1.5;
+  margin:4px 0 14px; max-width:70ch;
+}
+:is(#tab-team,#tab-leave,#tab-reports) .people-actions {
+  display:flex; align-items:stretch; flex-wrap:wrap; gap:8px; margin:0 0 12px;
+}
+:is(#tab-team,#tab-leave,#tab-reports) .people-actions > button {
+  min-height:44px; max-width:100%; min-width:0; flex:0 1 auto; justify-content:center;
+  margin:0; padding:9px 13px; text-align:center; white-space:normal;
+  font-size:14px; line-height:1.3; border-radius:9px;
+}
+:is(#tab-team,#tab-leave,#tab-reports) .people-actions .action-primary {
+  background:#9a3412!important; color:#fff!important; -webkit-text-fill-color:currentColor!important;
+  border:1px solid #9a3412!important; box-shadow:none;
+}
+:is(#tab-team,#tab-leave,#tab-reports) .people-actions .action-primary > span {
+  color:inherit!important; -webkit-text-fill-color:currentColor!important;
+}
+body #tab-reports .people-actions #impInfoBtn,
+body :is(#tab-team,#tab-leave,#tab-reports) .people-actions .action-secondary {
+  background:var(--card2)!important; color:var(--text)!important; -webkit-text-fill-color:currentColor!important;
+  border:1px solid var(--border2)!important; box-shadow:none;
+}
+#tab-team .people-actions .action-secondary[aria-pressed="true"] {
+  background:var(--ui-action-bg,var(--card2))!important;
+  color:var(--ui-action,var(--text))!important; border-color:currentColor!important;
+}
+:is(#tab-team,#tab-leave,#tab-reports) .chips { display:flex; flex-wrap:wrap; gap:6px; }
+:is(#tab-team,#tab-leave,#tab-reports) .chips .chip {
+  min-height:44px!important; max-width:100%; padding:8px 12px; font-size:13px;
+}
+#teamSearchInp { min-height:44px; font-size:16px; }
+#tab-team .people-team-fold {
+  border:1px solid var(--border2); border-radius:12px;
+  background:var(--panel); margin:0 0 8px; overflow:hidden;
+}
+#tab-team .people-team-subfold { margin:4px 0; border-radius:9px; background:var(--card); }
+#tab-team .people-team-fold > .team-fold-body { padding:4px 8px 8px; }
+#tab-team .people-team-subfold > .team-fold-body { padding:5px; }
+#tab-team .people-fold-button {
+  display:flex; width:100%; align-items:center; gap:8px; min-height:44px; padding:8px 12px;
+  text-align:start; background:var(--card2); border:0; color:var(--text);
+  font:700 14px/1.35 var(--ui-font,inherit); cursor:pointer;
+}
+#tab-team .people-fold-button:focus-visible { outline:2px solid var(--ui-action,var(--m1)); outline-offset:-3px; }
+#tab-team .people-fold-label { min-width:0; flex:1; overflow-wrap:anywhere; }
+#tab-team :is(.people-fold-count,.team-fold-chev) { font-size:13px; color:var(--ui-secondary,var(--muted2)); }
+#tab-team #teamList .card-row { flex-wrap:wrap; }
+#tab-team #teamList .card-body { min-width:min(55%,12rem); overflow-wrap:anywhere; }
+#tab-team #teamList .card-sub { font-size:14px; line-height:1.45; }
+#tab-team .people-team-member-actions { display:flex; gap:5px; flex-wrap:wrap; margin-inline-start:auto; }
+#tab-team .people-team-member-actions :is(button,a) { min-width:44px; min-height:44px; }
+#tab-leave .people-leave-dates {
+  font-size:15px!important; line-height:1.4; color:var(--text); font-weight:700;
+  font-variant-numeric:tabular-nums; margin-top:5px;
+}
+#tab-leave .people-leave-impact {
+  margin:8px 0 0; border-inline-start:3px solid var(--ui-action,var(--m1));
+  background:var(--card2); padding:7px 10px; border-radius:6px;
+  font-size:14px; line-height:1.45; color:var(--text);
+}
+#tab-leave #leaveList .action-row { flex-wrap:wrap; }
+#tab-leave #leaveList .act-btn { min-height:44px; font-size:13px; }
+#reportTotalBadge {
+  display:inline-block; margin-inline-start:4px; font-weight:700; border-radius:8px;
+  color:var(--ui-secondary,var(--muted2))!important; padding:2px 8px; background:var(--card2);
+}
+#reportTotalBadge:empty { display:none; }
+#tab-reports #reportList .act-btn { min-height:44px; font-size:13px; }
+@media(max-width:560px) {
+  :is(#tab-team,#tab-leave,#tab-reports) .people-actions .action-primary { flex-basis:100%; }
+  :is(#tab-team,#tab-leave,#tab-reports) .people-actions .action-secondary { flex:1 1 auto; }
+  #tab-team .people-team-member-actions { flex-basis:100%; justify-content:flex-end; }
+  #tab-team .people-team-fold > .team-fold-body { padding-inline:4px; }
+}

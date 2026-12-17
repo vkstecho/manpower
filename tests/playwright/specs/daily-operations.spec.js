@@ -181,7 +181,7 @@ test('premium Schedule reuses role-scoped navigation, filters and roster control
   await expect(page.locator('#minManpowerBtn')).toBeVisible();
   await page.locator('#schedMoreBtn').click();
   await page.evaluate(()=>goToFixtureTab('home'));
-  await expect(page.locator('.mp-schedule-sidebar-brand')).toBeHidden();
+  await expect(page.locator('.mp-schedule-sidebar-brand')).toBeVisible();
 });
 
 test('premium Schedule keeps manager tools unavailable to an ordinary Member',async({page,baseURL})=>{
@@ -380,4 +380,61 @@ test('320px Schedule keeps department headings compact, hours optional and the s
   await expect(page.locator('#schedLegend')).toBeVisible();
   await expect(page.locator('#schedHoursToggle')).toHaveText('घंटे');
   await expect(key.locator('summary')).toHaveText('शिफ्ट संकेत');
+});
+
+test('premium Manager dock stays stable from Home to pending, Diary and More without changing role access',async({page,baseURL})=>{
+  await openFixture(page,baseURL,'manager',320);
+  const nav=page.locator('#mainNav');
+  const ids=()=>nav.locator('button').evaluateAll(nodes=>nodes.map(n=>n.id));
+  const expected=['nb-home','nb-schedule','nb-pending','nb-myshift','nb-more'];
+  const bound=async()=>{
+    const n=await nav.boundingBox();
+    expect(n).not.toBeNull();
+    const v=page.viewportSize();
+    expect(n.y+n.height).toBeGreaterThanOrEqual(v.height-2);
+    expect(n.y+n.height).toBeLessThanOrEqual(v.height+1);
+  };
+  expect(await ids()).toEqual(expected);
+  await bound();
+  await page.locator('#nb-pending').click();
+  await expect(page.locator('#tab-pending')).toBeVisible();
+  await expect(page.locator('#nb-pending')).toHaveAttribute('aria-current','page');
+  await page.locator('#nb-more').click();
+  const more=page.locator('#navMoreSheet');
+  await expect(more.getByRole('button',{name:'Profile & settings'})).toBeVisible();
+  await more.getByRole('button',{name:'Work Diary',exact:true}).click();
+  await expect(page.locator('#tab-diary')).toBeVisible();
+  expect(await ids()).toEqual(expected);
+  await bound();
+  await page.locator('#nb-home').click();
+  await expect(page.locator('#tab-home')).toBeVisible();
+  await page.locator('#nb-more').click();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeHidden();
+  await expect(page.locator('#nb-more')).toBeFocused();
+  await page.setViewportSize({width:1280,height:850});
+  await expect(page.locator('#pcSidebar').getByText('Operations',{exact:true})).toBeVisible();
+  await page.locator('#pc-nb-diary').click();
+  await expect(page.locator('#pcSidebar').getByText('Operations',{exact:true})).toBeVisible();
+  await expect(page.locator('#pc-nb-team')).toContainText('Team');
+});
+
+test('fixed Schedule ranges disable week navigation and clear back to a movable week',async({page,baseURL})=>{
+  await openFixture(page,baseURL,'manager',390);
+  await page.evaluate(()=>goToFixtureTab('schedule'));
+  await page.locator('#customRangeBtn').click();
+  await page.locator('#customDateFrom').fill('2026-12-31');
+  await page.locator('#customDateTo').fill('2027-01-02');
+  await page.locator('#customRangeApplyBtn').click();
+  await expect(page.locator('#schedTbl .sched-date-th')).toHaveCount(3);
+  await expect(page.getByRole('button',{name:'Previous week',exact:true})).toBeDisabled();
+  const next=page.getByRole('button',{name:'Next week',exact:true});
+  await expect(next).toBeDisabled();
+  await expect(page.locator('#schedLbl')).toContainText('2026');
+  await expect(page.locator('#schedLbl')).toContainText('2027');
+  await page.getByRole('button',{name:'Clear custom range',exact:true}).click();
+  await expect(next).toBeEnabled();
+  await expect(page.locator('#schedTbl .sched-date-th')).toHaveCount(7);
+  await next.click();
+  expect(await page.evaluate(()=>schedOff)).toBe(7);
 });

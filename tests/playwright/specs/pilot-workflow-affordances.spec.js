@@ -160,3 +160,52 @@ test('Hindi names the settings and review affordances without starting a review'
   await page.locator('#mainHdr .user-chip-profile').click();
   await expect(page.locator('#modalBody button[onclick*="openResignationForm"]')).toContainText('त्यागपत्र');
 });
+
+for(const [width,theme,lang] of [[320,'dark','en'],[390,'light','hi'],[1280,'light','en']]){
+  test(`Manager Team, Leave and Reports preserve controls at ${width}px (${theme}, ${lang})`,async ({page,baseURL})=>{
+    await page.setViewportSize({width,height:840});
+    await openPilotFixture(page,baseURL,'manager',lang);
+    await page.evaluate(theme=>{
+      localStorage.setItem('mp_theme',theme);initTheme();applyLang();
+      _cache.reports.push({..._cache.reports[0],type:'imp_info',status:'approved',_key:'NOTICE-DEMO',title:'Fixture operations notice',description:'Fixture operations notice'});
+      _goTabDirect('reports');
+    },theme);
+    const reports=page.locator('#tab-reports'), list=reports.locator('#reportList');
+    await expect(reports.locator('#mpAllReportsChip')).toHaveAttribute('aria-pressed','true');
+    await expect(list).toContainText('Pending guard inspection');
+    await expect(list).not.toContainText('Fixture operations notice');
+    await reports.locator('#mpReportNoticesChip').click();
+    await expect(reports.locator('#mpReportNoticesChip')).toHaveAttribute('aria-pressed','true');
+    await expect(list).toContainText('Fixture operations notice');
+    await expect(list).not.toContainText('Pending guard inspection');
+    await expect(reports.locator('#impInfoBtn')).toBeVisible();
+
+    await page.evaluate(()=>_goTabDirect('team'));
+    const team=page.locator('#tab-team'), first=team.locator('#teamList > .people-team-fold').first();
+    const firstHeader=first.locator(':scope > .people-fold-button');
+    await expect(firstHeader).toHaveAttribute('aria-expanded','true');
+    await expect(first.locator('.card').first()).toBeVisible();
+    await firstHeader.focus(); await firstHeader.press('Enter');
+    await expect(firstHeader).toHaveAttribute('aria-expanded','false');
+    await page.evaluate(()=>{
+      document.querySelector('#teamList > .people-team-fold > button').dataset.peopleTestMarker='old';
+      renderTeam();
+    });
+    await expect(team.locator('[data-people-test-marker]')).toHaveCount(0);
+    await expect(firstHeader).toHaveAttribute('aria-expanded','false');
+    await expect(first.locator('.card').first()).not.toBeVisible();
+    await expect(team.locator('.people-team-actions .action-primary')).toHaveCount(1);
+
+    await page.evaluate(()=>_goTabDirect('leave'));
+    const leave=page.locator('#tab-leave');
+    await expect(leave.locator('#mpLeaveActions #leaveDlBtn')).toBeVisible();
+    await expect(leave.locator('#mpLeaveActions [onclick="openCheckMemberLeaveBalance()"]')).toBeVisible();
+    await expect(leave.locator('[data-leave-overlap]')).toContainText('Same team colleague');
+    await expect(leave.locator('.people-leave-dates').first()).toBeVisible();
+    for(const target of [leave.locator('#leaveDlBtn'),leave.locator('.people-actions .action-primary'),leave.locator('#leaveFilter button').first()]){
+      expect((await target.boundingBox()).height).toBeGreaterThanOrEqual(43.5);
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+

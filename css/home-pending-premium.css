@@ -1,0 +1,75 @@
+/* Home and approvals presentation, scoped to preserve other role screens. */
+#tab-home, #tab-pending {
+  --dp-ink:#f3f6fa; --dp-muted:#becadb; --dp-card:#202c3d;
+  --dp-soft:#263449; --dp-border:#4b5b70; --dp-accent:#a63710;
+  --dp-queue:#2c415b; --dp-queue-ink:#e0ebf7; --dp-warn:#462b20; --dp-warn-ink:#ffd4bc;
+}
+body.light :is(#tab-home,#tab-pending) {
+  --dp-ink:#112035; --dp-muted:#4b586b; --dp-card:#fff; --dp-soft:#eef3f8;
+  --dp-border:#d4dfe9; --dp-queue:#e4edf6; --dp-queue-ink:#253f5d; --dp-warn:#ffebdd; --dp-warn-ink:#793515;
+}
+#mpHomeManagerTitle, #tab-pending .mp-pending-intro h1 {
+  margin:0 0 3px; padding:0; color:var(--dp-ink); letter-spacing:-.03em;
+  font:780 clamp(1.6rem,1.3rem + 1.05vw,2.2rem)/1.13 var(--ui-font,system-ui);
+}
+#homeDateLbl.mp-home-manager-date, #tab-pending #mpPendingSubtitle {
+  color:var(--dp-muted); margin:0 0 13px; padding:0;
+  font:540 .94rem/1.48 var(--ui-font,system-ui); overflow-wrap:anywhere;
+}
+#mpHomePriorities.mp-home-manager-priorities { gap:10px; margin-bottom:14px; grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr)); }
+#mpHomePriorities.mp-home-manager-priorities .mp-daily-card {
+  display:flex; flex-direction:column; gap:5px; padding:13px 14px; border:1px solid var(--dp-border);
+  border-radius:12px; background:var(--dp-card); color:var(--dp-ink); box-shadow:0 2px 3px #0d25400b;
+  font:500 .94rem/1.43 var(--ui-font,system-ui);
+}
+#mpHomePriorities.mp-home-manager-priorities .mp-daily-card h2 {
+  margin:0; color:var(--dp-ink); font:750 1.06rem/1.3 var(--ui-font,system-ui);
+}
+#mpHomePriorities .mp-home-card-detail { margin:0; color:var(--dp-muted); }
+#mpHomePriorities .mp-home-decision-counts { font-weight:750; color:var(--dp-ink); }
+#mpHomePriorities.mp-home-manager-priorities .mp-daily-action {
+  align-self:flex-start; margin-top:auto; padding:7px 11px; border-color:var(--dp-border); background:var(--dp-soft);
+  color:var(--dp-ink); min-height:44px; font-size:.875rem; line-height:1.24; text-align:start;
+}
+#mpHomePriorities.mp-home-manager-priorities .mp-home-decisions .mp-daily-action {
+  background:var(--dp-accent); border-color:var(--dp-accent); color:#fff; -webkit-text-fill-color:#fff;
+}
+#tab-home:has(.mp-home-manager-date) #homeAdminView .today-summary-card,
+#tab-home:has(.mp-home-manager-date) .home-manpower-department {
+  border-color:var(--dp-border); border-radius:11px; box-shadow:0 2px 3px #0d25400b;
+}
+#tab-pending .mp-pending-queues {
+  display:grid; gap:12px; align-items:start; grid-template-columns:repeat(2,minmax(0,1fr));
+}
+#tab-pending .mp-pending-queue {
+  min-width:0; padding:12px; color:var(--dp-ink); background:var(--dp-card);
+  border:1px solid var(--dp-border); border-radius:12px; box-shadow:0 2px 3px #0d25400b;
+}
+#tab-pending .mp-pending-heading { display:flex; gap:6px 9px; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; }
+#tab-pending .mp-pending-heading h2 {
+  min-width:0; margin:1px 0 7px; color:var(--dp-ink); text-transform:none; letter-spacing:0;
+  font:750 1.06rem/1.35 var(--ui-font,system-ui); overflow-wrap:anywhere;
+}
+#tab-pending .mp-pending-count:not([hidden]) {
+  display:inline-block; padding:4px 7px; margin:0 0 4px; border-radius:99px; background:var(--dp-queue);
+  color:var(--dp-queue-ink); font:750 .78rem/1.3 var(--ui-font,system-ui);
+}
+#tab-pending .mp-pending-count[data-state="error"] { background:var(--dp-warn); color:var(--dp-warn-ink); }
+#tab-pending .mp-pending-queue .mp-pending-row {
+  display:grid; gap:5px; padding:10px 0 2px; margin:0; border:0; border-top:1px solid var(--dp-border);
+  border-radius:0; background:transparent; box-shadow:none; min-width:0;
+}
+#tab-pending .mp-pending-copy { min-width:0; }
+#tab-pending .mp-pending-row .card-name {
+  color:var(--dp-ink); margin:0 0 3px; font:750 1rem/1.35 var(--ui-font,system-ui); overflow-wrap:anywhere;
+}
+#tab-pending .mp-pending-row .card-sub,
+#tab-pending .mp-pending-queue-status .empty-text {
+  color:var(--dp-muted); font:520 .875rem/1.45 var(--ui-font,system-ui); overflow-wrap:anywhere;
+}
+#tab-pending .mp-pending-row .action-row { display:flex; gap:6px; flex-wrap:wrap; margin:3px 0 4px; }
+#tab-pending .mp-pending-row .act-btn, #tab-pending .mp-pending-queue-status .act-btn {
+  min-height:44px; width:auto; flex:1 0 min(115px,100%); padding:6px 9px; font-size:.86rem; white-space:normal;
+}
+#tab-pending .mp-pending-queue-status { text-align:start; padding:6px 0 2px; margin:0; }
+@media (max-width:720px) { #tab-pending .mp-pending-queues { grid-template-columns:minmax(0,1fr); gap:9px; } }

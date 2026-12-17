@@ -1,11 +1,11 @@
-/* Premium Schedule presentation only. The app retains its own roster, actions and theme. */
+/* Premium Schedule styling and matching Manager navigation. */
 .mp-schedule-sidebar-brand { display:none }
-body:has(#tab-schedule.on) {
+body:is(.mp-premium-manager,:has(#tab-schedule.on)) {
   --sp-navy:#122036; --sp-section:#25354a; --sp-accent:#a63710;
   --sp-page:#151e2b; --sp-paper:#202c3d; --sp-ink:#f3f6fa;
   --sp-muted:#becadb; --sp-border:#4b5b70; --sp-soft:#263449;
 }
-body.light:has(#tab-schedule.on) {
+body.light:is(.mp-premium-manager,:has(#tab-schedule.on)) {
   --sp-page:#f1f3f6; --sp-paper:#fff; --sp-ink:#112035;
   --sp-muted:#4b586b; --sp-border:#b9c2cf; --sp-soft:#e8edf3;
 }
@@ -71,26 +71,26 @@ body.light:has(#tab-schedule.on) {
 #tab-schedule .sched-shift-key { background:var(--sp-paper); border-color:var(--sp-border) }
 
 @media (max-width:900px) {
-  body:has(#tab-schedule.on) #mainContent {
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #mainContent {
     background:var(--sp-page); padding:8px 10px calc(70px + env(safe-area-inset-bottom,0px))!important
   }
-  body:has(#tab-schedule.on) #mainHdr { background:var(--sp-navy)!important }
-  body:has(#tab-schedule.on) #mainHdr .hdr-top { padding:7px 11px!important; min-height:44px; margin:0 }
-  body:has(#tab-schedule.on) #mainHdr .hdr-brand-name { color:#fff!important; -webkit-text-fill-color:#fff!important }
-  body:has(#tab-schedule.on) #mainHdr #syncRow { margin:0; min-height:20px }
-  body:has(#tab-schedule.on) #mainNav {
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #mainHdr { background:var(--sp-navy)!important }
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #mainHdr .hdr-top { padding:7px 11px!important; min-height:44px; margin:0 }
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #mainHdr .hdr-brand-name { color:#fff!important; -webkit-text-fill-color:#fff!important }
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #mainHdr #syncRow { margin:0; min-height:20px }
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #mainNav {
     position:fixed!important; inset:auto 0 0!important; display:flex!important; justify-content:space-around!important;
     gap:0; padding:2px 3px calc(2px + env(safe-area-inset-bottom,0px))!important; margin:0!important;
     border:0!important; border-top:1px solid var(--sp-border)!important; background:var(--sp-paper)!important;
     z-index:90; width:auto; max-width:none!important; box-shadow:0 -2px 10px #12203615
   }
-  body:has(#tab-schedule.on) #mainNav .nb {
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #mainNav .nb {
     flex:1 1 0!important; min-width:0!important; min-height:48px; border:0!important; color:var(--sp-ink)!important;
     box-shadow:none!important; background:transparent!important; padding:4px 1px!important; line-height:1;
   }
-  body:has(#tab-schedule.on) #mainNav .nb.on { color:var(--sp-accent)!important; box-shadow:inset 0 3px var(--sp-accent)!important }
-  body:not(.light):has(#tab-schedule.on) #mainNav .nb.on { color:#ffaf7d!important }
-  body:has(#tab-schedule.on) #mainNav .nb span { color:inherit!important; -webkit-text-fill-color:currentColor!important; letter-spacing:0 }
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #mainNav .nb.on { color:var(--sp-accent)!important; box-shadow:inset 0 3px var(--sp-accent)!important }
+  body:not(.light):is(.mp-premium-manager,:has(#tab-schedule.on)) #mainNav .nb.on { color:#ffaf7d!important }
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #mainNav .nb span { color:inherit!important; -webkit-text-fill-color:currentColor!important; letter-spacing:0 }
   #tab-schedule #schedAdminRow.sched-admin-toolbar { grid-template-columns:repeat(4,minmax(0,1fr))!important }
   #tab-schedule #schedAdminRow :is(#schedDailyToolsToggle,#excelBtn) { grid-column:span 2 }
   #tab-schedule #schedAdminRow .sched-admin-btn { padding:3px 4px!important; white-space:normal; overflow-wrap:anywhere }
@@ -99,23 +99,23 @@ body.light:has(#tab-schedule.on) {
   #tab-schedule #schedTbl tbody tr:not(.sec-row):not(.coverage-row) td { height:31px }
 }
 @media (min-width:901px) {
-  body:has(#tab-schedule.on) #pcSidebar {
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #pcSidebar {
     background:var(--sp-navy)!important; width:196px!important; padding:12px 9px!important;
     top:0!important; height:100dvh!important; box-sizing:border-box; gap:2px; z-index:91
   }
-  body:has(#tab-schedule.on) #pcSidebar .mp-schedule-sidebar-brand {
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #pcSidebar .mp-schedule-sidebar-brand {
     display:flex; align-items:center; gap:7px; color:#fff; padding:5px 4px 13px; white-space:nowrap; font-size:1.12rem
   }
-  body:has(#tab-schedule.on) #pcSidebar .pc-nav-btn {
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #pcSidebar .pc-nav-btn {
     width:100%!important; min-height:42px; justify-content:flex-start!important; padding:5px 9px!important;
     background:transparent!important; color:#e4ebf4!important; border:0!important; border-radius:7px; box-shadow:none
   }
-  body:has(#tab-schedule.on) #pcSidebar .pc-nav-btn.on { background:var(--sp-accent)!important; color:#fff!important }
-  body:has(#tab-schedule.on) #pcSidebar .pc-nav-lbl { display:inline!important; color:inherit!important; -webkit-text-fill-color:currentColor!important }
-  body:has(#tab-schedule.on) #mainHdr { padding-inline-start:196px!important; background:var(--sp-page)!important }
-  body:has(#tab-schedule.on) #mainHdr .hdr-brand { visibility:hidden }
-  body:has(#tab-schedule.on) #mainHdr .hdr-top { padding-inline:12px!important }
-  body:has(#tab-schedule.on) #mainContent { margin-inline-start:196px!important; margin-left:196px!important; padding:10px 15px 24px!important; background:var(--sp-page) }
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #pcSidebar .pc-nav-btn.on { background:var(--sp-accent)!important; color:#fff!important }
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #pcSidebar .pc-nav-lbl { display:inline!important; color:inherit!important; -webkit-text-fill-color:currentColor!important }
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #mainHdr { padding-inline-start:196px!important; background:var(--sp-page)!important }
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #mainHdr .hdr-brand { visibility:hidden }
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #mainHdr .hdr-top { padding-inline:12px!important }
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #mainContent { margin-inline-start:196px!important; margin-left:196px!important; padding:10px 15px 24px!important; background:var(--sp-page) }
   #mpSchedBuildDesktop:not([hidden]) {
     display:inline-flex; align-items:center; padding:0 13px; min-height:44px; border:1px solid var(--sp-accent);
     border-radius:8px; background:var(--sp-accent); color:#fff; font:700 .88rem/1.2 var(--ui-font)
@@ -150,10 +150,10 @@ body.light:has(#tab-schedule.on) {
   .mp-schedule-title, .mp-schedule-toolbar, #schedScrollCue { display:none!important }
 }
 /* Match the clean icon family in the mockups without replacing navigation. */
-body:has(#tab-schedule.on) :is(#pcSidebar,#mainNav) :is(.pc-nav-ico,.nb-ico) {
+body:is(.mp-premium-manager,:has(#tab-schedule.on)) :is(#pcSidebar,#mainNav) :is(.pc-nav-ico,.nb-ico) {
   font-size:0!important; width:21px; height:21px; display:inline-grid; place-items:center;
 }
-body:has(#tab-schedule.on) :is(#pcSidebar,#mainNav) :is(.pc-nav-ico,.nb-ico)::before {
+body:is(.mp-premium-manager,:has(#tab-schedule.on)) :is(#pcSidebar,#mainNav) :is(.pc-nav-ico,.nb-ico)::before {
   content:''; width:20px; height:20px; background:currentColor;
   mask:var(--sp-icon, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='4' y='4' width='16' height='16' rx='3'/%3E%3Cpath d='M8 9h8m-8 5h8'/%3E%3C/svg%3E")) center / contain no-repeat;
 }
@@ -172,11 +172,10 @@ body:has(#tab-schedule.on) :is(#pcSidebar,#mainNav) :is(.pc-nav-ico,.nb-ico)::be
 #tab-schedule #schedTbl .you-tag { color:#78350f!important; background:#fff3d8!important }
 .mp-schedule-quick-filters { display:none }
 @media (min-width:901px) {
-  body:has(#tab-schedule.on) #mainHdr .hdr-top { min-height:44px; padding-block:1px!important }
-  body:has(#tab-schedule.on) #mainHdr #syncRow { position:absolute!important; inset:8px auto auto 211px; margin:0!important; min-height:0 }
-  body:has(#tab-schedule.on) #pcSidebar .mp-schedule-sidebar-brand { order:-2 }
-  body:has(#tab-schedule.on) #pcSidebar :is(#pc-nb-home,#pc-nb-myshift,#pc-nb-schedule,#pc-nb-team,#pc-nb-leave,#pc-nb-reports) { order:-1 }
-  body:has(#tab-schedule.on) #pcSidebar #pc-nb-team { order:-1 }
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #mainHdr .hdr-top { min-height:44px; padding-block:1px!important }
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #mainHdr #syncRow { position:absolute!important; inset:8px auto auto 211px; margin:0!important; min-height:0 }
+  body:is(.mp-premium-manager,:has(#tab-schedule.on)) #pcSidebar .mp-schedule-sidebar-brand { order:-2 }
+  body:not(.mp-premium-manager):has(#tab-schedule.on) #pcSidebar :is(#pc-nb-home,#pc-nb-myshift,#pc-nb-schedule,#pc-nb-team,#pc-nb-leave,#pc-nb-reports) { order:-1 }
   #tab-schedule .mp-schedule-quick-filters { display:flex; gap:5px; flex:0 1 auto; }
   #tab-schedule .mp-schedule-quick-filters label { display:grid; font:650 .68rem/1.15 var(--ui-font); gap:2px; color:var(--sp-muted) }
   #tab-schedule .mp-schedule-quick-filters label[hidden] { display:none }

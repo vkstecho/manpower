@@ -1,18 +1,27 @@
 <!-- ── PENDING APPROVALS ── -->
 <div class="tab" id="tab-pending">
-  <div class="page-title" id="pageTitlePending">Pending approvals</div>
-  <section id="pendingLeavesGroup" aria-labelledby="pendingLeavesTitle">
-    <div class="stitle pending-group-title" id="pendingLeavesTitle">🌴 Leave requests</div>
+  <header class="mp-pending-intro">
+    <h1 class="page-title" id="pageTitlePending">Pending approvals</h1>
+    <p id="mpPendingSubtitle">Review leave, shift changes, reports and team join requests.</p>
+  </header>
+  <div class="mp-pending-queues">
+  <section class="mp-pending-queue" id="pendingLeavesGroup" aria-labelledby="pendingLeavesTitle">
+    <div class="mp-pending-heading"><h2 class="pending-group-title" id="pendingLeavesTitle">🌴 Leave requests</h2><span class="mp-pending-count" id="pendingLeavesCount" hidden></span></div>
     <div id="pendingLeaves"></div>
   </section>
-  <section id="pendingShiftChangesGroup" aria-labelledby="pendingShiftChangesTitle">
-    <div class="stitle pending-group-title" id="pendingShiftChangesTitle">📅 Shift change requests</div>
+  <section class="mp-pending-queue" id="pendingShiftChangesGroup" aria-labelledby="pendingShiftChangesTitle">
+    <div class="mp-pending-heading"><h2 class="pending-group-title" id="pendingShiftChangesTitle">📅 Shift change requests</h2><span class="mp-pending-count" id="pendingShiftChangeReqsCount" hidden></span></div>
     <div id="pendingShiftChangeReqs" aria-live="polite"></div>
   </section>
-  <section id="pendingReportsGroup" aria-labelledby="pendingReportsTitle">
-    <div class="stitle pending-group-title" id="pendingReportsTitle">📋 Reports</div>
+  <section class="mp-pending-queue" id="pendingReportsGroup" aria-labelledby="pendingReportsTitle">
+    <div class="mp-pending-heading"><h2 class="pending-group-title" id="pendingReportsTitle">📋 Reports</h2><span class="mp-pending-count" id="pendingReportsCount" hidden></span></div>
     <div id="pendingReports"></div>
   </section>
+  <section class="mp-pending-queue" id="myTeamApprovalsBlock" aria-labelledby="myTeamPendingTitle" style="display:none">
+    <div class="mp-pending-heading"><h2 class="pending-group-title" id="myTeamPendingTitle">Team join requests</h2><span class="mp-pending-count" id="myTeamApprovalsSectionCount" hidden></span></div>
+    <div id="myTeamApprovalsSection"><div class="empty-text" style="padding:12px;font-size:12px">Loading...</div></div>
+  </section>
+  </div>
   <div id="adminOnlyPendingBlock" style="display:none">
     <button id="smsSettingsBtn" onclick="openSmsSettings()" style="display:none;width:100%;padding:14px;border-radius:12px;border:1px solid rgba(34,197,94,.3);background:rgba(34,197,94,.08);color:var(--green);font-family:'Noto Sans Devanagari',sans-serif;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:14px">
       ⚙️ SMS Notification Settings
@@ -27,11 +36,5 @@
     </div>
     <div class="stitle pending-group-title" id="pendingRegsTitle">👤 Legacy registrations</div>
     <div id="pendingRegs"></div>
-  </div>
-  <div id="myTeamApprovalsBlock" style="display:none">
-    <div style="font-size:12px;font-weight:800;color:#60a5fa;letter-spacing:.5px;margin:16px 0 8px">
-      &#128101; <span id="myTeamPendingTitle">My TEAM — PENDING MEMBERS</span>
-    </div>
-    <div id="myTeamApprovalsSection"><div class="empty-text" style="padding:12px;font-size:12px">Loading...</div></div>
   </div>
 </div>

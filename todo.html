@@ -2,11 +2,11 @@
 <div class="tab" id="tab-todo">
   <div class="todo-header-row">
     <div>
-      <div class="page-title" style="margin-bottom:2px">To-Do</div>
-      <div class="page-sub" style="margin-bottom:0">Task List</div>
+      <h1 class="page-title" style="margin:0 0 2px" data-todo-hi="कार्य सूची" data-todo-en="To-Do">To-Do</h1>
+      <div class="page-sub" style="margin-bottom:0" data-todo-hi="काम की स्थिति, प्राथमिकता और अंतिम तारीख" data-todo-en="Status, priority, and due date">Status, priority, and due date</div>
     </div>
     <button class="todo-add-btn" id="todoAddBtn" onclick="openTodoForm()" style="display:none">
-      <span style="font-size:18px">+</span><span> New task</span>
+      <span style="font-size:18px" aria-hidden="true">+</span><span data-todo-hi="नया काम" data-todo-en="New task">New task</span>
     </button>
   </div>
 
@@ -14,26 +14,31 @@
   <div class="todo-stats-row" id="todoStatsRow">
     <div class="todo-stat">
       <div class="todo-stat-val" style="color:var(--m1)" id="todoStatTotal">0</div>
-      <div class="todo-stat-lbl">Total</div>
+      <div class="todo-stat-lbl" data-todo-hi="कुल" data-todo-en="Total">Total</div>
     </div>
     <div class="todo-stat">
       <div class="todo-stat-val" style="color:var(--day)" id="todoStatPending">0</div>
-      <div class="todo-stat-lbl">Pending</div>
+      <div class="todo-stat-lbl" data-todo-hi="लंबित" data-todo-en="Pending">Pending</div>
     </div>
     <div class="todo-stat">
       <div class="todo-stat-val" style="color:var(--green)" id="todoStatDone">0</div>
-      <div class="todo-stat-lbl">Done</div>
+      <div class="todo-stat-lbl" data-todo-hi="पूरा" data-todo-en="Done">Done</div>
     </div>
   </div>
 
-  <!-- Filter chips -->
   <div class="chips" id="todoFilter">
-    <div class="chip on"  onclick="setTodoFilter('all',this)" data-i18n-all>All</div>
-    <div class="chip" onclick="setTodoFilter('pending',this)">⏳ Pending</div>
-    <div class="chip" onclick="setTodoFilter('done',this)">✅ Done</div>
-    <div class="chip" onclick="setTodoFilter('high',this)">🔴 Urgent</div>
-    <div class="chip" onclick="setTodoFilter('medium',this)">🟡 Normal</div>
-    <div class="chip" onclick="setTodoFilter('low',this)">🟢 Low</div>
+    <div class="mp-todo-filter-group" role="group" aria-labelledby="todoStatusLabel">
+      <span id="todoStatusLabel" class="mp-todo-filter-label" data-todo-hi="स्थिति" data-todo-en="Status">Status</span>
+      <button type="button" class="chip on" id="todoAllFilter" aria-pressed="true" onclick="setTodoFilter('all',this)" data-todo-hi="सभी" data-todo-en="All">All</button>
+      <button type="button" class="chip" aria-pressed="false" onclick="setTodoFilter('pending',this)" data-todo-hi="लंबित" data-todo-en="Pending">Pending</button>
+      <button type="button" class="chip" aria-pressed="false" onclick="setTodoFilter('done',this)" data-todo-hi="पूरा" data-todo-en="Done">Done</button>
+    </div>
+    <div class="mp-todo-filter-group" role="group" aria-labelledby="todoPriorityLabel">
+      <span id="todoPriorityLabel" class="mp-todo-filter-label" data-todo-hi="प्राथमिकता" data-todo-en="Priority">Priority</span>
+      <button type="button" class="chip" aria-pressed="false" onclick="setTodoFilter('high',this)" data-todo-hi="ज़रूरी" data-todo-en="Urgent">Urgent</button>
+      <button type="button" class="chip" aria-pressed="false" onclick="setTodoFilter('medium',this)" data-todo-hi="सामान्य" data-todo-en="Normal">Normal</button>
+      <button type="button" class="chip" aria-pressed="false" onclick="setTodoFilter('low',this)" data-todo-hi="कम" data-todo-en="Low">Low</button>
+    </div>
   </div>
 
   <div id="todoList"></div>

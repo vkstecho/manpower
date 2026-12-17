@@ -1241,9 +1241,11 @@ function _pendingNode(tag, classes, value) {
   return node;
 }
 function _pendingCard(name, details, actions = []) {
-  const card = _pendingNode('article', 'card');
-  card.append(_pendingNode('div', 'card-name', name));
-  details.filter(Boolean).forEach(detail => card.append(_pendingNode('div','card-sub',detail)));
+  const card = _pendingNode('article', 'card mp-pending-row');
+  const info = _pendingNode('div', 'mp-pending-copy');
+  info.append(_pendingNode('h3', 'card-name', name));
+  details.filter(Boolean).forEach(detail => info.append(_pendingNode('div','card-sub',detail)));
+  card.append(info);
   if (actions.length) {
     const uid = _pendingUserUid();
     const buttons = _pendingNode('div', 'action-row');
@@ -1263,8 +1265,20 @@ function _pendingCard(name, details, actions = []) {
   }
   return card;
 }
-function _pendingStatus(host, text, retry) {
-  const status = _pendingNode('div', 'empty', null);
+function _pendingQueueState(host, state, count=null) {
+  const badge = document.getElementById(host.id+'Count');
+  if (!badge) return;
+  badge.hidden = state === 'hidden';
+  badge.dataset.state = state;
+  badge.textContent = state === 'ready'
+    ? (count === 0 ? L('कोई लंबित नहीं','0 pending') :
+        `${count} ${L('लंबित','pending')}`)
+    : state === 'error' ? L('लोड नहीं हुआ','Not loaded')
+    : state === 'loading' ? L('लोड हो रहा है','Loading') : '';
+}
+function _pendingStatus(host, text, retry, state='loading') {
+  _pendingQueueState(host,retry?'error':state,state==='ready'?0:null);
+  const status = _pendingNode('div', 'empty mp-pending-queue-status', null);
   const message = _pendingNode('div','empty-text',text);
   message.setAttribute('role','status');
   status.append(message);
@@ -1277,7 +1291,8 @@ function _pendingStatus(host, text, retry) {
   host.replaceChildren(status);
 }
 function _pendingRenderRows(host, rows, renderCard) {
-  if (!rows.length) return _pendingStatus(host, L('कोई अनुरोध बाकी नहीं है।','No requests pending.'));
+  if (!rows.length) return _pendingStatus(host,L('कोई अनुरोध बाकी नहीं है।','No requests pending.'),null,'ready');
+  _pendingQueueState(host,'ready',rows.length);
   host.replaceChildren(...rows.map(renderCard));
 }
 const _pendingReads = new WeakMap();
@@ -1287,7 +1302,7 @@ async function _pendingRead(hostId, authorized, path, toRows, card) {
   const uid = _pendingUserUid(), request = {};
   _pendingReads.set(host,request);
   const allowed = () => !!uid && uid === _pendingUserUid() && authorized() && _pendingReads.get(host) === request;
-  if (!allowed()) { host.replaceChildren(); return; }
+  if (!allowed()) { _pendingQueueState(host,'hidden'); host.replaceChildren(); return; }
   _pendingStatus(host,L('लोड हो रहा है…','Loading…'));
   try {
     const snap = await fbGet(path);
@@ -1391,6 +1406,7 @@ function renderPending() {
   }
   for (const [id,hi,en] of [
     ['pageTitlePending','लंबित स्वीकृतियाँ','Pending approvals'],
+    ['mpPendingSubtitle','हर अनुरोध के विवरण देखकर फ़ैसला करें।','Check the details of each request before deciding.'],
     ['pendingLeavesTitle','🌴 छुट्टी के अनुरोध','🌴 Leave requests'],
     ['pendingShiftChangesTitle','📅 शिफ्ट बदलने के अनुरोध','📅 Shift change requests'],
     ['pendingReportsTitle','📋 रिपोर्ट','📋 Reports'],
@@ -1405,18 +1421,19 @@ function renderPending() {
   }
   const leaveHost = document.getElementById('pendingLeaves');
   if (leaveHost) {
-    if (!leavesAllowed) leaveHost.replaceChildren();
+    if (!leavesAllowed) { _pendingQueueState(leaveHost,'hidden'); leaveHost.replaceChildren(); }
     else if (_cache.leaves == null) _pendingStatus(leaveHost,L('लोड हो रहा है…','Loading…'));
     else _pendingRenderRows(leaveHost,_pendingCachedLeaves() || [],row=>{
       const key = row._key || row.id;
       return _pendingCard(row.empName || L('सदस्य','Member'),
-        [row.leaveType || L('छुट्टी','Leave'), [...new Set([_pendingDate(row.from),_pendingDate(row.to)].filter(Boolean))].join(' → '), row.reason],
+        [[...new Set([_pendingDate(row.from),_pendingDate(row.to)].filter(Boolean))].join(' → '),
+          [row.leaveType || L('छुट्टी','Leave'),row.section].filter(Boolean).join(' · '), row.reason],
         key ? _pendingDecisionButtons(()=>actLeave(key,'approved'),()=>actLeave(key,'rejected')) : []);
     });
   }
   const reports = document.getElementById('pendingReports');
   if (reports) {
-    if (!reportsAllowed) reports.replaceChildren();
+    if (!reportsAllowed) { _pendingQueueState(reports,'hidden'); reports.replaceChildren(); }
     else if (_cache.reports == null) _pendingStatus(reports,L('लोड हो रहा है…','Loading…'));
     else _pendingRenderRows(reports,_pendingCachedReports() || [],row=>{
       const key = row._key || row.id;
