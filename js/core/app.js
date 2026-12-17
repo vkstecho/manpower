@@ -29,11 +29,15 @@ function startApp() {
     await window._fbAuthStateReady?.();
     const user = window._fbAuth?.currentUser;
     if (!user || user.isAnonymous || !user.phoneNumber) {
+      window.MP_OFFLINE_MY_SHIFT?.invalidate();
       _showSessionLogin();
       return;
     }
     if (!checkLicense()) {
-      if (!await refreshLicenseFromServer()) return;
+      if (!await refreshLicenseFromServer()) {
+        window.MP_OFFLINE_MY_SHIFT?.invalidate();
+        return;
+      }
     }
     loadSession();
     if (SESSION.authUid !== user.uid) SESSION = {};
@@ -50,6 +54,7 @@ function startApp() {
     _showSessionLogin(L('खाते की समीक्षा के लिए व्यवस्थापक से संपर्क करें।','Contact your administrator to verify account access.'));
   })().catch(error => {
     if (error?.code === 'functions/permission-denied') {
+      window.MP_OFFLINE_MY_SHIFT?.invalidate();
       _showSessionLogin(L('सत्र बंद है। व्यवस्थापक से संपर्क करें।','This session is locked. Contact your administrator.'));
     } else {
       _sessionLoading(L('सत्र लोड नहीं हुआ। कनेक्शन जाँचें।','Your session could not load. Check your connection.'),true);

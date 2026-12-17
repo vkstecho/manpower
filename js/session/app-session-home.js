@@ -1675,6 +1675,7 @@ function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColo
     if(cal&&actions&&panel) cal.after(actions,panel);
   }
 
+  window.MP_OFFLINE_MY_SHIFT?.mount(el);
   // Manager: select team member + their monthly calendar (edits → schedule + WhatsApp)
   try{
     const isMgrView = (typeof isMgr==='function' && isMgr()) || (typeof isAdmin==='function' && isAdmin()) || (typeof canEditSchedule==='function' && canEditSchedule() && SESSION.role==='manager');

@@ -864,6 +864,7 @@ html.mp-login-active, body.mp-login-active {
 <link rel="stylesheet" href="css/people-premium.css?v=6.39-r60">
 <link rel="stylesheet" href="css/home-pending-premium.css?v=6.39-r60">
 <link rel="stylesheet" href="css/manager-premium.css?v=6.39-r60">
+<link rel="stylesheet" href="css/offline-my-shift.css?v=6.39-r61">
 <link rel="stylesheet" href="css/sched-coverage-summary.css?v=6.39-r54">
 </head>
 <body>
@@ -1492,15 +1493,25 @@ window.__sectionsReady = (async function loadSections(){
   const sections = ['myshift','schedule','leave','reports','pending','team','instructions','todo','diary'];
   const main = document.getElementById('mainContent');
   if(!main) return true;
-  for (const name of sections) {
+  // Start all independent section requests immediately. Keep same-origin URLs,
+  // ordered insertion, and partial availability if an individual request fails.
+  const pending = sections.map(async name => {
     try {
-      // Prefer network; SW serves from cache when offline
       const r = await fetch(name + '.html');
       if(!r.ok) throw new Error(String(r.status));
-      const html = await r.text();
-      main.insertAdjacentHTML('beforeend', html);
+      return await r.text();
     } catch(e) {
       console.warn('[sections] failed to load', name, e);
+      return null;
+    }
+  });
+  for(let i = 0; i < sections.length; i++){
+    const html = await pending[i];
+    if(html === null) continue;
+    try {
+      main.insertAdjacentHTML('beforeend', html);
+    } catch(e) {
+      console.warn('[sections] failed to load', sections[i], e);
     }
   }
   return true;
@@ -1513,19 +1524,19 @@ window.__sectionsReady = (async function loadSections(){
 <script src="js/commercial/customer-care.js?v=6.39-r54"></script>
 <script src="js/commercial/launch-analytics.js?v=6.39-r54"></script>
 <script src="js/i18n/i18n_locale.js"></script>
-<script src="js/core/app-core.js?v=6.39-r59"></script>
-<script src="js/auth/app-login.js?v=6.39-r54"></script>
+<script src="js/core/app-core.js?v=6.39-r61"></script>
+<script src="js/auth/app-login.js?v=6.39-r61"></script>
 <script src="js/auth/app-login-device.js?v=6.39-r54"></script>
 <script src="js/core/form-actions.js?v=6.39-r54"></script>
 <script src="js/auth/app-session-auth.js?v=6.39-r54"></script>
-<script src="js/session/app-session-nav.js?v=6.39-r60"></script>
+<script src="js/session/app-session-nav.js?v=6.39-r61"></script>
 <script src="js/session/app-session-settings-shift.js?v=6.39-r54"></script>
 <script src="js/session/app-session-settings-profile.js?v=6.39-r54"></script>
 <script src="js/session/app-session-settings-security.js?v=6.39-r60"></script>
 <script src="js/session/app-announce.js?v=6050"></script>
 <script src="js/session/app-session-settings.js?v=6.39-r60"></script>
 <script src="js/session/app-account-backup.js?v=6.39-r54"></script>
-<script src="js/session/app-session-home.js?v=6.39-r60"></script>
+<script src="js/session/app-session-home.js?v=6.39-r61"></script>
 <script src="js/session/app-work-diary.js?v=6.39-r60"></script>
 <script src="js/commercial/launch-onboarding.js?v=6.39-r54"></script>
 <script src="js/session/pay-gate.js?v=6.39-r54"></script>
@@ -1534,7 +1545,8 @@ window.__sectionsReady = (async function loadSections(){
 <script src="js/session/pay-admin.js?v=6.39-r54"></script>
 <script src="js/session/app-session-payment.js?v=6054"></script>
 <script src="js/auth/app-login-session.js?v=400020"></script>
-<script src="js/core/app.js?v=6.39-r60"></script>
+<script src="js/session/offline-my-shift.js?v=6.39-r61"></script>
+<script src="js/core/app.js?v=6.39-r61"></script>
 <script defer src="js/notifications/push-shared.js?v=6.39-r54"></script>
 <script defer src="js/notifications/push-client.js?v=6.39-r54"></script>
 <script src="js/team/app-team-print.js?v=6.39-r54"></script>

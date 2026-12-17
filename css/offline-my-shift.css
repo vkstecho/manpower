@@ -1,0 +1,22 @@
+#mp-offline-my-shift[aria-labelledby] {
+  position:fixed;inset:0;z-index:2147480000;display:grid;align-content:start;justify-items:center;overflow:auto;
+  background:#101d34;color:#f8fafc;padding:max(25px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));
+  font:16px/1.5 system-ui,sans-serif;
+}
+#mp-offline-my-shift .mp-offshift-card { max-width:38rem;width:100%;background:#162941;padding:20px;border:1px solid #344662;border-radius:14px }
+#mp-offline-my-shift h1 { color:#fff;font-size:clamp(1.55rem,4vw,2.1rem);line-height:1.2;margin:0 0 .35rem }
+#mp-offline-my-shift h1:focus { outline:none }
+#mp-offline-my-shift p { margin:.45rem 0 .75rem;color:#eee }
+#mp-offline-my-shift .mp-offshift-state { display:table;padding:.2rem .55rem;border-radius:8px;background:#feeba8;color:#4b3710;font-weight:750;font-size:.9rem }
+#mp-offline-my-shift .mp-offshift-rows { margin:.9rem 0;padding:0;list-style:none }
+#mp-offline-my-shift li { display:flex;justify-content:space-between;align-items:center;padding:.45rem .65rem;border-bottom:1px solid #415775;gap:1rem }
+#mp-offline-my-shift li strong { background:#2b4668;border-radius:7px;color:#fff;padding:.18rem .55rem }
+#mp-offline-my-shift button,.mp-offshift-opt button { font:700 .95rem/1.25 system-ui,sans-serif;min-height:44px;max-width:100%;padding:8px 12px;border:1px solid #9fb6d2;border-radius:8px;cursor:pointer }
+#mp-offline-my-shift button { background:#f2f6fc;color:#13223a;margin:.25rem .3rem .1rem 0 }
+#mp-offline-my-shift button:focus-visible,.mp-offshift-opt button:focus-visible { outline:2px solid #92bfff;outline-offset:2px }
+#mp-offline-my-shift .mp-offshift-remove { background:#263955;color:#fff }
+.mp-offshift-opt { margin:12px 0;padding:12px;border:1px solid var(--border2,#677);border-radius:11px;background:var(--panel,#162941);color:var(--text,#fff);font-size:14px;line-height:1.55; }
+.mp-offshift-opt p { margin:0 0 8px }
+.mp-offshift-opt button { background:var(--surface,#f0f6ff);color:#13223a }
+.mp-offshift-opt-status:empty { display:none }
+.mp-offshift-opt .mp-offshift-opt-status { margin:8px 0 0 }

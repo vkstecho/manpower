@@ -366,6 +366,7 @@ async function buildNav(){
 async function doLogout(){
   if (window._mpLoggingOut) return;
   window._mpLoggingOut = true;
+  window.MP_OFFLINE_MY_SHIFT?.invalidate();
   const disablingPush=window.MP_PUSH?.disable(SESSION.authUid);
   const clearingDiaryDrafts = window.wdResetWorkspace?.(true);
   _stopVerifiedRoster();
