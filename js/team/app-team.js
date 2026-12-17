@@ -137,6 +137,15 @@ function classifyResponsibility(resp){
   return L('Others','Others');
 }
 
+const _peopleTeamFoldState = new Map();
+let _peopleTeamFoldIdentity = '';
+function _togglePeopleTeamFold(button){
+  _toggleTeamFold(button);
+  const expanded = button.parentElement.dataset.open === '1';
+  button.setAttribute('aria-expanded', String(expanded));
+  if(!_renderTeamLastSearch.trim()) _peopleTeamFoldState.set(button.dataset.foldKey, expanded);
+}
+
 let _renderTeamTimer = null;
 let _renderTeamLastSearch = '';
 function renderTeam(search){
@@ -179,6 +188,14 @@ function _renderTeamImpl(search=''){
 
   try{ renderAdminManagerBanner(); }catch(e){}
   const filters = document.getElementById('teamFilter');
+  const teamSearch = document.getElementById('teamSearchInp');
+  if(teamSearch){
+    const label=L('नाम, मोबाइल या कर्मचारी कोड खोजें','Search name, mobile or employee code');
+    teamSearch.setAttribute('aria-label',label);
+    teamSearch.placeholder=label;
+  }
+  const foldIdentity=JSON.stringify([SESSION.authUid,SESSION.companyId,SESSION.empObjId,SESSION.role]);
+  if(foldIdentity!==_peopleTeamFoldIdentity){_peopleTeamFoldState.clear();_peopleTeamFoldIdentity=foldIdentity;}
   const hadFocus = filters.contains(document.activeElement);
   const choices = _buildTeamSectionChips();
   filters.replaceChildren(...(Array.isArray(choices) ? choices : choices.primary || []).map(choice => {
@@ -193,14 +210,14 @@ function _renderTeamImpl(search=''){
   }));
   if (hadFocus) filters.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
   document.getElementById('teamAddBtn').innerHTML = isAdminOrMgr()
-    ? `<div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
-        <button class="action-primary team-btn-add" style="flex:1;min-width:140px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#fff;border:none;font-weight:900;font-size:14px;padding:14px 12px;border-radius:12px;box-shadow:0 2px 8px rgba(234,88,12,.35)" onclick="openAddEmpForm()">+ ${L("नया कर्मचारी जोड़ें","Add employee")}</button>
-        ${isAdmin()?`<button class="action-primary team-btn-add-mgr" style="flex:1;min-width:140px;background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;border:none;font-weight:900;font-size:14px;padding:14px 12px;border-radius:12px;box-shadow:0 2px 8px rgba(124,58,237,.35)" onclick="openAddManagerForm()">🏅 ${L("मैनेजर जोड़ें","Add Manager")}</button>`:''}
-        ${(isAdmin()||isMgr())?`<button type="button" class="action-primary" style="flex:1;min-width:140px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#f8fafc;border:1px solid rgba(249,115,22,.5);font-weight:900;font-size:13px;padding:14px 12px;border-radius:12px;box-shadow:0 2px 8px rgba(15,23,42,.35)" onclick="toggleTeamMultiSelectMode()">${_teamMsMode?('☑️ '+L('चयन बंद','Exit select')):('☑️ '+L('मल्टी-सिलेक्ट','Multi-select'))}</button>`:''}
-        <button class="action-primary team-btn-import" style="flex:1;min-width:140px;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border:none;font-weight:900;font-size:14px;padding:14px 12px;border-radius:12px;box-shadow:0 2px 8px rgba(22,163,74,.35)" onclick="openBulkImportTeam()">${L('📊 एक्सेल से टीम आयात','📊 Import Team from Excel')}</button>
+    ? `<div class="people-actions people-team-actions">
+        <button type="button" class="action-primary team-btn-add" onclick="openAddEmpForm()">+ ${L("नया कर्मचारी जोड़ें","Add employee")}</button>
+        ${isAdmin()?`<button type="button" class="action-secondary team-btn-add-mgr" onclick="openAddManagerForm()">🏅 ${L("मैनेजर जोड़ें","Add Manager")}</button>`:''}
+        ${(isAdmin()||isMgr())?`<button type="button" class="action-secondary" aria-pressed="${String(_teamMsMode)}" onclick="toggleTeamMultiSelectMode()">${_teamMsMode?('☑️ '+L('चयन बंद','Exit select')):('☑️ '+L('मल्टी-सिलेक्ट','Multi-select'))}</button>`:''}
+        <button type="button" class="action-secondary team-btn-import" onclick="openBulkImportTeam()">${L('📊 एक्सेल से टीम आयात','📊 Import Team from Excel')}</button>
+        ${(isAdmin() || SESSION.role==='manager')?`<button type="button" id="teamRosterSettingsBtn" class="action-secondary" onclick="openTeamRosterSettings()">⚙️ ${L('रोस्टर सेटिंग','Roster settings')}</button>`:''}
       </div>
-      ${isAdmin()?`<div id="adminMgrBanner" style="margin-bottom:12px"></div>`:''}
-      ${(isAdmin() || SESSION.role==='manager')?`<button type="button" id="teamRosterSettingsBtn" class="action-secondary" style="margin-bottom:14px;min-height:44px" onclick="openTeamRosterSettings()">⚙️ ${L('रोस्टर सेटिंग','Roster settings')}</button>`:''}` : '';
+      ${isAdmin()?`<div id="adminMgrBanner" style="margin-bottom:12px"></div>`:''}` : '';
 
   // Active employees (not resigned/left). When searching, do NOT require ms[] so name/mobile/code matches still show.
   const q = String(search||'').trim().toLowerCase();
@@ -245,7 +262,7 @@ function _renderTeamImpl(search=''){
     if(listEl && listEl.parentNode) listEl.parentNode.insertBefore(tc, listEl);
   }
 
-  // Build groups: Excel Department → Responsibility → Name (all collapsed by default)
+  // Build groups: Excel Department → Responsibility → Name. Start Managers with the first group open.
   const secMap = new Map(); // secLabel -> Map(respLabel -> emps[])
   list.forEach(e=>{
     const sec = ((typeof getEmpSection==='function') ? getEmpSection(e) : '') || String(e.section||e.sec||'').trim() || ((typeof L==='function')?L('अन्य','Other'):'Other');
@@ -264,41 +281,41 @@ function _renderTeamImpl(search=''){
   const secKeys = Array.from(secMap.keys()).sort((a,b)=> String(a).localeCompare(String(b), undefined, {sensitivity:'base'}));
 
   let html = '';
-  secKeys.forEach(sec=>{
+  secKeys.forEach((sec, departmentIndex)=>{
     const rMap = secMap.get(sec);
     const membersCount = Array.from(rMap.values()).reduce((n,a)=>n+a.length, 0);
     if(!membersCount) return;
     const s = (typeof getSectionMeta==='function') ? getSectionMeta(sec) : {icon:'👤', color:'#94a3b8', bg:'rgba(148,163,184,.1)', hi:sec};
     const secLabel = (s && (s.label||s.hi)) ? (s.label||s.hi) : sec;
-    const _searchOpen = !!q;
-    html += `<div class="team-fold" data-open="${_searchOpen?'1':'0'}" style="margin-bottom:10px;border:1px solid var(--border2);border-radius:12px;overflow:hidden;background:var(--panel)">
-      <div class="team-fold-hdr" onclick="_toggleTeamFold(this)" style="display:flex;align-items:center;gap:8px;padding:12px 14px;cursor:pointer;user-select:none;background:rgba(255,255,255,.02)">
-        <span class="team-fold-chev" style="font-size:11px;color:var(--muted2);width:14px">${_searchOpen?'▼':'▶'}</span>
-        <span style="font-size:16px">${s.icon||'👤'}</span>
-        <div style="flex:1;min-width:0">
-          <div style="font-size:13px;font-weight:900;color:var(--text)">${secLabel}</div>
-          <div style="font-size:10px;color:var(--muted2)">${membersCount} ${(typeof L==='function')?L('सदस्य','members'):'members'}</div>
-        </div>
-        <span style="font-size:12px;font-weight:800;color:${s.color||'#94a3b8'}">${membersCount}</span>
-      </div>
-      <div class="team-fold-body" style="display:${(typeof q!=='undefined' && q)?'block':'none'};padding:6px 8px 10px">`;
+    const foldKey=JSON.stringify([_teamSec,sec]);
+    const managerFirst=SESSION.role==='manager' && departmentIndex===0;
+    const departmentOpen=!!q || (_peopleTeamFoldState.get(foldKey) ?? managerFirst);
+    html += `<div class="team-fold people-team-fold" data-open="${departmentOpen?'1':'0'}">
+      <button type="button" class="team-fold-hdr people-fold-button" data-fold-key="${escHtml(foldKey)}" aria-expanded="${departmentOpen}" onclick="_togglePeopleTeamFold(this)">
+        <span class="team-fold-chev" aria-hidden="true">${departmentOpen?'▼':'▶'}</span>
+        <span aria-hidden="true">${escHtml(s.icon||'👤')}</span>
+        <span class="people-fold-label">${escHtml(secLabel)}</span>
+        <span class="people-fold-count">${membersCount} ${L('सदस्य','members')}</span>
+      </button>
+      <div class="team-fold-body" style="display:${departmentOpen?'block':'none'}">`;
 
     const respKeys = Array.from(rMap.keys()).sort((a,b)=>{
       if(a==='—') return 1;
       if(b==='—') return -1;
       return String(a).localeCompare(String(b), undefined, {sensitivity:'base'});
     });
-    respKeys.forEach(resp=>{
+    respKeys.forEach((resp, responsibilityIndex)=>{
       const subMembers = rMap.get(resp) || [];
       if(!subMembers.length) return;
-      html += `<div class="team-fold" data-open="${(typeof q!=='undefined' && q)?'1':'0'}" style="margin:6px 0;border:1px solid var(--border2);border-radius:10px;overflow:hidden">
-        <div class="team-fold-hdr" onclick="_toggleTeamFold(this)" style="display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;user-select:none;background:rgba(148,163,184,.06)">
-          <span class="team-fold-chev" style="font-size:10px;color:var(--muted2);width:12px">${(typeof q!=='undefined' && q)?'▼':'▶'}</span>
-          <span style="font-size:12px">🎯</span>
-          <div style="flex:1;font-size:12px;font-weight:800;color:var(--text)">${resp}</div>
-          <span style="font-size:11px;font-weight:800;color:var(--muted2)">${subMembers.length}</span>
-        </div>
-        <div class="team-fold-body" style="display:${(typeof q!=='undefined' && q)?'block':'none'};padding:6px">
+      const subKey=JSON.stringify([_teamSec,sec,resp]);
+      const subgroupOpen=!!q || (_peopleTeamFoldState.get(subKey) ?? (SESSION.role==='manager' && responsibilityIndex===0));
+      html += `<div class="team-fold people-team-fold people-team-subfold" data-open="${subgroupOpen?'1':'0'}">
+        <button type="button" class="team-fold-hdr people-fold-button" data-fold-key="${escHtml(subKey)}" aria-expanded="${subgroupOpen}" onclick="_togglePeopleTeamFold(this)">
+          <span class="team-fold-chev" aria-hidden="true">${subgroupOpen?'▼':'▶'}</span>
+          <span class="people-fold-label">${escHtml(resp==='—'?L('बिना ज़िम्मेदारी','No responsibility set'):resp)}</span>
+          <span class="people-fold-count">${subMembers.length}</span>
+        </button>
+        <div class="team-fold-body" style="display:${subgroupOpen?'block':'none'}">
           ${_renderTeamMemberCards(subMembers, s)}
         </div>
       </div>`;
@@ -342,11 +359,11 @@ function _renderTeamImpl(search=''){
             })()}
             ${isAdmin()?`<div id="devinfo_${e.id}" style="margin-top:6px;font-size:11px;color:var(--muted2)">⏳ device info...</div>`:(isMgr()?`<div id="devinfo_${e.id}" style="margin-top:6px;font-size:11px;color:var(--muted2)">⏳ device info...</div>`:'')}
           </div>
-          ${(isAdmin() || isMgr())?`<div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0">
-            <button class="act-btn edit" style="padding:7px 10px;font-size:11px" onclick="openEditEmpForm('${e.id}')" title="Edit">✏️</button>
+          ${(isAdmin() || isMgr())?`<div class="people-team-member-actions">
+            <button class="act-btn edit" style="padding:7px 10px;font-size:11px" onclick="openEditEmpForm('${e.id}')" title="${L('संपादित करें','Edit')}">✏️</button>
             ${(()=>{ const ph=String(e.phone||e.mobile||'').replace(/\D/g,'').slice(-10); return ph.length===10 ? `<a class="act-btn" href="tel:+91${ph}" style="padding:7px 10px;font-size:11px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.4);border-radius:7px;color:#22c55e;font-weight:800" title="${L('Call','Call')}" onclick="event.stopPropagation()">📞</a>` : ''; })()}
             ${isAdmin()?`<button style="padding:7px 10px;font-size:11px;background:rgba(96,165,250,.12);border:1px solid rgba(96,165,250,.35);border-radius:7px;color:#60a5fa;cursor:pointer;font-weight:800" onclick="openTeamMemberExpiryModal('${e.id}','${escHtml(String(e.name||'').replace(/'/g,"\'"))}')" title="App expiry">📅</button>`:''}
-            ${isAdminOrMgr()?`<button class="act-btn del"  style="padding:7px 10px;font-size:11px" onclick="confirmDelEmp('${e.id}','${escHtml(e.name)}')">🗑️</button>`:''}
+            ${isAdminOrMgr()?`<button class="act-btn del"  style="padding:7px 10px;font-size:11px" title="${L('हटाएँ','Remove')}" onclick="confirmDelEmp('${e.id}','${escHtml(e.name)}')">🗑️</button>`:''}
             <button style="padding:7px 10px;font-size:11px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.3);border-radius:7px;color:#38bdf8;cursor:pointer" onclick="openDeviceManager('${e.id}','${escHtml(e.name)}')">📱</button>
           </div>`:''}
         </div>
@@ -355,7 +372,9 @@ function _renderTeamImpl(search=''){
   }
 
   const el = document.getElementById('teamList');
+  const focusedFold=el.contains(document.activeElement)?document.activeElement.dataset.foldKey:null;
   el.innerHTML = html || '<div class="empty"><div class="empty-icon">🔍</div><div class="empty-text">${L("कोई कर्मचारी नहीं मिला","No employees found")}</div></div>';
+  if(focusedFold) Array.from(el.querySelectorAll('[data-fold-key]')).find(button=>button.dataset.foldKey===focusedFold)?.focus({preventScroll:true});
   try{ _renderTeamMsBar(); }catch(_ms){}
 
 

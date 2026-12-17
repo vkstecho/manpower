@@ -254,6 +254,8 @@ async function buildNav(){
     tabs = [{id:'home', ico:'🏠', lbl:'होम', lblEn:'Home', roles:['worker']}];
   }
   const _realTabs = tabs;
+  const premiumManager = effectiveRole==='manager';
+  document.body.classList.toggle('mp-premium-manager', premiumManager);
   const keepDiary = document.body.classList.contains('wd-active') && _realTabs.some(t=>t.id==='diary');
   const firstTab = keepDiary ? 'diary' : (effectiveRole==='admin' && _realTabs.some(t=>t.id==='pending')) ? 'pending' : (_realTabs[0]&&_realTabs[0].id) || 'home';
   _currentTab = firstTab;
@@ -265,7 +267,7 @@ async function buildNav(){
   if(syncRow) syncRow.style.display = isGuest() ? 'none' : '';
 
   // Prefer primary tabs; overflow into More sheet (max 5 bottom items)
-  const PRIMARY_ORDER = ['home','myshift','schedule','leave','pending','team','todo','diary','reports'];
+  const PRIMARY_ORDER = premiumManager ? ['home','schedule','pending','myshift','team','leave','reports','todo','diary'] : ['home','myshift','schedule','leave','pending','team','todo','diary','reports'];
   tabs = tabs.slice().sort((a,b)=>PRIMARY_ORDER.indexOf(a.id)-PRIMARY_ORDER.indexOf(b.id));
   const maxPrimary = 4;
   const primaryTabs = tabs.length <= 5 ? tabs : tabs.slice(0, maxPrimary);
@@ -277,7 +279,7 @@ async function buildNav(){
     const label = (_lg === 'hi')
       ? t.lbl
       : (t.lblEn || ((typeof mlT === 'function') ? mlT(t.lbl, _lg) : t.lbl) || t.lbl);
-    return `<button class="nb${on?' on':''}" id="nb-${t.id}" onclick="goTab('${t.id}')" aria-label="${label}">
+    return `<button class="nb${on?' on':''}" id="nb-${t.id}" onclick="goTab('${t.id}')" aria-label="${label}"${on?' aria-current="page"':''}>
       <span class="nb-ico">${t.ico}</span><span style="font-size:12px;font-weight:800">${label}</span>
       ${t.id==='pending'?'<span class="nb-badge" id="pendingBadge" style="display:none">0</span>':''}
       ${t.id==='todo'?'<span class="nb-badge" id="todoBadge" style="display:none">0</span>':''}
@@ -286,7 +288,7 @@ async function buildNav(){
   let navHtml = primaryTabs.map(t=>_nbHtml(t, t.id===firstTab)).join('');
   if(moreTabs.length){
     const moreOn = moreTabs.some(t=>t.id===firstTab);
-    navHtml += `<button class="nb${moreOn?' on':''}" id="nb-more" onclick="openNavMoreSheet()" aria-label="More">
+    navHtml += `<button class="nb${moreOn?' on':''}" id="nb-more" onclick="openNavMoreSheet()" aria-haspopup="dialog" aria-expanded="false" aria-label="${premiumManager?L('और','More'):'More'}">
       <span class="nb-ico">☰</span><span style="font-size:12px;font-weight:800">${(typeof _lang!=='undefined' && _lang==='hi')?('और'):('More')}</span>
     </button>`;
   }
@@ -299,7 +301,7 @@ async function buildNav(){
     sheet.onclick = (e)=>{ if(e.target===sheet) closeNavMoreSheet(); };
     sheet.innerHTML = `<div class="nav-more-panel" onclick="event.stopPropagation()">
       <div class="nav-more-handle"></div>
-      <div style="font-weight:900;font-size:16px;margin-bottom:12px;color:var(--text)">More</div>
+      <div class="mp-more-heading" id="mpMoreHeading"></div>
       <div class="nav-more-grid" id="navMoreGrid"></div>
     </div>`;
     document.body.appendChild(sheet);
@@ -311,9 +313,20 @@ async function buildNav(){
     const divider = document.getElementById('pcSidebar-divider');
     const footer  = document.getElementById('pcSidebar-footer');
     // Remove old buttons (keep divider + footer)
-    [...sidebar.querySelectorAll('.pc-nav-btn')].forEach(b=>b.remove());
+    [...sidebar.querySelectorAll('.pc-nav-btn,.mp-pc-group')].forEach(b=>b.remove());
+    let lastGroup = '';
     // Insert before divider
     tabs.forEach((t,i)=>{
+      if(premiumManager){
+        const group=i<4?L('संचालन','Operations'):i<7?L('कर्मचारी और रिकॉर्ड','People & records'):L('कार्यक्षेत्र','Workspace');
+        if(group!==lastGroup){
+          const label=document.createElement('div');
+          label.className='mp-pc-group';
+          label.textContent=group;
+          sidebar.insertBefore(label,divider);
+          lastGroup=group;
+        }
+      }
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'pc-nav-btn' + (t.id===firstTab?' on':'');

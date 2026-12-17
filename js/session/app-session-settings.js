@@ -451,8 +451,9 @@ function _goTabDirect(t){
   window.wdSetWorkspace?.(t==='diary');
   document.querySelectorAll('.tab').forEach(e=>e.classList.remove('on'));
   const el=document.getElementById('tab-'+t); if(el) el.classList.add('on');
-  document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));
-  const nb=document.getElementById('nb-'+t); if(nb) nb.classList.add('on');
+  document.querySelectorAll('.nb').forEach(b=>{b.classList.remove('on');b.removeAttribute('aria-current');});
+  const nb=document.getElementById('nb-'+t) || ((window._navMoreTabs||[]).some(v=>v.id===t) ? document.getElementById('nb-more') : null);
+  if(nb){nb.classList.add('on');nb.setAttribute('aria-current','page');}
   // Sync PC sidebar active state
   document.querySelectorAll('.pc-nav-btn').forEach(b=>b.classList.remove('on'));
   document.querySelectorAll('.pc-nav-btn[aria-current]').forEach(b=>b.removeAttribute('aria-current'));
@@ -491,6 +492,8 @@ let _mpHistoryLock = false;
 let _mpHistoryReady = false;
 
 function _mpCloseAnyOverlay(){
+  const navMore=document.getElementById('navMoreSheet');
+  if(navMore?.classList.contains('open')){closeNavMoreSheet(true);return true;}
   // Main modal
   const ov = document.getElementById('overlay');
   if(ov && ov.classList.contains('open')){ closeModal(); return true; }
@@ -558,18 +561,46 @@ function openNavMoreSheet(){
       <span style="font-size:22px">${t.ico}</span>${label}
     </button>`;
   }).join('');
+  if(document.body.classList.contains('mp-premium-manager')){
+    const label=L('प्रोफ़ाइल और सेटिंग','Profile & settings');
+    html += `<button type="button" class="nav-more-item" onclick="closeNavMoreSheet();showProfile()" aria-label="${label}"><span aria-hidden="true">☷</span>${label}</button>`;
+  }
   // Always show Customer Care in More
   const ccLabel = en ? 'Customer Care' : 'Customer Care';
   html += `<button type="button" class="nav-more-item" onclick="closeNavMoreSheet();openCustomerCarePage()" aria-label="${ccLabel}">
       <span style="font-size:22px">🎧</span>${ccLabel}
     </button>`;
   grid.innerHTML = html || `<div class="empty-state-sub">${en?'No extra tabs':'और टैब नहीं'}</div>`;
+  const head=document.getElementById('mpMoreHeading');
+  if(head) head.innerHTML=`<strong>${L('और','More')}</strong><button type="button" onclick="closeNavMoreSheet(true)" aria-label="${L('बंद करें','Close')}">×</button>`;
+  const panel=sheet.querySelector('.nav-more-panel');
+  panel?.setAttribute('role','dialog');
+  panel?.setAttribute('aria-modal','true');
+  panel?.setAttribute('aria-labelledby','mpMoreHeading');
   sheet.classList.add('open');
+  document.getElementById('nb-more')?.setAttribute('aria-expanded','true');
+  grid.querySelector('button')?.focus({preventScroll:true});
 }
-function closeNavMoreSheet(){
-  const sheet = document.getElementById('navMoreSheet');
+function closeNavMoreSheet(restoreFocus=false){
+  const sheet=document.getElementById('navMoreSheet');
   if(sheet) sheet.classList.remove('open');
+  const opener=document.getElementById('nb-more');
+  opener?.setAttribute('aria-expanded','false');
+  if(restoreFocus) opener?.focus({preventScroll:true});
 }
+document.addEventListener('keydown',ev=>{
+  const sheet=document.getElementById('navMoreSheet');
+  if(!sheet?.classList.contains('open')) return;
+  if(ev.key==='Escape'){ev.preventDefault();closeNavMoreSheet(true);}
+  if(ev.key==='Tab'){
+    const buttons=[...sheet.querySelectorAll('button:not([disabled])')];
+    const first=buttons[0],last=buttons[buttons.length-1];
+    if(buttons.length && ((ev.shiftKey&&document.activeElement===first)||(!ev.shiftKey&&document.activeElement===last))){
+      ev.preventDefault();
+      (ev.shiftKey?last:first).focus();
+    }
+  }
+});
 
 function goTab(t){
   try{ if(typeof closeNavMoreSheet==='function') closeNavMoreSheet(); }catch(e){}

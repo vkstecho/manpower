@@ -1,9 +1,11 @@
 <!-- ── LEAVE ── -->
 <div class="tab" id="tab-leave">
   <div class="page-title" id="pageTitleLeaves">Leaves</div>
-  <div class="action-row-compact">
-    <button class="action-primary" onclick="openLeaveForm()">+ New leave request</button>
-    <button class="action-secondary" type="button" onclick="openCheckMemberLeaveBalance()">🏖️ Leave Balance</button>
+  <div class="page-sub"><span data-ui-hi="तारीखें, स्थिति और स्वीकृत छुट्टियाँ देखें।" data-ui-en="Review dates, status and approved leave.">Review dates, status and approved leave.</span></div>
+  <div class="action-row-compact people-actions" id="mpLeaveActions">
+    <button type="button" class="action-primary" onclick="openLeaveForm()"><span data-ui-hi="+ नया छुट्टी आवेदन" data-ui-en="+ New leave request">+ New leave request</span></button>
+    <button class="action-secondary" type="button" onclick="openCheckMemberLeaveBalance()"><span data-ui-hi="छुट्टी शेष" data-ui-en="Leave Balance">Leave Balance</span></button>
+    <button type="button" id="leaveDlBtn" class="action-secondary" onclick="openLeaveDownloadPanel()"><span data-ui-hi="छुट्टी का रिकॉर्ड डाउनलोड करें" data-ui-en="Download leave records">Download leave records</span></button>
   </div>
   <div class="chips" id="leaveFilter">
     <button type="button" class="chip on" aria-pressed="true" onclick="setLF('all',this)"><span data-i18n-all>All</span> <span class="chip-badge" id="lfCountAll">0</span></button>

@@ -99,6 +99,7 @@ function openScheduleBuilder(){
       </div>
       <div style="font-size:11px;color:var(--muted2);margin-top:6px">${lb.hint}</div>
     </div>
+    <p class="mp-builder-explanation">${L('तारीखें चुनें, ड्राफ़्ट की जाँच करें, फिर शेड्यूल सहेजें।','Choose the dates, review the draft, then save the schedule.')}</p>
     <button type="button" class="submit-btn" id="sbOpenBtn" onclick="event.preventDefault();event.stopPropagation();loadScheduleBuilder()">${lb.open}</button>
     <button type="button" class="cancel-btn" id="sbCancelBtn" onclick="event.preventDefault();closeModal()">${lb.cancel}</button>`);
   setTimeout(_sbUpdateDayOptions, 30);
@@ -440,12 +441,12 @@ async function loadScheduleBuilder(){
         <button type="button" onclick="autoGenSchedule('${monthKey}')"
           style="flex:1.15;background:linear-gradient(135deg,#7c3aed,#4f46e5);border:none;border-radius:10px;
           color:#fff;font-size:13px;font-weight:800;padding:12px 8px;cursor:pointer;min-height:48px;white-space:nowrap">
-          🤖 ${(typeof L==='function')?L('Auto बनाएं','Auto Generate'):'Auto Generate'}
+          🤖 ${(typeof L==='function')?L('ऑटो ड्राफ़्ट बनाएँ','Generate draft'):'Generate draft'}
         </button>
         <button type="button" id="sbSaveBtn" onclick="saveScheduleBuilder('${monthKey}')"
           style="flex:1;background:linear-gradient(135deg,#ea580c,#c2410c);border:none;border-radius:10px;
           color:#fff;font-size:13px;font-weight:800;padding:12px 8px;cursor:pointer;min-height:48px">
-          💾 ${(typeof L==='function')?L('सहेजें','Save'):'Save'}
+          💾 ${(typeof L==='function')?L('शेड्यूल सहेजें','Save schedule'):'Save schedule'}
         </button>
       </div>
       <div id="sbCellLegend" style="font-size:10px;color:#94a3b8;margin-top:4px;text-align:center">${(typeof L==='function')?L('🖱️ Drag · Double-tap = Copy','🖱️ Drag · Double-tap = Copy'):'🖱️ Drag · Double-tap = Copy'}</div>

@@ -1,0 +1,39 @@
+/* Public ManPower landing; all offer and language state remains in launch-page.js. */
+.hero{padding:clamp(35px,5vw,67px) 0;background:radial-gradient(ellipse at 79% 12%,#284867,#102842 57%)}
+.hero-grid{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:clamp(22px,4vw,53px)}
+.hero h1{font-size:clamp(38px,4.6vw,66px)}
+.hero h1 em{display:block;color:#ffae81}
+.hero .eyebrow{color:#ffbf96}
+.hero .primary{background:#ffae81;color:#1c2e43}
+.hero .primary:hover{background:#ffccac}
+.hero .hero-description{line-height:1.5;margin:15px 0 19px}
+.hero .demo-privacy{margin:9px 0 5px;color:#e2edf7;font-weight:700}
+.hero-walkthrough{display:inline-flex;align-items:center;min-height:44px;color:#eef5fd;font-size:14px;font-weight:720;text-underline-offset:4px;margin-right:14px}
+.hero-support{display:inline-flex;align-items:center;min-height:44px}
+.hero .subline#trial-terms{margin:3px 0 0}
+.hero-image picture{display:block}
+.hero-image img{background:#eef3fa}
+.hero-image figcaption{text-align:center;color:#d9e6f3;font-weight:650}
+.roster-journey{padding:23px 0 25px;background:#edf3f8;border-bottom:1px solid #dbe5ed}
+.roster-journey h2{font-size:clamp(22px,2.6vw,30px);margin:0 0 12px}
+.roster-journey-list{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0;margin:0}
+.roster-journey-list li{padding:10px 13px;background:white;border:1px solid #d8e3ed;border-radius:9px;line-height:1.35;min-width:0}
+.roster-journey-list strong{font-size:15px;color:#19334e}
+.step-number{display:inline-block;padding:3px 6px;border-radius:5px;font-size:11px;font-weight:800;color:#184d6a;background:#e7f1f9;margin-right:7px}
+.step-note{display:block;margin-top:4px;color:#435b75;font-size:14px}
+.demo-browser-fallback{padding:15px;margin:13px 0 10px;background:#1a3350;border:1px solid #54708e;border-radius:10px}
+.demo-browser-fallback p{margin:0 0 10px}
+@media(max-width:700px){
+  .hero{padding:27px 0 23px}
+  .hero-grid,.roster-journey-list{grid-template-columns:minmax(0,1fr)}
+  .hero h1{font-size:clamp(35px,8vw,53px)}
+  .hero .hero-description{margin:12px 0 16px}
+  .hero-image{max-width:420px;margin-inline:auto;width:100%}
+  .roster-journey{padding:18px 0}
+  .hero-copy .actions{gap:8px}
+  .hero-copy .button{padding:8px 12px}
+}
+@media (max-width:350px){
+  .hero h1{font-size:33px}
+  .mobile-sales-bar{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

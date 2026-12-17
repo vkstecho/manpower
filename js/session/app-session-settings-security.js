@@ -303,7 +303,7 @@ function showProfile(){
     const secLabel = empRec ? (secName(empRec.sec) || empRec.sec) : '';
     const roleLabel = isMgr()?'🏅 Manager':isSupervisor()?'👁️ Supervisor':'👤 User';
     openModal(`<div class="modal-handle"></div>
-    <div class="modal-scroll-body" style="text-align:center;padding:10px 0 48px;min-height:0" data-v="v5.1.13-profile-spacer">
+    <div class="modal-scroll-body" style="text-align:center;padding:10px 0 30px;min-height:0" data-v="v5.1.13-profile-spacer">
       <div style="width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#f97316,#a855f7);display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-size:28px;font-weight:900;color:var(--text);font-family:'Barlow Condensed',sans-serif;overflow:hidden">${SESSION.photoUrl?`<img ${mpMediaAttr(SESSION.photoUrl)} style="width:100%;height:100%;object-fit:cover">`:(SESSION.name||'?').split(' ').map(n=>n[0]).join('').substring(0,2)}</div>
       <div style="font-size:20px;font-weight:900;color:var(--text)">${escHtml(SESSION.name)}</div>
       <div style="font-size:12px;color:var(--muted2);margin-top:4px">${(SESSION.role==='manager'||SESSION.role==='member')?(function(){ const s=String(SESSION.mobile||'').replace(/\s/g,''); if(s.startsWith('+91')&&s.length>=13) return '📱 +91 '+s.slice(3,8)+' '+s.slice(8); if(s.length===10) return '📱 +91 '+s.slice(0,5)+' '+s.slice(5); return '📱 '+(SESSION.mobile||'—'); })():escHtml((SESSION.empId||'—')+' · '+secLabel)}</div>
@@ -324,6 +324,7 @@ function showProfile(){
           +rows.map(([k,v])=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--muted2)">'+escHtml(k)+'</span><span style="color:var(--text);font-weight:700">'+escHtml(v)+'</span></div>').join('')
           +'</div>';
       })()}
+      ${isMgr()?`<h3 class="mp-account-group">${L('प्रोफ़ाइल और सुरक्षा','Profile & security')}</h3>`:''}
       ${(SESSION.role==='manager'||SESSION.role==='member')?`<button class="profile-action" style="margin-top:6px" onclick="openLeaveBalanceModal()">
         <div class="pa-icon" style="background:rgba(34,197,94,.12)">🏖️</div>
         <div><div class="pa-label">${L('Leave Balance','Leave Balance')}</div><div class="pa-sub">${L('All leave types & remaining','All leave types & remaining')}</div></div>
@@ -340,12 +341,14 @@ function showProfile(){
         <div class="pa-arrow">›</div>
       </button>`:''}
 
+      ${isMgr()?`<h3 class="mp-account-group">${L('सदस्यता','Subscription')}</h3>`:''}
       <button type="button" id="profileSubscription" class="profile-subscription" onclick="typeof openMemberPayPlans==='function'&&openMemberPayPlans()">
         <span class="profile-subscription-label">${L('मेरी सदस्यता','My Subscription')}</span>
         <span role="status" data-profile-subscription-status></span>
         <span data-profile-subscription-date></span>
         <span data-profile-subscription-plan></span>
       </button>
+      ${isMgr()?`<h3 class="mp-account-group">${L('टीम की सेटिंग','Team settings')}</h3>`:''}
       ${isMgr()?`<button type="button" class="profile-action" onclick="openShiftSettings()">
         <div class="pa-icon" style="background:rgba(168,85,247,.12)">⚙️</div>
         <div><div class="pa-label">${L('मशीन और शिफ्ट सेटिंग','M/c &amp; Shift Setting')}</div><div class="pa-sub">${L('Shifts & Section/Machine minimums','Shifts & min staff by Section/Machine')}</div></div>

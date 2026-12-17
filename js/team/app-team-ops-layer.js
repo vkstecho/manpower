@@ -655,6 +655,7 @@
       ov.style.cssText = 'position:fixed;inset:0;z-index:1305;background:var(--bg);display:flex;flex-direction:column';
 
       var sec = me ? _sectionOf(me) : '';
+      var machine = me && (me.machineLabel || me.machine) || '';
       var mySh = me ? (_shiftOf(me, _todayStr()) || '—') : '—';
       var incoming = me ? findIncomingOperators(me) : [];
       var incomingNames = incoming.map(function (e) { return e.name || e.empId || ''; }).filter(Boolean).slice(0, 6).join(', ');
@@ -662,34 +663,36 @@
       var fieldsHtml = fields.map(function (f, i) {
         var lab = _L(f.labelHi || f.label, f.label);
         return '<div style="margin-bottom:12px">' +
-          '<label for="ho-field-' + i + '" style="font-size:12px;font-weight:800;color:var(--muted2)">' + (i + 1) + '. ' + _esc(lab) + '</label>' +
+          '<label for="ho-field-' + i + '" class="mp-ho-field-label">' + (i + 1) + '. ' + _esc(lab) + '</label>' +
           '<textarea id="ho-field-' + i + '" class="ho-field" data-id="' + _esc(f.id) + '" rows="2" style="width:100%;margin-top:6px;padding:10px;border-radius:10px;border:1px solid var(--border2);background:var(--bg2);color:var(--text);font-family:inherit;font-size:13px" placeholder="' + _esc(lab) + '"></textarea>' +
         '</div>';
       }).join('');
 
       ov.innerHTML =
-        '<div style="padding:12px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+        '<div class="mp-ho-head" style="border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
           '<button type="button" id="hoBack" style="background:var(--card2);border:1px solid var(--border2);border-radius:10px;padding:8px 12px;color:var(--text);font-weight:800;cursor:pointer;font-family:inherit">← ' + _L('वापस', 'Back') + '</button>' +
-          '<div style="flex:1;min-width:140px"><div style="font-weight:900;font-size:15px;color:var(--text)">' + _L('शिफ्ट हैंडओवर', 'Shift Handover') + '</div>' +
-          '<div style="font-size:10px;color:var(--muted2)">' + _L('शिफ्ट एंड क्विक फॉर्म · फोटो वैकल्पिक', 'Shift-end quick form · photo optional') + '</div></div>' +
+          '<div class="mp-ho-title"><h1>' + _L('शिफ्ट हैंडओवर', 'Shift Handover') + '</h1>' +
+          '<p>' + _L('अगली शिफ्ट के लिए काम और ज़रूरी जानकारी', 'Share current work and follow-ups with the next shift') + '</p></div>' +
           '<button type="button" id="hoHistoryBtn" style="background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.35);border-radius:10px;padding:7px 10px;color:#38bdf8;font-size:11px;font-weight:800;cursor:pointer;font-family:inherit">📋 ' + _L('इतिहास', 'History') + '</button>' +
           (_canManage() ? '<button type="button" id="hoEditFields" style="background:rgba(249,115,22,.12);border:1px solid rgba(249,115,22,.4);border-radius:10px;padding:7px 10px;color:#f97316;font-size:11px;font-weight:800;cursor:pointer;font-family:inherit">✏️ ' + _L('फ़ील्ड', 'Fields') + '</button>' : '') +
         '</div>' +
-        '<div style="flex:1;overflow:auto;padding:14px;-webkit-overflow-scrolling:touch">' +
-          '<div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:14px;font-size:12px;color:var(--text);line-height:1.5">' +
-            '<div><b>' + _L('आप', 'You') + ':</b> ' + _esc((me && me.name) || _who() || '—') + ' · ' + _L('शिफ्ट', 'Shift') + ' <b>' + _esc(mySh) + '</b>' +
-            (sec ? ' · ' + _L('विभाग', 'Department') + ' <b>' + _esc(sec) + '</b>' : '') + '</div>' +
-            '<div style="margin-top:6px;color:var(--muted2)"><b>' + _L('अगली शिफ्ट (सूचना)', 'Incoming (notify)') + ':</b> ' +
-              _esc(incomingNames || _L('स्वतः खोज — सेव पर', 'Auto-detect on save')) + '</div>' +
-          '</div>' +
+        '<div class="mp-ho-body" style="flex:1;overflow:auto;padding:14px;-webkit-overflow-scrolling:touch">' +
+          '<dl class="mp-ho-context">' +
+            '<div><dt>' + _L('आपकी शिफ्ट', 'Your shift') + '</dt><dd>' + _esc(mySh) + '</dd></div>' +
+            (machine ? '<div><dt>' + _L('मशीन', 'Machine') + '</dt><dd>' + _esc(machine) + '</dd></div>' : '') +
+            (sec ? '<div><dt>' + _L('विभाग', 'Department') + '</dt><dd>' + _esc(sec) + '</dd></div>' : '') +
+            '<div><dt>' + _L('हैंडओवर देने वाले', 'Handover by') + '</dt><dd>' + _esc((me && me.name) || _who() || '—') + '</dd></div>' +
+            '<div class="mp-ho-incoming"><dt>' + _L('अगली शिफ्ट (सूचना)', 'Next shift (notify)') + '</dt><dd>' +
+              _esc(incomingNames || _L('सहेजते समय नाम तय होंगे', 'Recipients resolved on save')) + '</dd></div>' +
+          '</dl>' +
           fieldsHtml +
           '<div style="margin-bottom:14px">' +
-            '<label for="hoPhoto" style="font-size:12px;font-weight:800;color:var(--muted2)">' + _L('फोटो (वैकल्पिक)', 'Photo (optional)') + '</label>' +
-            '<input type="file" id="hoPhoto" accept="image/*" capture="environment" style="display:block;margin-top:8px;font-size:13px;color:var(--text)">' +
+            '<label for="hoPhoto" class="mp-ho-field-label">' + _L('फोटो (वैकल्पिक)', 'Photo (optional)') + '</label>' +
+            '<input type="file" id="hoPhoto" accept="image/*" capture="environment">' +
             '<div id="hoPhotoPrev" style="margin-top:8px"></div>' +
           '</div>' +
         '</div>' +
-        '<div style="padding:12px;border-top:1px solid var(--border)">' +
+        '<div class="mp-ho-footer" style="padding:12px;border-top:1px solid var(--border)">' +
           '<button type="button" id="hoSubmit" style="width:100%;padding:14px;border-radius:12px;border:none;background:var(--ui-action-bg);color:var(--ui-action);font-weight:900;font-size:14px;cursor:pointer;font-family:inherit">' +
             _L('✅ हैंडओवर सबमिट · अगली शिफ्ट को सूचना', '✅ Submit handover · notify incoming') +
           '</button></div>';
