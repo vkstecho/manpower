@@ -9,7 +9,7 @@ importScripts('/js/notifications/push-shared.js?v=6.39-r54');
    - Keeps mp-integrity cache (session token) across version bumps
 */
 const SW_VERSION = '6.39';
-const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r62';
+const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r63';
 const KEEP_CACHES = new Set([CACHE, 'mp-integrity']);
 
 const PRECACHE = [
@@ -28,7 +28,7 @@ const PRECACHE = [
 './js/core/app.js?v=6.39-r61',
   './js/notifications/push-shared.js?v=6.39-r54',
   './js/notifications/push-client.js?v=6.39-r54',
-  './js/core/app-core.js?v=6.39-r61',
+  './js/core/app-core.js?v=6.39-r63',
   './js/core/form-actions.js?v=6.39-r54',
   './js/auth/app-login.js?v=6.39-r61',
   './js/auth/app-login-device.js?v=6.39-r54',
@@ -38,12 +38,12 @@ const PRECACHE = [
   './js/session/app-work-diary.js?v=6.39-r60',
   './js/team/app-team-ops-layer.js?v=6.39-r60',
   './js/team/app-team-skills.js?v=5014',
-  './js/session/app-session-nav.js?v=6.39-r61',
+  './js/session/app-session-nav.js?v=6.39-r63',
   './js/session/app-session-settings-shift.js?v=6.39-r54',
   './js/session/app-session-settings-profile.js?v=6.39-r54',
   './js/session/app-session-settings-security.js?v=6.39-r60',
-  './js/session/app-session-settings.js?v=6.39-r60',
-  './js/session/app-account-backup.js?v=6.39-r54',
+  './js/session/app-session-settings.js?v=6.39-r63',
+  './js/session/app-account-backup.js?v=6.39-r63',
   './js/session/app-session-home.js?v=6.39-r61',
   './js/session/pay-gate.js?v=6.39-r54',
   './js/session/pay-trial.js?v=6.39-r54',
@@ -65,7 +65,7 @@ const PRECACHE = [
   './js/team/app-team-import.js?v=5100',
   './js/team/app-team-print.js?v=6.39-r54',
 './js/schedule/sched-offline-queue.js?v=6.39-r54',
-  './js/config/firebase-init.js?v=6.39-r54',
+  './js/config/firebase-init.js?v=6.39-r63',
   './js/commercial/mp-commercial.js?v=6.39-r54',
   './js/core/polyfill.js',
   './js/config/config.js?v=6.39-r54',
