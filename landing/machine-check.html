@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self'; frame-src 'none'">
+<title>मशीन पर कितने लोग कम हैं? | Free Machine Staffing Calculator · ManPower</title>
+<meta name="description" content="हर मशीन के लिए ज़रूरी और ड्यूटी पर लगे लोगों की गिनती मिलाएँ। Find staffing gaps by machine in Hindi or English with ManPower’s free shift calculator. No sign-in.">
+<meta name="theme-color" content="#0e2a3b">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ManPower by VKS Tech">
+<meta property="og:title" content="हाज़िरी पूरी, फिर भी मशीन खाली? | ManPower">
+<meta property="og:description" content="शिफ्ट की गिनती बदलकर देखें कि किस मशीन पर कितने लोग कम हैं। मुफ़्त कैलकुलेटर · हिंदी और English · बिना लॉगिन">
+<link rel="canonical" href="https://manpower.vkstech.com/landing/machine-check.html">
+<link rel="icon" href="../assets/icon-192.png" type="image/png">
+<meta property="og:url" content="https://manpower.vkstech.com/landing/machine-check.html">
+<meta property="og:image" content="https://manpower.vkstech.com/assets/og-manpower.png">
+<meta property="og:image:alt" content="ManPower by VKS Tech">
+<meta name="twitter:image" content="https://manpower.vkstech.com/assets/og-manpower.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Free machine staffing calculator | ManPower">
+<meta name="twitter:description" content="Check staffing for one shift, machine by machine. No names, file or login needed.">
+<style>
+:root{--ink:#0e2a3b;--sub:#49616a;--mint:#76efd0;--green:#086f61;--bg:#f3f5ef;--line:#d8e1dc;--amber:#ffca64}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Noto Sans Devanagari",sans-serif}
+body:lang(hi){line-height:1.6}
+main,header{width:min(100% - 36px,1000px);margin:auto}
+header,.flex,.brand,.tools,.actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding:20px 0;border-bottom:1px solid #bfcfc9;margin-bottom:30px}
+.brand{font-weight:750;font-size:21px;letter-spacing:-.5px}.brand img{border-radius:10px}
+.brand span{font:11px/1.4 ui-monospace,monospace;letter-spacing:1px;display:block;color:var(--sub)}
+button,input{font:inherit;color:inherit}button,.cta{border:0;border-radius:9px;padding:9px 15px;background:#dff2ea;cursor:pointer;font-weight:650;font-size:15px;color:var(--green);min-height:42px}
+button:hover,.cta:hover{filter:brightness(.95)}
+:focus-visible{outline:3px solid #2189c4;outline-offset:2px}
+#lang{background:transparent;border:1px solid #a9bbb5;color:var(--ink)}
+h1{font-size:clamp(26px,4.4vw,41px);line-height:1.28;margin:0 0 10px;letter-spacing:-.03em}
+h1:lang(hi){letter-spacing:0;line-height:1.42}
+p{margin:0}.intro{color:var(--sub);font-size:16px;margin-bottom:24px}
+.grid{display:grid;grid-template-columns:1.38fr 1fr;gap:20px;align-items:start}
+.box{background:white;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.tools{padding:16px 18px 12px}.tag{font-weight:700;color:var(--green);font-size:15px}
+.ghost{background:transparent;padding:5px;color:var(--sub);text-decoration:underline;text-underline-offset:4px;font-size:14px}
+table{border-collapse:collapse;width:100%;text-align:center;table-layout:fixed}
+th,td{padding:12px 3px;border-bottom:1px solid var(--line)}
+thead{color:var(--sub);font-size:14px;background:#f6f9f7}
+thead th:first-child{width:21%}thead th:last-child{width:31%}
+tbody th{font:600 17px ui-monospace,monospace}
+tbody tr.short{background:#fff7e6}
+td input{border:1px solid #9bb1af;border-radius:9px;padding:8px 1px;width:min(100%,76px);min-height:46px;background:#fff;font-weight:650;font-size:18px;text-align:center;font-variant-numeric:tabular-nums}
+input[aria-invalid=true]{border:2px solid #a32210}
+.pill{display:inline-block;padding:5px 9px;border-radius:7px;background:#def3ec;color:#075c50;font-size:14px;font-weight:700}
+.short .pill{background:#ffe1a3;color:#613900}.extra .pill{background:#e9eff6;color:#344c60}
+tfoot{font-weight:bold;background:#edf4f2}
+.actions{flex-wrap:wrap;padding:13px 18px}
+#rem:disabled{opacity:.42;cursor:default}
+.small{font-size:14px;color:var(--sub);padding:0 18px 18px}
+aside{background:var(--ink);color:#fff;padding:25px;border-radius:18px}
+.upper{color:var(--mint);font-size:14px;font-weight:650;letter-spacing:.025em}
+h2{font-size:clamp(22px,3.4vw,28px);line-height:1.45;margin:10px 0 10px}
+#summary{color:#d2e3e6;font-size:15px}
+#tip{margin:18px 0 0;padding-top:17px;border-top:1px solid #44606f;font-size:15px}
+#amount{color:var(--amber)}
+.cta{background:var(--mint);color:var(--ink);display:block;text-align:center;text-decoration:none;padding:13px 10px;font-size:16px;margin:20px 0 10px}
+aside .small{font-size:13px;color:#c1d9dc;padding:0}
+footer{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:15px;margin:26px 0 30px;border-top:1px solid #bfcfc9;padding-top:19px}
+footer a{font-size:15px;color:var(--green);text-underline-offset:4px;font-weight:650}
+footer p{font-size:14px;color:var(--sub)}
+[hidden]{display:none!important}
+@media(max-width:760px){.grid{grid-template-columns:1fr;gap:14px}main,header{width:min(100% - 24px,540px)}header{margin-bottom:20px;padding:12px 0}.intro{margin-bottom:16px;font-size:15px}.tools,.actions{padding:7px 12px}td,th{padding:8px 2px}.pill{font-size:13px;line-height:1.45;padding:5px 6px}thead{font-size:13px}.small{padding:0 12px 14px}aside{padding:19px}.actions button{font-size:14px;padding:6px 8px}footer{gap:11px}.ghost,.tag{font-size:13px}}
+@media print{.actions,button,.cta,footer,aside .small{display:none}aside,body{background:white;color:#142b3b}aside{border:1px solid #ccd}#amount,#summary,.upper{color:#142b3b}.grid{display:block}aside{margin-top:14px}tr{break-inside:avoid}}
+@media(max-width:400px){thead{font-size:12px}thead th:first-child{width:19%}thead th:last-child{width:29%}th,td{overflow-wrap:anywhere}}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.tools{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header><div class="brand"><img width="47" height="47" alt="ManPower" src="../assets/icon-192.png"><div>ManPower<span>VKS TECH</span></div></div><button id="lang">English</button></header>
+<main>
+<h1 data-i="title">पूरी हाज़िरी के बाद भी कौन सी मशीन पर कमी है?</h1>
+<p class="intro" data-i="intro">एक ही शिफ्ट के लिए हर मशीन की ज़रूरत और उस पर लगे लोगों की गिनती भरें। एक व्यक्ति को एक ही बार गिनें।</p>
+<noscript>हिसाब देखने के लिए JavaScript चालू करें। Enable JavaScript to calculate staffing by machine.</noscript>
+<div class="grid">
+<section class="box">
+<div class="tools"><span class="tag" id="mode"></span><button class="ghost" id="reset" data-i="reset"></button></div>
+<table><thead><tr><th scope="col" data-i="machine"></th><th scope="col" data-i="need"></th><th scope="col" data-i="have"></th><th scope="col" data-i="status"></th></tr></thead>
+<tbody id="rows"></tbody>
+<tfoot><tr><th scope="row" data-i="total"></th><td id="totalN"></td><td id="totalA"></td><td id="amountT"></td></tr></tfoot></table>
+<div class="actions"><button id="add" data-i="add"></button><button class="ghost" id="rem" data-i="remove"></button></div>
+<p class="small" data-i="privacy"></p>
+</section>
+<aside>
+<div aria-live="polite" aria-atomic="true"><div class="upper" data-i="result"></div><h2 id="amount"></h2><p id="summary"></p><p id="tip"></p></div>
+<a class="cta" id="wa" data-i="cta" target="_blank" rel="noopener noreferrer" href="https://wa.me/918929394920">WhatsApp पर मुफ़्त डेमो माँगें ↗</a>
+<p class="small" data-i="waNote"></p>
+</aside>
+</div>
+<footer><a href="https://www.youtube.com/watch?v=NeCmAQQWzz0" target="_blank" rel="noopener noreferrer" data-i="watch">हिंदी में पूरा डेमो देखें ↗</a><a href="https://manpower.vkstech.com/" target="_blank" rel="noopener noreferrer" data-i="trial">60 दिन का मुफ़्त ट्रायल ↗</a><p>ManPower · VKS Tech</p></footer>
+</main>
+<script>
+(() => {
+'use strict';
+const words={
+hi:{
+  title:'पूरी हाज़िरी के बाद भी कौन सी मशीन पर कमी है?',
+  intro:'एक ही शिफ्ट के लिए हर मशीन की ज़रूरत और उस पर लगे लोगों की गिनती भरें। एक व्यक्ति को एक ही बार गिनें।',
+  machine:'मशीन',
+  need:'चाहिए',
+  have:'लगे हैं',
+  status:'स्थिति',
+  total:'कुल',
+  add:'＋ मशीन जोड़ें',
+  remove:'आखिरी हटाएँ',
+  reset:'मिसाल फिर देखें',
+  mode:'मिसाल · नाइट शिफ्ट',
+  own:'आपकी शिफ्ट',
+  privacy:'सिर्फ़ गिनती भरें। कैलकुलेटर ये आँकड़े किसी सर्वर को नहीं भेजता।',
+  result:'मशीन के हिसाब से जाँच',
+  cta:'WhatsApp पर मुफ़्त डेमो माँगें ↗',
+  waNote:'WhatsApp में संदेश खुलेगा। आप उसे देखकर भेज सकते हैं। आपकी गिनती उसमें शामिल नहीं होगी।',
+  watch:'हिंदी में पूरा डेमो देखें ↗',
+  trial:'60 दिन का मुफ़्त ट्रायल ↗',
+  message:'नमस्ते, मैंने ManPower का मशीन कैलकुलेटर देखा। मुझे ऐप में मशीन के हिसाब से ड्यूटी और स्टाफ की कमी देखने का डेमो चाहिए। किस समय बात हो सकती है?',
+  ok:'पूरे',
+  off:'ज़रूरत नहीं',
+  error:'हर खाने में 0 से 999 तक की पूरी संख्या भरें।',
+  tip:'ड्यूटी बदलने से पहले शिफ्ट इंचार्ज से बैकअप की ट्रेनिंग, अनुमति और उपलब्धता की पुष्टि करें।',
+  balanced:'हर मशीन की गिनती पूरी है।',
+  empty:'अभी किसी मशीन पर स्टाफ की ज़रूरत दर्ज नहीं है।',
+  more:'कोई कमी नहीं है।',
+  review:'यह जाँच सिर्फ़ गिनती मिलाती है। हर मशीन पर लगे लोगों की ट्रेनिंग और अनुमति अलग से जाँचें।'},
+en:{
+  title:'Full attendance. Which machine is short?',
+  intro:'For one shift, enter how many people each machine needs and how many are assigned. Count each person only once.',
+  machine:'Machine',
+  need:'Needed',
+  have:'Assigned',
+  status:'Status',
+  total:'Total',
+  add:'＋ Add machine',
+  remove:'Remove last',
+  reset:'Reset example',
+  mode:'Example · Night shift',
+  own:'Your shift',
+  privacy:'Use counts only. This calculator does not send your counts to a server.',
+  result:'Staffing by machine',
+  cta:'Request a free demo on WhatsApp ↗',
+  waNote:'Review the message in WhatsApp before sending. It does not include your numbers.',
+  watch:'Watch the Hindi walkthrough ↗',
+  trial:'Explore the 60-day free trial ↗',
+  message:'Hello, I tried the ManPower machine calculator. I would like a demo for assigning operators and checking staffing gaps by machine. When can we speak?',
+  ok:'Met',
+  off:'None needed',
+  error:'Fill every box with a whole number from 0 to 999.',
+  tip:'Before changing an assignment, ask the shift lead to confirm that a backup is trained, authorised and available.',
+  balanced:'Every machine meets its count.',
+  empty:'No staffing requirements entered yet.',
+  more:'No machine is short.',
+  review:'This checks headcount only. Verify training and authorisation for each assignment separately.'}};
+
+const $=id=>document.getElementById(id),sample=()=>[['2','3'],['2','1'],['2','2']];
+let data=sample(),hi=true,edited=false;
+// A shared Hindi link works even in a browser with storage disabled.
+try {
+  const requested = new URLSearchParams(location.search).get('lang');
+  const preference = requested || window.localStorage.getItem('mp_lang');
+  if (preference === 'en' || preference === 'hi') hi = preference === 'hi';
+} catch {}
+const dict=()=>words[hi?'hi':'en'];
+function parseCount(v){v=v.trim().replace(/[०-९]/g,s=>String(s.charCodeAt(0)-2406));return /^\d{1,3}$/.test(v)?Number(v):null}
+function measure(pairs){
+ const list=pairs.map(([a,b])=>[parseCount(a),parseCount(b)]);
+ let need=0,have=0,gap=0,extra=0,valid=true,missing=[];
+ list.forEach(([a,b],i)=>{if(a==null||b==null){valid=false;return}need+=a;have+=b;if(a>b){gap+=a-b;missing.push(i+1)}else extra+=b-a});
+ return {list,need,have,gap,extra,valid,missing};
+}
+function show(){
+ const w=dict(),r=measure(data);
+ $('mode').textContent=edited?w.own:w.mode;
+ r.list.forEach(([n,a],i)=>{
+ const pill=$('s'+i),row=$('r'+i),v=n!=null&&a!=null;
+ $('n'+i).setAttribute('aria-invalid',String(n==null));$('a'+i).setAttribute('aria-invalid',String(a==null));
+ row.className=!v?'':a<n?'short':a>n?'extra':'';
+ pill.textContent=!v?'—':a<n?(n-a)+(hi?' कम':' short'):a>n?(a-n)+(hi?' ज़्यादा':' extra'):n===0?w.off:w.ok;
+ });
+ const {need,have,gap,extra,missing}=r;
+ $('totalN').textContent=r.valid?need:'—';$('totalA').textContent=r.valid?have:'—';
+ $('amountT').textContent=!r.valid?'—':gap?gap+(hi?' कम':' short'):need||have?(hi?'कमी नहीं':'No gap'):'—';
+ if(!r.valid){$('amount').textContent=w.error;$('summary').textContent='';$('tip').textContent='';return}
+ const where=missing.join(', ');
+ let head=!need&&!have?w.empty:extra?w.more:w.balanced;
+ if(gap)head=missing.length===1?(hi?'मशीन '+where+' पर '+gap+' लोग कम हैं।':'Machine '+where+' is short by '+gap+'.'):(hi?missing.length+' मशीनों पर कुल '+gap+' जगह खाली हैं।':gap+' unfilled positions across '+missing.length+' machines.');
+ if(hi&&gap===1)head='मशीन '+where+' पर एक व्यक्ति कम है।';
+ $('amount').textContent=head;
+ const note=hi?'पूरी शिफ्ट में '+need+' लोग चाहिए, '+have+' की ड्यूटी लगी है।':'The shift needs '+need+' people and has '+have+' assigned.';
+ const places=missing.length>1?(hi?' इन मशीनों पर कमी है — '+where+'।':' Short on machines '+where+'.'):'';
+ const over=r.list.map(([n,a],i)=>a>n?i+1:0).filter(Boolean);
+ const plus=!extra?'':over.length===1?(hi?' मशीन '+over[0]+' पर '+(extra===1?'एक व्यक्ति ज़्यादा है।':extra+' लोग ज़्यादा हैं।'):' Machine '+over[0]+' has '+extra+' more than needed.'):(hi?' मशीन '+over.join(', ')+' पर कुल '+extra+' लोग ज़्यादा हैं।':' Machines '+over.join(', ')+' have '+extra+' assignments above their combined requirement.');
+ $('summary').textContent=note+places+plus;
+ $('tip').textContent=!edited?(hi?'मशीन 1 पर जो तीसरा व्यक्ति है, क्या उसे मशीन 2 चलाने की ट्रेनिंग और अनुमति है? ड्यूटी बदलने से पहले शिफ्ट इंचार्ज से जाँच लें।':'Is the third person on machine 1 trained and authorised to operate machine 2? Check with the shift lead before changing assignments.'):gap?w.tip:w.review;
+}
+function render(){
+ const w=dict();document.documentElement.lang=hi?'hi':'en';document.title=hi?'मशीन पर कितने लोग कम हैं? | Free Machine Staffing Calculator · ManPower':'Free Machine Staffing Calculator | ManPower by VKS Tech';
+ document.querySelectorAll('[data-i]').forEach(el=>el.textContent=w[el.dataset.i]);$('lang').textContent=hi?'English':'हिन्दी';
+ $('wa').href='https://wa.me/918929394920?text='+encodeURIComponent(w.message);
+ const body=$('rows');body.replaceChildren();
+ data.forEach((pair,i)=>{
+ const row=document.createElement('tr');row.id='r'+i;
+ const title=document.createElement('th');title.scope='row';title.textContent=String(i+1).padStart(2,'0');row.append(title);
+ pair.forEach((v,j)=>{
+ const td=document.createElement('td'),inp=document.createElement('input');inp.id=(j?'a':'n')+i;inp.type='text';inp.inputMode='numeric';inp.autocomplete='off';inp.value=v;
+ inp.setAttribute('aria-label',w.machine+' '+(i+1)+' · '+(j?w.have:w.need));inp.onfocus=()=>inp.select();
+ inp.oninput=()=>{pair[j]=inp.value;edited=true;show()};td.append(inp);row.append(td)});
+ const td=document.createElement('td'),s=document.createElement('span');s.id='s'+i;s.className='pill';td.append(s);row.append(td);body.append(row)});
+ $('rem').disabled=data.length===1;show();
+}
+$('lang').onclick=()=>{hi=!hi;render()};$('reset').onclick=()=>{data=sample();edited=false;render()};
+$('add').onclick=()=>{data.push(['0','0']);edited=true;render();$('n'+(data.length-1)).focus()};
+$('rem').onclick=()=>{if(data.length>1){data.pop();edited=true;render()}};
+render();
+})();
+</script>
+</body>
+</html>
