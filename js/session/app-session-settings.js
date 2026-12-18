@@ -444,7 +444,21 @@ function _setScheduleSidebarWide(on){
   }catch(e){}
 }
 
+let _startupHistoryNavigation = 0;
 function _goTabDirect(t){
+  const request = ++_startupHistoryNavigation;
+  if (!['home','todo','instructions'].includes(t) && _needStartupHistory()) {
+    const uid=SESSION.authUid;
+    const stillRequested = () => request===_startupHistoryNavigation && uid===SESSION.authUid &&
+      uid===window._fbAuth?.currentUser?.uid && !window._mpLoggingOut;
+    toast(L('शिफ्ट इतिहास लोड हो रहा है…','Loading shift history…'));
+    void _ensureStartupHistory().then(ok=>{
+      if (ok && stillRequested()) _goTabDirect(t);
+    }).catch(()=>{
+      if (stillRequested()) toast(L('शिफ्ट इतिहास लोड नहीं हुआ। फिर कोशिश करें।','Could not load shift history. Try again.'));
+    });
+    return;
+  }
   const prev = _currentTab;
   _currentTab=t;
   try{ _setScheduleSidebarWide(t==='schedule'); }catch(e){}

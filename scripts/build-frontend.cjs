@@ -29,6 +29,10 @@ function configurationSource() {
     throw new Error('Set MP_FIREBASE_WEB_CONFIG to the approved public Firebase web configuration object.');
   }
   const lines = [`window.MP_FIREBASE_CONFIG = ${JSON.stringify(value)};`];
+  // The startup-scope experiment is opt-in on Vercel Preview only.
+  if (process.env.VERCEL === '1' && process.env.VERCEL_ENV === 'preview') {
+    lines.push("window.MP_STARTUP_SCOPE_PREVIEW = new URLSearchParams(location.search).get('startupPreview') === '1';");
+  }
   const vapid = process.env.MP_WEB_PUSH_VAPID_KEY;
   if (vapid) {
     if (!/^[A-Za-z0-9_-]{87}$/.test(vapid)) throw new Error('Use the uncompressed public Web Push VAPID key.');

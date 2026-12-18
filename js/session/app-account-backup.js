@@ -60,6 +60,8 @@
         managerId: e.managerId || mob || ''
       };
     });
+    if (typeof _needStartupHistory==='function' && _needStartupHistory() && !await _ensureStartupHistory())
+      throw new Error('Schedule history is not available for backup');
     // Schedules: last 4 months + current keys from cache
     var schedules = {};
     try{

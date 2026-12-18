@@ -141,7 +141,7 @@ async function renderHome(){
   }
 
   const emps=getEmps().filter(e=>e&&e.status!=='resigned'&&e.status!=='left'&&e.status!=='left_team'&&e.status!=='removed');
-  const stillLoading = _cache.employees === null;
+  const stillLoading = _cache.employees === null || !_startupMonthConfirmed(TODAY_STR);
   const en = (_lang !== 'hi');
   const config=getShiftConfigSync();
   const workingShifts=getActiveWorkShifts();
@@ -149,7 +149,7 @@ async function renderHome(){
   const today=new Map(emps.map(employee=>[employee,getShift(employee,TODAY_STR)]));
   const workByEmployee=new Map([...today].map(([employee,shift])=>[employee,parseShiftWorkCodes(shift,workingCodes)]));
   const getTodayShift=employee=>today.get(employee);
-  const coverageLoading=stillLoading||_cache.schedules===null;
+  const coverageLoading=stillLoading||_cache.schedules===null||!_startupMonthConfirmed(TODAY_STR);
   let coverageRows=[];
   try {
     if(!coverageLoading) coverageRows=window.MPScheduleCoverage?.getRows(TODAY_STR)||[];
@@ -173,7 +173,7 @@ async function renderHome(){
   if(_hdl) _hdl.textContent =
     TODAY_DATE.toLocaleDateString((typeof mpLocale==='function'?mpLocale():'en-IN'),{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 
-  if(!emps || emps.length===0){
+  if(stillLoading || !emps || emps.length===0){
     const _hs0=document.getElementById('homeStats');
     if (_hs0 && !stillLoading) _hs0.innerHTML = _homeTodaySummaryHtml(emps,TODAY_STR,config,workingShifts,getTodayShift);
     if(_hs0 && stillLoading) _hs0.innerHTML=`
@@ -330,7 +330,8 @@ function _renderHomePersonalCalendar(){
 
   function _dayCard(dateStr){
     const dO = new Date(dateStr+'T12:00:00');
-    const sh = getShift(e, dateStr);
+    const monthConfirmed=_startupMonthConfirmed(dateStr);
+    const sh = monthConfirmed ? getShift(e, dateStr) : null;
     const isT = dateStr===TODAY_STR;
     const infoShifts = ['L','CO','C/O','OD','Ab','HLF','H'];
     const click = infoShifts.includes(sh)
@@ -339,7 +340,7 @@ function _renderHomePersonalCalendar(){
     return `<div class="hm-day-card${isT?' today':''}" ${click}>
       <div class="hm-day-name">${dayName(dO)}</div>
       <div class="hm-day-num">${dO.getDate()}</div>
-      ${shiftBadgeHtml(sh)}
+      ${monthConfirmed ? shiftBadgeHtml(sh) : `<span title="${escHtml(L('अनुसूची उपलब्ध नहीं','Schedule not available'))}">${L('उपलब्ध नहीं','Unavailable')}</span>`}
     </div>`;
   }
 
