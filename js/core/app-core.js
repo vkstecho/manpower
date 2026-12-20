@@ -13,6 +13,8 @@ function fbListen(path, callback) {
   }).catch(error => { if (!stopped) console.warn('[fbListen]',path,error); });
 }
 function _stopVerifiedRoster() {
+  _partialStartupSchedule = null;
+  _rosterReadGeneration++;
   for (const path of Object.keys(_fbListenUnsubs)) {
     _fbListenUnsubs[path]();
     delete _fbListenUnsubs[path];
@@ -28,26 +30,114 @@ function _stopVerifiedRoster() {
   window._mpListenersStarted = false;
 }
 const APP_VERSION="undefined"!=typeof MP_CFG&&MP_CFG.APP_VERSION?MP_CFG.APP_VERSION:"6.39";function _unlockOrientation(){try{screen.orientation&&"function"==typeof screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}try{"function"==typeof screen.unlockOrientation&&screen.unlockOrientation()}catch(e){}try{"function"==typeof screen.unlockOrientationWebkit&&screen.unlockOrientationWebkit()}catch(e){}}try{_unlockOrientation()}catch(e){}let _preparedRoster = null, _preparedRosterUid = null;
+let _partialStartupSchedule = null;
+let _rosterReadGeneration = 0;
+
+// Home shows the previous 3 and next 14 days; this also includes the
+// seven-day offline My Shift window, even across a month/year boundary.
+function _startupScheduleMonths() {
+  const [y,m,d] = TODAY_STR.split('-').map(Number);
+  const base = new Date(y,m-1,d,12);
+  const today = new Date();
+  const months = new Set();
+  for (const anchor of [base,today]) {
+    for (const delta of [-3,0,14]) {
+      const date = new Date(anchor.getFullYear(),anchor.getMonth(),anchor.getDate()+delta,12);
+      months.add(date.getFullYear()+'_'+String(date.getMonth()+1).padStart(2,'0'));
+    }
+  }
+  return [...months];
+}
+function _startupOwnsScope(scope) {
+  return _partialStartupSchedule===scope && SESSION.authUid===scope.uid &&
+    window._fbAuth?.currentUser?.uid===scope.uid && !window._mpLoggingOut;
+}
+function _needStartupHistory() { return !!_partialStartupSchedule; }
+function _ensureStartupHistory() {
+  const scope = _partialStartupSchedule;
+  if (!scope) return Promise.resolve(true);
+  if (!_startupOwnsScope(scope)) return Promise.resolve(false);
+  if (!scope.loading) scope.loading = (async()=>{
+    const value = await fbGet('schedules');
+    if (!_startupOwnsScope(scope)) return false;
+    for (const path of scope.paths) {
+      _fbListenUnsubs[path]?.();
+      delete _fbListenUnsubs[path];
+    }
+    _cache.schedules = value || {};
+    _partialStartupSchedule = null;
+    window._fbSeedRosterListeners?.({schedules:value});
+    fbListen('schedules',_applyFullScheduleRoster);
+    if (typeof invalidateShiftCache==='function') invalidateShiftCache();
+    _refreshTabs(['home','schedule','myshift']);
+    return true;
+  })().finally(()=>{scope.loading=null;});
+  return scope.loading;
+}
+function _applyFullScheduleRoster(v) {
+  const incoming = v || {};
+  const guard = window._schedLocalGuard;
+  if (guard?.until > Date.now() && Array.isArray(guard.months)) {
+    const local = _cache.schedules || {};
+    const visible = new Set((_cache.employees || []).map(row => row.id));
+    _cache.schedules = {...incoming};
+    for (const month of guard.months) {
+      if (local[month]) _cache.schedules[month] = {...incoming[month],
+        ...Object.fromEntries(Object.entries(local[month]).filter(([id]) => visible.has(id)))};
+    }
+  } else _cache.schedules = incoming;
+  try{if(typeof invalidateShiftCache==="function")invalidateShiftCache()}catch(e){}
+  _refreshTabs(["home","schedule","myshift"]);
+}
 function initData() {
   const uid = window._fbAuth?.currentUser?.uid;
   if (!uid || window._fbAuth.currentUser.isAnonymous || SESSION.authUid !== uid) return Promise.resolve(false);
   if (_preparedRoster && _preparedRosterUid === uid) return _preparedRoster;
   _preparedRosterUid = uid;
-  _preparedRoster = loadVerifiedRoster(uid).catch(error => {
+  _preparedRoster = loadVerifiedRoster(uid,{startup:true}).catch(error => {
     if (_preparedRosterUid === uid) _preparedRoster = null;
     throw error;
   });
   return _preparedRoster;
 }
-async function loadVerifiedRoster(uid) {
+async function loadVerifiedRoster(uid,{startup=false}={}) {
+const generation=++_rosterReadGeneration;
 const mergeEmps=v=>{const fbEmps=v?Object.entries(v).filter(([key,e])=>e&&typeof e==='object').map(([key,e])=>({...e,id:(key==='undefined'||!e.id||String(e.id)==='undefined')?key:String(e.id),_key:key})):[];
 // Preserve the real Firebase push-key manager-self row; never treat /employees/undefined as a valid employee.
 const preferred=new Map();for(const e of fbEmps){const phone=String(e.phone||e.mobile||'').replace(/\D/g,'').slice(-10);const code=String(e.empId||e.code||'').trim().toUpperCase();const identity=phone&&code?phone+'|'+code:null;if(!identity)continue;const prev=preferred.get(identity);if(!prev||((prev._key==='undefined'&&e._key!=='undefined')||(!prev.isManagerSelf&&e.isManagerSelf&&e._key!=='undefined')))preferred.set(identity,e);}
 const safeEmps=fbEmps.filter(e=>{if(e._key==='undefined'||!e.id||String(e.id)==='undefined')return false;const phone=String(e.phone||e.mobile||'').replace(/\D/g,'').slice(-10);const code=String(e.empId||e.code||'').trim().toUpperCase();const identity=phone&&code?phone+'|'+code:null;return !identity||preferred.get(identity)===e;});let muMap=_cache&&_cache.mobileUsers||null;return safeEmps.map(e=>{let out=e;if(!e.phone){const def=DEFAULT_EMP.find(d=>d.id===e.id);def&&def.phone&&(out={...e,phone:def.phone})}if(!(out.preferredLang||out.lang||out.language)&&muMap)try{const mob=String(out.phone||out.mobile||"").replace(/\D/g,"").slice(-10),mu=mob&&(muMap[mob]||muMap["+91"+mob]);mu&&(mu.preferredLang||mu.lang||mu.language)&&(out={...out,preferredLang:mu.preferredLang||mu.lang||mu.language})}catch(ex){}return out})};
-const branches = ['employees','schedules','leaves','overrides','mobileUsers'];
-const snapshots = await Promise.all(branches.map(branch => fbGet(branch)));
-if (window._fbAuth?.currentUser?.uid !== uid || SESSION.authUid !== uid || _preparedRosterUid !== uid) return false;
-const [employees,schedules,leaves,overrides,profiles] = snapshots;
+const preview = startup && window.MP_STARTUP_SCOPE_PREVIEW === true && SESSION.role === 'manager';
+let monthKeys = preview ? _startupScheduleMonths() : [];
+const basePaths = ['employees','leaves','overrides','mobileUsers'];
+const readPaths = () => [...basePaths,...(monthKeys.length ? monthKeys.map(k=>'schedules/'+k) : ['schedules'])];
+let paths = readPaths();
+let snapshots;
+try {
+  snapshots = await Promise.all(paths.map(path=>fbGet(path)));
+} catch (error) {
+  // Only fall back on a known unsupported scoped request, not permissions,
+  // network errors or authentication.
+  if (!monthKeys.length || !['functions/invalid-argument','functions/unimplemented'].includes(error?.code)) throw error;
+  if (window._fbAuth?.currentUser?.uid !== uid || SESSION.authUid !== uid || generation !== _rosterReadGeneration) return false;
+  monthKeys = [];
+  paths = readPaths();
+  snapshots = await Promise.all(paths.map(path=>fbGet(path)));
+}
+if (window._fbAuth?.currentUser?.uid !== uid || SESSION.authUid !== uid || _preparedRosterUid !== uid ||
+    generation !== _rosterReadGeneration) return false;
+const [employees,leaves,overrides,profiles,...scheduleReads] = snapshots;
+const schedules = monthKeys.length ? Object.fromEntries(monthKeys
+  .map((k,i)=>[k,scheduleReads[i]]).filter(([,value])=>value!=null)) : scheduleReads[0];
+const oldScope = _partialStartupSchedule;
+for (const path of oldScope?.paths || []) {
+  _fbListenUnsubs[path]?.();
+  delete _fbListenUnsubs[path];
+}
+if (monthKeys.length) {
+  _fbListenUnsubs.schedules?.();
+  delete _fbListenUnsubs.schedules;
+}
+_partialStartupSchedule = monthKeys.length ? {uid,paths:monthKeys.map(k=>'schedules/'+k)} : null;
 _cache.mobileUsers = profiles || {};
 _cache.employees = mergeEmps(employees);
 _cache.schedules = schedules || {};
@@ -62,27 +152,27 @@ if(window.MP_OFFLINE_MY_SHIFT && SESSION.empObjId){
     else if(SESSION.rosterLinked)window.MP_OFFLINE_MY_SHIFT.invalidate();
   }catch(_){}
 }
-window._fbSeedRosterListeners?.(Object.fromEntries(branches.map((branch,index) => [branch,snapshots[index]])));
+window._fbSeedRosterListeners?.(Object.fromEntries(paths.map((path,index) => [path,snapshots[index]])));
 if (window._empLoadWatch) { clearTimeout(window._empLoadWatch); window._empLoadWatch = null; }
 window._mpListenersStarted = true;
 let _prevRegCount=0;fbListen("employees",v=>{window._empLoadWatch&&(clearTimeout(window._empLoadWatch),window._empLoadWatch=null),_cache.employees=mergeEmps(v);
   const owner=SESSION.rosterLinked&&SESSION.empObjId&&_cache.employees.find(row=>row.id===SESSION.empObjId);
   if(SESSION.rosterLinked&&SESSION.empObjId&&(!owner||/^(resigned|left|left_team|removed|revoked|inactive|rejected)$/i.test(owner.status||'')))window.MP_OFFLINE_MY_SHIFT?.invalidate();
-  try{"function"==typeof invalidateShiftCache&&invalidateShiftCache()}catch(e){}_refreshTabs(['home','schedule','myshift','team'])});try{fbListen("mobileUsers",v=>{_cache.mobileUsers=v||{};try{_cache.employees&&_cache.employees.length&&(_cache.employees=_cache.employees.map(e=>{if(e.preferredLang||e.lang||e.language)return e;const mob=String(e.phone||e.mobile||"").replace(/\D/g,"").slice(-10),mu=mob&&(_cache.mobileUsers[mob]||_cache.mobileUsers["+91"+mob]);return mu&&(mu.preferredLang||mu.lang||mu.language)?{...e,preferredLang:mu.preferredLang||mu.lang||mu.language}:e}))}catch(ex){}})}catch(e){}fbListen("schedules",v=>{
-  const incoming = v || {};
-  const guard = window._schedLocalGuard;
-  if (guard?.until > Date.now() && Array.isArray(guard.months)) {
-    const local = _cache.schedules || {};
-    const visible = new Set((_cache.employees || []).map(row => row.id));
-    _cache.schedules = {...incoming};
-    for (const month of guard.months) {
-      if (local[month]) _cache.schedules[month] = {...incoming[month],
-        ...Object.fromEntries(Object.entries(local[month]).filter(([id]) => visible.has(id)))};
-    }
-  } else _cache.schedules = incoming;
-  try{if("function"==typeof invalidateShiftCache)invalidateShiftCache()}catch(e){}
-  _refreshTabs(["home","schedule","myshift"])
-}),fbListen("leaves",v=>{_cache.leaves=_normalizeLeavesSnap(v);try{"function"==typeof invalidateShiftCache&&invalidateShiftCache(),"function"==typeof _rebuildLeaveIndex&&_rebuildLeaveIndex()}catch(e){}_refreshTabs(["home","leave","pending","schedule","myshift"])}),fbListen("overrides",v=>{_cache.overrides=v||{};try{"function"==typeof invalidateShiftCache&&invalidateShiftCache()}catch(e){}_refreshTabs(["home","schedule","myshift"])}),fbListen("reports",v=>{_cache.reports=v?Object.entries(v).map(([k,r])=>({...r,_key:r._key||k})):[],_refreshTabs(["reports","pending","home"])}),fbListen("settings",v=>{_cache.settings=v||{},_customEmpOrder=v&&v.empDisplayOrder?v.empDisplayOrder:{},_customEmpRoles=v&&v.empRoleOverrides?v.empRoleOverrides:{}}),fbListen("instructions",v=>{_cache.instructions=v||DEFAULT_INSTRUCTIONS}),setTimeout(()=>{if(window._fbAuth?.currentUser?.uid!==uid||SESSION.authUid!==uid)return;fbListen("regRequests",v=>{const list=v?Object.values(v):[];_cache.regRequests=list;const pendingNow=list.filter(r=>"pending"===r.status).length;if(isAdmin()&&pendingNow>_prevRegCount&&_prevRegCount>=0){const bell=document.getElementById("notifBtn");bell&&(bell.style.display="flex")}_prevRegCount=pendingNow,_refreshTabs(["pending"])});try{initLearnListeners()}catch(e){}},400);return true;}document.addEventListener("DOMContentLoaded",function(){try{_unlockOrientation()}catch(e){}try{"function"==typeof applyLoginLang?applyLoginLang():"function"==typeof applyLang&&applyLang()}catch(e){}}),window.addEventListener("load",function(){try{_unlockOrientation()}catch(e){}});let _refreshTabsTimer=null;
+  try{"function"==typeof invalidateShiftCache&&invalidateShiftCache()}catch(e){}_refreshTabs(['home','schedule','myshift','team'])});try{fbListen("mobileUsers",v=>{_cache.mobileUsers=v||{};try{_cache.employees&&_cache.employees.length&&(_cache.employees=_cache.employees.map(e=>{if(e.preferredLang||e.lang||e.language)return e;const mob=String(e.phone||e.mobile||"").replace(/\D/g,"").slice(-10),mu=mob&&(_cache.mobileUsers[mob]||_cache.mobileUsers["+91"+mob]);return mu&&(mu.preferredLang||mu.lang||mu.language)?{...e,preferredLang:mu.preferredLang||mu.lang||mu.language}:e}))}catch(ex){}})}catch(e){}(() => {
+  const scope = _partialStartupSchedule;
+  if (!scope) { fbListen('schedules',_applyFullScheduleRoster); return; }
+  for (const key of monthKeys) {
+    fbListen('schedules/'+key,v=>{
+      if (!_startupOwnsScope(scope)) return;
+      const schedules = {..._cache.schedules};
+      if (v == null) delete schedules[key];
+      else schedules[key] = v;
+      _cache.schedules = schedules;
+      if (typeof invalidateShiftCache==='function') invalidateShiftCache();
+      _refreshTabs(['home','myshift']);
+    });
+  }
+})(),fbListen("leaves",v=>{_cache.leaves=_normalizeLeavesSnap(v);try{"function"==typeof invalidateShiftCache&&invalidateShiftCache(),"function"==typeof _rebuildLeaveIndex&&_rebuildLeaveIndex()}catch(e){}_refreshTabs(["home","leave","pending","schedule","myshift"])}),fbListen("overrides",v=>{_cache.overrides=v||{};try{"function"==typeof invalidateShiftCache&&invalidateShiftCache()}catch(e){}_refreshTabs(["home","schedule","myshift"])}),fbListen("reports",v=>{_cache.reports=v?Object.entries(v).map(([k,r])=>({...r,_key:r._key||k})):[],_refreshTabs(["reports","pending","home"])}),fbListen("settings",v=>{_cache.settings=v||{},_customEmpOrder=v&&v.empDisplayOrder?v.empDisplayOrder:{},_customEmpRoles=v&&v.empRoleOverrides?v.empRoleOverrides:{}}),fbListen("instructions",v=>{_cache.instructions=v||DEFAULT_INSTRUCTIONS}),setTimeout(()=>{if(window._fbAuth?.currentUser?.uid!==uid||SESSION.authUid!==uid)return;fbListen("regRequests",v=>{const list=v?Object.values(v):[];_cache.regRequests=list;const pendingNow=list.filter(r=>"pending"===r.status).length;if(isAdmin()&&pendingNow>_prevRegCount&&_prevRegCount>=0){const bell=document.getElementById("notifBtn");bell&&(bell.style.display="flex")}_prevRegCount=pendingNow,_refreshTabs(["pending"])});try{initLearnListeners()}catch(e){}},400);return true;}document.addEventListener("DOMContentLoaded",function(){try{_unlockOrientation()}catch(e){}try{"function"==typeof applyLoginLang?applyLoginLang():"function"==typeof applyLang&&applyLang()}catch(e){}}),window.addEventListener("load",function(){try{_unlockOrientation()}catch(e){}});let _refreshTabsTimer=null;
 let _refreshTabsPending=null;
 function _refreshTabs(tabs) {
   _refreshTabsPending=[...new Set([...(_refreshTabsPending||[]),...(tabs||['*'])])];
