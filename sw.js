@@ -9,7 +9,7 @@ importScripts('/js/notifications/push-shared.js?v=6.39-r54');
    - Keeps mp-integrity cache (session token) across version bumps
 */
 const SW_VERSION = '6.39';
-const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r65';
+const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r67';
 const KEEP_CACHES = new Set([CACHE, 'mp-integrity']);
 
 const PRECACHE = [
@@ -25,12 +25,12 @@ const PRECACHE = [
   './css/app.css?v=6.39-r54',
   './css/auth-contrast-r38.css?v=6.39-r54',
   './css/launch.css',
-'./js/core/app.js?v=6.39-r61',
+'./js/core/app.js?v=6.39-r67',
   './js/notifications/push-shared.js?v=6.39-r54',
   './js/notifications/push-client.js?v=6.39-r54',
   './js/core/app-core.js?v=6.39-r61',
   './js/core/form-actions.js?v=6.39-r54',
-  './js/auth/app-login.js?v=6.39-r61',
+  './js/auth/app-login.js?v=6.39-r67',
   './js/auth/app-login-device.js?v=6.39-r54',
   './js/auth/app-session-auth.js?v=6.39-r54',
   './js/schedule/sched-work-hours.js?v=6.39-r65',
