@@ -2269,7 +2269,8 @@ function _mpOpenTimeLegendStep(empId, empName, date, currentShift, newShift, coM
       try{ if(typeof mpBindTimeSegmentsUi==='function') mpBindTimeSegmentsUi(); }catch(e){}
       var btn = document.getElementById('mpTimeLegendSave');
       if(btn) btn.onclick = function(){
-        var segs = (typeof mpReadTimeSegmentsFromDom==='function') ? mpReadTimeSegmentsFromDom() : [];
+        var segs = (typeof mpValidateTimeSegments==='function') ? mpValidateTimeSegments(!!(coMeta && coMeta._timeOnly)) : null;
+        if (segs === null) return; // Never save an incomplete or invalid range.
         var hours = (typeof MPWorkHours!=='undefined' && MPWorkHours.segmentsHours) ? MPWorkHours.segmentsHours(segs) : 0;
         if(!segs.length && typeof MPWorkHours!=='undefined' && MPWorkHours.legendHoursForCode){
           hours = MPWorkHours.legendHoursForCode(newShift);

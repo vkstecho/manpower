@@ -282,12 +282,12 @@
           '<div class="mp-time-seg" data-i="' +
           i +
           '" style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">' +
-          '<input type="text" inputmode="numeric" class="mp-time-from" placeholder="09:00" maxlength="5" value="' +
-          (s.from || s.start || '') +
+          '<input type="text" inputmode="numeric" class="mp-time-from" placeholder="HHMM" aria-label="' + _L('शुरू समय', 'Start time') + '" maxlength="5" value="' +
+          esc(s.from || s.start || '') +
           '" style="width:72px;padding:10px 8px;border-radius:8px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-weight:800;text-align:center">' +
           '<span style="color:#94a3b8;font-weight:700">→</span>' +
-          '<input type="text" inputmode="numeric" class="mp-time-to" placeholder="18:00" maxlength="5" value="' +
-          (s.to || s.end || '') +
+          '<input type="text" inputmode="numeric" class="mp-time-to" placeholder="HHMM" aria-label="' + _L('समाप्ति समय', 'End time') + '" maxlength="5" value="' +
+          esc(s.to || s.end || '') +
           '" style="width:72px;padding:10px 8px;border-radius:8px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-weight:800;text-align:center">' +
           (i > 0
             ? '<button type="button" class="mp-time-del" style="padding:6px 10px;border-radius:8px;border:1px solid #ef4444;background:transparent;color:#ef4444;font-weight:700;cursor:pointer">✕</button>'
@@ -303,8 +303,8 @@
       '</div>' +
       '<div style="font-size:11px;color:#64748b;margin-bottom:8px;line-height:1.4">' +
       _L(
-        'उदा. 09:00–12:00 और 14:00–18:00 = 7 घंटे। खाली छोड़ें तो शिफ्ट लेजेंड समय लगेगा।',
-        'e.g. 09:00–12:00 and 14:00–18:00 = 7 hrs. Leave empty to use legend shift times.'
+        'दोनों समय दर्ज करें। 09:00–04:00 (अगले दिन) = 19 घंटे। अलग समय जोड़ सकते हैं। खाली छोड़ें तो शिफ्ट लेजेंड समय लगेगा।',
+        'Enter both times (HHMM or HH:MM). 09:00–04:00 the next day = 19 hrs. Add ranges for breaks. Leave both fields empty to use legend shift times.'
       ) +
       '</div>' +
       '<div id="mpTimeSegList">' +
@@ -313,7 +313,7 @@
       '<button type="button" id="mpTimeAddSeg" style="margin-top:4px;padding:8px 12px;border-radius:10px;border:none;background:#f97316;color:#fff;font-weight:800;cursor:pointer;font-size:12px">+ ' +
       _L('समय जोड़ें', 'Add time range') +
       '</button>' +
-      '<div id="mpTimeHoursPreview" style="margin-top:8px;font-size:12px;font-weight:800;color:#22c55e"></div>' +
+      '<div id="mpTimeHoursPreview" role="status" aria-live="polite" style="margin-top:8px;font-size:12px;font-weight:800;color:#22c55e"></div>' +
       '</div>'
     );
   }
@@ -336,33 +336,65 @@
     return s;
   }
 
-  function readTimeSegmentsFromDom() {
+  // Empty rows may use the configured legend, but a partially entered row
+  // must never silently disappear from the preview or saved work hours.
+  function inspectTimeSegments() {
     var box = document.getElementById('mpTimeSegList') || document.getElementById('mpTimeLegendBox');
-    if (!box) return [];
-    var segs = [];
+    var result = {segments: [], invalid: [], overnight: false};
+    if (!box) return result;
     box.querySelectorAll('.mp-time-seg').forEach(function (row) {
-      var from = (row.querySelector('.mp-time-from') || {}).value || '';
-      var to = (row.querySelector('.mp-time-to') || {}).value || '';
-      from = _normTimeInput(from);
-      to = _normTimeInput(to);
-      if (from && to && parseHHMM(from) != null && parseHHMM(to) != null) segs.push({ from: from, to: to });
+      var fromInput = row.querySelector('.mp-time-from');
+      var toInput = row.querySelector('.mp-time-to');
+      var from = _normTimeInput(fromInput.value);
+      var to = _normTimeInput(toInput.value);
+      var a = parseHHMM(from), b = parseHHMM(to);
+      var nonempty = Boolean(from || to);
+      [[fromInput, a], [toInput, b]].forEach(function (pair) {
+        if (nonempty && pair[1] == null) {
+          pair[0].setAttribute('aria-invalid', 'true');
+          result.invalid.push(pair[0]);
+        } else pair[0].removeAttribute('aria-invalid');
+      });
+      if (a != null && b != null) {
+        result.segments.push({from: from, to: to});
+        if (b <= a) result.overnight = true;
+      }
     });
-    return segs;
+    return result;
+  }
+
+  function readTimeSegmentsFromDom() {
+    return inspectTimeSegments().segments;
+  }
+
+  function refreshTimePreview(result, requireRange) {
+    var el = document.getElementById('mpTimeHoursPreview');
+    if (!el) return;
+    var invalid = result.invalid.length || (requireRange && !result.segments.length);
+    el.style.color = invalid ? '#dc2626' : '#22c55e';
+    if (invalid) {
+      el.textContent = _L('हर समय रेंज में शुरू और समाप्ति का सही समय (00:00–23:59) दर्ज करें।', 'Enter valid start and end times (00:00–23:59) in each range.');
+    } else if (result.segments.length) {
+      el.textContent = _L('कुल कार्य घंटे: ', 'Total worked hours: ') + segmentsHours(result.segments) + ' HR' +
+        (result.overnight ? _L(' · अगले दिन समाप्त', ' · ends next day') : '');
+    } else el.textContent = _L('लेजेंड समय उपयोग होगा', 'Legend times will be used');
+  }
+
+  function validateTimeSegments(requireRange) {
+    var result = inspectTimeSegments();
+    refreshTimePreview(result, requireRange);
+    if (result.invalid.length || (requireRange && !result.segments.length)) {
+      var first = result.invalid[0] || document.querySelector('#mpTimeSegList .mp-time-from');
+      if (first) first.focus();
+      return null;
+    }
+    return result.segments;
   }
 
   function bindTimeSegmentsUi() {
     var list = document.getElementById('mpTimeSegList');
     var addBtn = document.getElementById('mpTimeAddSeg');
-    function refreshPreview() {
-      var segs = readTimeSegmentsFromDom();
-      var hrs = segmentsHours(segs);
-      var el = document.getElementById('mpTimeHoursPreview');
-      if (el) {
-        el.textContent = segs.length
-          ? _L('कुल कार्य घंटे: ', 'Total worked hours: ') + hrs + ' HR'
-          : _L('लेजेंड समय उपयोग होगा', 'Legend times will be used');
-      }
-    }
+    function refreshPreview() { refreshTimePreview(inspectTimeSegments(), false); }
     if (addBtn) {
       addBtn.onclick = function () {
         if (!list) return;
@@ -370,9 +402,9 @@
         div.className = 'mp-time-seg';
         div.style.cssText = 'display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap';
         div.innerHTML =
-          '<input type="text" inputmode="numeric" class="mp-time-from" placeholder="09:00" maxlength="5" style="width:72px;padding:10px 8px;border-radius:8px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-weight:800;text-align:center">' +
+          '<input type="text" inputmode="numeric" class="mp-time-from" placeholder="HHMM" aria-label="' + _L('शुरू समय', 'Start time') + '" maxlength="5" style="width:72px;padding:10px 8px;border-radius:8px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-weight:800;text-align:center">' +
           '<span style="color:#94a3b8;font-weight:700">→</span>' +
-          '<input type="text" inputmode="numeric" class="mp-time-to" placeholder="18:00" maxlength="5" style="width:72px;padding:10px 8px;border-radius:8px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-weight:800;text-align:center">' +
+          '<input type="text" inputmode="numeric" class="mp-time-to" placeholder="HHMM" aria-label="' + _L('समाप्ति समय', 'End time') + '" maxlength="5" style="width:72px;padding:10px 8px;border-radius:8px;border:1px solid var(--border2);background:var(--card);color:var(--text);font-weight:800;text-align:center">' +
           '<button type="button" class="mp-time-del" style="padding:6px 10px;border-radius:8px;border:1px solid #ef4444;background:transparent;color:#ef4444;font-weight:700;cursor:pointer">✕</button>';
         list.appendChild(div);
         div.querySelector('.mp-time-del').onclick = function () {
@@ -600,6 +632,7 @@
   global.mpLoadMonthMeta = loadMonthMeta;
   global.mpBindTimeSegmentsUi = bindTimeSegmentsUi;
   global.mpReadTimeSegmentsFromDom = readTimeSegmentsFromDom;
+  global.mpValidateTimeSegments = validateTimeSegments;
   global.mpTimeSegmentsFormHtml = timeSegmentsFormHtml;
   global.MP_COLOR_PRESETS = MP_COLOR_PRESETS;
 

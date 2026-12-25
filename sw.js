@@ -9,7 +9,7 @@ importScripts('/js/notifications/push-shared.js?v=6.39-r54');
    - Keeps mp-integrity cache (session token) across version bumps
 */
 const SW_VERSION = '6.39';
-const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r62';
+const CACHE = 'manpower-v' + SW_VERSION.replace(/\./g, '') + '-r65';
 const KEEP_CACHES = new Set([CACHE, 'mp-integrity']);
 
 const PRECACHE = [
@@ -33,7 +33,7 @@ const PRECACHE = [
   './js/auth/app-login.js?v=6.39-r61',
   './js/auth/app-login-device.js?v=6.39-r54',
   './js/auth/app-session-auth.js?v=6.39-r54',
-  './js/schedule/sched-work-hours.js?v=6.39-r54',
+  './js/schedule/sched-work-hours.js?v=6.39-r65',
   './js/session/app-announce.js?v=6050',
   './js/session/app-work-diary.js?v=6.39-r60',
   './js/team/app-team-ops-layer.js?v=6.39-r60',
@@ -58,7 +58,7 @@ const PRECACHE = [
   './js/team/app-team-emp-forms.js?v=6.39-r54',
   './js/team/app-team-excel-ops.js?v=6.39-r54',
   './js/team/roster-excel.js?v=6.39-r54',
-  './js/schedule/sched-shift-edit.js?v=6.39-r54',
+  './js/schedule/sched-shift-edit.js?v=6.39-r65',
   './js/i18n/i18n_dict.js?v=5100',
   './js/schedule/app-sched-builder.js?v=6.39-r60',
   './js/schedule/sched-auto-coverage.js?v=5127',
