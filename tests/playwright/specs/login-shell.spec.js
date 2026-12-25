@@ -69,7 +69,7 @@ test('worker replaces the previous cache and recovers a cached shell offline', a
   expect(state.caches).not.toContain('manpower-v639-r61');
   expect(state.caches).not.toContain('manpower-v639-r62');
   expect(state.caches).not.toContain('manpower-v639-r65');
-  await expect(state.worker.cache).toBe('manpower-v639-r67');
+  await expect(state.worker.cache).toBe('manpower-v639-r67-trace1');
   expect(state.integrity).toBe('preserve');
   const offlineScripts = await page.evaluate(async cacheName => {
     const cache = await caches.open(cacheName);

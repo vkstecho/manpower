@@ -125,6 +125,7 @@ function _renderHomeDailyPriorities(emps, coverageRows, loading, scheduleRecorde
   }
   const markup=cards.join('');
   if(host.innerHTML!==markup) host.innerHTML=markup;
+  window.MPStartupTrace?.home(!loading && !!host.querySelector('.mp-home-coverage > div'));
 }
 
 async function renderHome(){

@@ -64,6 +64,8 @@ function startApp() {
   return _sessionRestore;
 }
 function _isVisiblyBlank(){try{var login=document.getElementById("loginScreen"),mc=document.getElementById("mainContent"),mh=document.getElementById("mainHdr"),ls=document.getElementById("loadingScreen"),fp=document.getElementById("fingerprintScreen"),loginOn=login&&(login.classList.contains("show")||login.style.display&&"none"!==login.style.display),appOn=mc&&mc.style.display&&"none"!==mc.style.display||mh&&mh.style.display&&"none"!==mh.style.display,loadOn=ls&&"none"!==ls.style.display&&"hidden"!==ls.style.visibility&&parseFloat(ls.style.opacity||"1")>.1,fpOn=fp&&(fp.classList.contains("show")||"flex"===fp.style.display);return!(loginOn||appOn||loadOn||fpOn)}catch(e){return!1}}function _forceRecoverFromBlack(){try{if(console.warn("[RECOVER] forcing login UI"),"function"==typeof _showLoginScreenSafely)_showLoginScreenSafely();else{var login=document.getElementById("loginScreen");login&&(login.style.display="flex",login.classList.add("show"))}}catch(e){}}function initSecurityProtection(){document.addEventListener("contextmenu",e=>(e.preventDefault(),!1)),document.addEventListener("keydown",e=>"F12"===e.key||e.ctrlKey&&e.shiftKey&&["I","i","J","j","C","c","K","k"].includes(e.key)||e.ctrlKey&&["U","u","S","s"].includes(e.key)?(e.preventDefault(),!1):void 0),document.addEventListener("dragstart",e=>e.preventDefault()),document.body.style.webkitTouchCallout="none"}document.addEventListener('firebase-ready', async () => {
+  window.MPStartupTrace?.mark('firebase_ready');
+  if(window.MPStartupControl)try { await window.__sectionsReady; } catch(error) { console.warn('[sections]',error); }
   _fbStarted = true;
   _fbReady = window._fbReady === true;
   initSecurityProtection();

@@ -726,7 +726,9 @@ async function launchVerifiedRosterSession(mobile, expectedEmployeeId = null, re
   if (!user || user.isAnonymous || !fullPhone || user.phoneNumber !== fullPhone) return false;
   let identity;
   try {
+    window.MPStartupTrace?.mark('identity_start');
     identity = await window._fbCall('getMyRosterIdentity',{includeDetails:true});
+    window.MPStartupTrace?.mark('identity_end');
   } catch (error) {
     if(['functions/permission-denied','functions/unauthenticated','functions/not-found'].includes(error?.code))window.MP_OFFLINE_MY_SHIFT?.invalidate();
     throw error;

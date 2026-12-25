@@ -491,7 +491,14 @@ if(wrap && todayIndex>0){
 try { window.MPScheduleCoverage?.render(dates,summaryScope,schedSubMulti); } catch (error) { console.warn('Machine coverage could not render',error); }
 if (typeof syncScheduleScrollCue==='function') syncScheduleScrollCue();
 renderScheduleStaffingKey(hiddenStaffing,dates,selectedMachine,!!document.querySelector('#schedTbl .mp-staffing-cell'));
-renderShiftTrends(allEmps,dates),clearMultiSelect(),setTimeout(_msAttachEvents,100)}document.addEventListener("keydown",e=>{"Escape"===e.key&&_msActive&&clearMultiSelect()});let _trendSortCol="name",_trendSortDir="asc",_trendBarMetric="L",_trendSectionOpen=!1,_barSectionOpen=!1;function toggleTrendSection(which){let dates;if("trends"===which&&(_trendSectionOpen=!_trendSectionOpen),"bar"===which&&(_barSectionOpen=!_barSectionOpen),_customRangeActive&&_customDateFrom&&_customDateTo){const d=new Date(_customDateFrom),e=new Date(_customDateTo);dates=[];let cur=new Date(d);for(;cur<=e;)dates.push(cur.toISOString().split("T")[0]),cur.setDate(cur.getDate()+1)}else dates=Array.from({length:_schedDayCount()},(_,i)=>addDays(TODAY_STR,schedOff+i));renderShiftTrends(getSchedFilteredEmps().filter(e=>e&&"resigned"!==e.status&&"left"!==e.status&&"left_team"!==e.status&&"removed"!==e.status),dates)}
+renderShiftTrends(allEmps,dates),clearMultiSelect(),setTimeout(_msAttachEvents,100);
+if(window.MPStartupTrace){
+ const table=document.getElementById('schedTbl');
+ const hasShifts=allEmps.some(e=>dates.some(d=>Boolean(String(getShift(e,d)||'').trim())));
+ const populated=table&&[...table.querySelectorAll('td[data-cellkey]')].some(td=>{const v=td.textContent.trim();return !!v&&v!=='—'&&v!=='-'});
+ window.MPStartupTrace.schedule(!!table?.querySelector('thead')&&_cache.schedules!==null&&(!hasShifts||populated));
+}
+}document.addEventListener("keydown",e=>{"Escape"===e.key&&_msActive&&clearMultiSelect()});let _trendSortCol="name",_trendSortDir="asc",_trendBarMetric="L",_trendSectionOpen=!1,_barSectionOpen=!1;function toggleTrendSection(which){let dates;if("trends"===which&&(_trendSectionOpen=!_trendSectionOpen),"bar"===which&&(_barSectionOpen=!_barSectionOpen),_customRangeActive&&_customDateFrom&&_customDateTo){const d=new Date(_customDateFrom),e=new Date(_customDateTo);dates=[];let cur=new Date(d);for(;cur<=e;)dates.push(cur.toISOString().split("T")[0]),cur.setDate(cur.getDate()+1)}else dates=Array.from({length:_schedDayCount()},(_,i)=>addDays(TODAY_STR,schedOff+i));renderShiftTrends(getSchedFilteredEmps().filter(e=>e&&"resigned"!==e.status&&"left"!==e.status&&"left_team"!==e.status&&"removed"!==e.status),dates)}
 async function downloadShiftTrendsExcel(){
   try{
     const data=window._lastTrendExport;

@@ -1,7 +1,7 @@
 const {test,expect}=require('@playwright/test');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 test.use({serviceWorkers:'block',timezoneId:'Asia/Kolkata',viewport:{width:390,height:844}});
-async function startup({page,context:ctx,baseURL:base},switchAccount=false){
+async function startup({page,context:ctx,baseURL:base},switchAccount=false,query=''){
 await ctx.route('**/*',async r=>{
 const u=new URL(r.request().url());if(u.origin!==base)return r.abort();
 
@@ -24,10 +24,11 @@ document.dispatchEvent(new Event('firebase-ready')); if (${switchAccount}) setTi
 `});return r.continue()});
 
 await page.clock.setFixedTime(new Date('2026-12-31T09:30:00Z'));
-await page.goto(base+'/app.html',{waitUntil:'domcontentloaded'});
+await page.goto(base+'/app.html'+query,{waitUntil:'domcontentloaded'});
 }
 test('identity overlaps delayed section, then opens populated Home and Schedule',async ({page,context,baseURL})=>{
  await startup({page,context,baseURL});
+ expect(await page.evaluate(()=>({trace:typeof window.MPStartupTrace,panel:!!document.querySelector('#mpStartupTracePanel')}))).toEqual({trace:'undefined',panel:false});
  await expect.poll(()=>page.evaluate(()=>window.identityAt||0)).toBeGreaterThan(0);
  // Delayed diary not yet inserted when identity starts.
  expect(await page.evaluate(()=>!!document.getElementById('tab-diary'))).toBe(false);
@@ -42,3 +43,26 @@ test('account change during fragment wait never reveals stale roster',async ({pa
  await expect.poll(()=>page.evaluate(()=>window._fbAuth.currentUser.uid)).toBe('switched-fixture');
  expect(await page.evaluate(()=>({display:getComputedStyle(document.querySelector('#mainContent')).display,roster:!!_cache.employees}))).toEqual({display:'none',roster:false});
 });
+
+for(const control of [false,true]){
+ test('opt-in sanitized '+(control?'control':'candidate')+' timings require usable Home and Schedule',async ({page,context,baseURL})=>{
+  await startup({page,context,baseURL},false,'?startupTrace=1'+(control?'&startupControl=1':''));
+  const home=page.getByRole('region',{name:'Today’s coverage'});
+  await expect(home).toContainText('Packer · A Shift: 1/2');
+  await expect.poll(()=>page.evaluate(()=>window.MPStartupTrace.snapshot().home_ready||0)).toBeGreaterThan(0);
+  const markBefore=await page.evaluate(()=>window.MPStartupTrace.snapshot());
+  expect(markBefore.home_ready).toBeGreaterThanOrEqual(markBefore.roster_ready);
+  expect(markBefore.schedule_ready).toBeUndefined();
+  if(control) expect(markBefore.identity_start).toBeGreaterThanOrEqual(markBefore.section_end);
+  else expect(markBefore.identity_start).toBeLessThan(markBefore.section_end);
+  await home.getByRole('button',{name:'View schedule'}).click();
+  await expect(page.locator('#schedTbl td[data-empid="p1"][data-date="2026-12-31"]')).toHaveText('A');
+  await expect.poll(()=>page.evaluate(()=>window.MPStartupTrace.snapshot().schedule_ready||0)).toBeGreaterThan(0);
+  const result=await page.evaluate(()=>({marks:window.MPStartupTrace.snapshot(),panel:document.querySelector('#mpStartupTracePanel').textContent,stored:[...Object.keys(localStorage),...Object.keys(sessionStorage)].some(k=>/startuptrace|startupcontrol/i.test(k))}));
+  expect(result.marks.schedule_ready).toBeGreaterThanOrEqual(result.marks.schedule_tap);
+  expect(Object.values(result.marks).every(Number.isFinite)).toBe(true);
+  expect(result.panel).not.toMatch(/Fixture|fixture|Packer|99999999|p1|P1/);
+  expect(result.stored).toBe(false);
+  console.log('sanitized '+(control?'control':'candidate')+' '+JSON.stringify(result.marks));
+ });
+}
