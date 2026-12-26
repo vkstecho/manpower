@@ -45,7 +45,9 @@ const mergeEmps=v=>{const fbEmps=v?Object.entries(v).filter(([key,e])=>e&&typeof
 const preferred=new Map();for(const e of fbEmps){const phone=String(e.phone||e.mobile||'').replace(/\D/g,'').slice(-10);const code=String(e.empId||e.code||'').trim().toUpperCase();const identity=phone&&code?phone+'|'+code:null;if(!identity)continue;const prev=preferred.get(identity);if(!prev||((prev._key==='undefined'&&e._key!=='undefined')||(!prev.isManagerSelf&&e.isManagerSelf&&e._key!=='undefined')))preferred.set(identity,e);}
 const safeEmps=fbEmps.filter(e=>{if(e._key==='undefined'||!e.id||String(e.id)==='undefined')return false;const phone=String(e.phone||e.mobile||'').replace(/\D/g,'').slice(-10);const code=String(e.empId||e.code||'').trim().toUpperCase();const identity=phone&&code?phone+'|'+code:null;return !identity||preferred.get(identity)===e;});let muMap=_cache&&_cache.mobileUsers||null;return safeEmps.map(e=>{let out=e;if(!e.phone){const def=DEFAULT_EMP.find(d=>d.id===e.id);def&&def.phone&&(out={...e,phone:def.phone})}if(!(out.preferredLang||out.lang||out.language)&&muMap)try{const mob=String(out.phone||out.mobile||"").replace(/\D/g,"").slice(-10),mu=mob&&(muMap[mob]||muMap["+91"+mob]);mu&&(mu.preferredLang||mu.lang||mu.language)&&(out={...out,preferredLang:mu.preferredLang||mu.lang||mu.language})}catch(ex){}return out})};
 const branches = ['employees','schedules','leaves','overrides','mobileUsers'];
+window.MPStartupTrace?.mark('roster_start');
 const snapshots = await Promise.all(branches.map(branch => fbGet(branch)));
+window.MPStartupTrace?.mark('roster_end');
 if (window._fbAuth?.currentUser?.uid !== uid || SESSION.authUid !== uid || _preparedRosterUid !== uid) return false;
 const [employees,schedules,leaves,overrides,profiles] = snapshots;
 _cache.mobileUsers = profiles || {};
@@ -53,6 +55,7 @@ _cache.employees = mergeEmps(employees);
 _cache.schedules = schedules || {};
 _cache.leaves = _normalizeLeavesSnap(leaves);
 _cache.overrides = overrides || {};
+window.MPStartupTrace?.mark('roster_ready');
 // Stage only from the complete, already-required, confirmed server snapshot; never from pending local edits.
 if(window.MP_OFFLINE_MY_SHIFT && SESSION.empObjId){
   try{

@@ -726,11 +726,15 @@ async function launchVerifiedRosterSession(mobile, expectedEmployeeId = null, re
   if (!user || user.isAnonymous || !fullPhone || user.phoneNumber !== fullPhone) return false;
   let identity;
   try {
+    window.MPStartupTrace?.mark('identity_start');
     identity = await window._fbCall('getMyRosterIdentity',{includeDetails:true});
+    window.MPStartupTrace?.mark('identity_end');
   } catch (error) {
     if(['functions/permission-denied','functions/unauthenticated','functions/not-found'].includes(error?.code))window.MP_OFFLINE_MY_SHIFT?.invalidate();
     throw error;
   }
+  // Verify identity in parallel with section fetches, but do not mutate or reveal the workspace until insertion settles.
+  try { await window.__sectionsReady; } catch (error) { console.warn('[sections]',error); }
   if (identity?.uid !== user.uid || window._fbAuth?.currentUser?.uid !== user.uid ||
       (expectedEmployeeId && identity.employeeId !== expectedEmployeeId)) {
     window.MP_OFFLINE_MY_SHIFT?.invalidate(); return false;

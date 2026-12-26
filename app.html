@@ -1489,6 +1489,63 @@ html.mp-login-active, body.mp-login-active {
 <script src="js/core/utils.js"></script>
 
 <script>
+// Protected preview comparison: opt-in only. Timing fields are aggregate numbers, never record contents.
+window.MPStartupControl = new URLSearchParams(location.search).get('startupControl') === '1';
+if(new URLSearchParams(location.search).get('startupTrace') === '1'){
+  const times = Object.create(null);
+  const fields=['section_start','section_end','firebase_ready','identity_start','identity_end','roster_start','roster_end','roster_ready','home_ready','schedule_tap','schedule_ready'];
+  let homeCoverageReady=false, scheduleRenderReady=false, timer=null, panel=null;
+  const elapsed=(a,b)=>times[a]===undefined||times[b]===undefined?'pending':String(Math.round(times[b]-times[a]))+' ms';
+  const absolute=a=>times[a]===undefined?'pending':String(Math.round(times[a]))+' ms';
+  const visible=el=>{
+    if(!el||el.disabled||el.getAttribute('aria-disabled')==='true'||el.closest('[inert]'))return false;
+    const r=el.getBoundingClientRect(), style=getComputedStyle(el);
+    if(!r.width||!r.height||r.bottom<=0||r.right<=0||r.top>=innerHeight||r.left>=innerWidth||style.visibility==='hidden'||style.pointerEvents==='none')return false;
+    const x=Math.min(innerWidth-1,Math.max(0,r.left+r.width/2)),y=Math.min(innerHeight-1,Math.max(0,r.top+r.height/2));
+    const hit=document.elementFromPoint(x,y);
+    return !!hit&&(hit===el||el.contains(hit));
+  };
+  function report(){
+    if(!panel){
+      panel=document.createElement('pre');panel.id='mpStartupTracePanel';
+      panel.style.cssText='position:fixed;right:4px;top:4px;max-width:96vw;z-index:99980;pointer-events:none;white-space:pre-wrap;background:#111e;color:#fff;padding:5px;font:11px/1.25 monospace;border:1px solid #888';
+      document.body.appendChild(panel);
+    }
+    panel.textContent=['Startup '+(window.MPStartupControl?'control':'candidate'),
+      'Document response: '+(performance.getEntriesByType('navigation')[0]?.responseEnd ? Math.round(performance.getEntriesByType('navigation')[0].responseEnd)+' ms':'pending'),
+      'Section fetch: '+elapsed('section_start','section_end'),
+      'Section tail after Firebase: '+(times.section_end===undefined||times.firebase_ready===undefined?'pending':Math.round(Math.max(0,times.section_end-times.firebase_ready))+' ms'),
+      'Firebase ready: '+absolute('firebase_ready'),
+      'Identity SDK: '+elapsed('identity_start','identity_end'),
+      'Roster reads: '+elapsed('roster_start','roster_end'),
+      'Usable Home: '+absolute('home_ready'),
+      'Launch to Schedule: '+absolute('schedule_ready'),
+      'Tap to Schedule: '+elapsed('schedule_tap','schedule_ready')].join('\n');
+  }
+  function mark(name){if(!fields.includes(name)||times[name]!==undefined)return;times[name]=performance.now();report();}
+  function poll(){
+    if(times.roster_ready===undefined||!window._mpListenersStarted||typeof SESSION==='undefined'||!SESSION.authUid||window._fbAuth?.currentUser?.uid!==SESSION.authUid)return;
+    if(homeCoverageReady&&document.querySelector('#tab-home.on .mp-home-coverage > div')&&
+       [...document.querySelectorAll('#tab-home.on .mp-home-coverage button[data-daily-action="schedule"],#nb-schedule,#pc-nb-schedule')].some(visible))
+      mark('home_ready');
+    if(times.schedule_tap!==undefined&&scheduleRenderReady&&document.querySelector('#tab-schedule.on')&&
+       document.getElementById('schedTbl')?.getBoundingClientRect().width>0)mark('schedule_ready');
+    if(times.schedule_ready!==undefined){clearInterval(timer);timer=null;}
+  }
+  window.MPStartupTrace=Object.freeze({mark,
+    home(ready){homeCoverageReady=ready===true;poll();},
+    schedule(ready){scheduleRenderReady=ready===true;poll();},
+    snapshot(){return Object.freeze({...times});}
+  });
+  document.addEventListener('click',e=>{
+    if(times.home_ready===undefined||times.schedule_tap!==undefined)return;
+    const b=e.target.closest?.('#tab-home.on .mp-home-coverage button[data-daily-action="schedule"],#nb-schedule,#pc-nb-schedule');
+    if(b&&visible(b)){scheduleRenderReady=false;mark('schedule_tap');}
+  },true);
+  timer=setInterval(poll,50);
+  setTimeout(()=>{if(timer)clearInterval(timer);timer=null;},60000);
+}
+window.MPStartupTrace?.mark('section_start');
 window.__sectionsReady = (async function loadSections(){
   const sections = ['myshift','schedule','leave','reports','pending','team','instructions','todo','diary'];
   const main = document.getElementById('mainContent');
@@ -1514,6 +1571,7 @@ window.__sectionsReady = (async function loadSections(){
       console.warn('[sections] failed to load', sections[i], e);
     }
   }
+  window.MPStartupTrace?.mark('section_end');
   return true;
 })();
 </script>
@@ -1524,8 +1582,8 @@ window.__sectionsReady = (async function loadSections(){
 <script src="js/commercial/customer-care.js?v=6.39-r54"></script>
 <script src="js/commercial/launch-analytics.js?v=6.39-r54"></script>
 <script src="js/i18n/i18n_locale.js"></script>
-<script src="js/core/app-core.js?v=6.39-r61"></script>
-<script src="js/auth/app-login.js?v=6.39-r61"></script>
+<script src="js/core/app-core.js?v=6.39-r67-trace1"></script>
+<script src="js/auth/app-login.js?v=6.39-r67-trace1"></script>
 <script src="js/auth/app-login-device.js?v=6.39-r54"></script>
 <script src="js/core/form-actions.js?v=6.39-r54"></script>
 <script src="js/auth/app-session-auth.js?v=6.39-r54"></script>
@@ -1536,7 +1594,7 @@ window.__sectionsReady = (async function loadSections(){
 <script src="js/session/app-announce.js?v=6050"></script>
 <script src="js/session/app-session-settings.js?v=6.39-r60"></script>
 <script src="js/session/app-account-backup.js?v=6.39-r54"></script>
-<script src="js/session/app-session-home.js?v=6.39-r61"></script>
+<script src="js/session/app-session-home.js?v=6.39-r67-trace1"></script>
 <script src="js/session/app-work-diary.js?v=6.39-r60"></script>
 <script src="js/commercial/launch-onboarding.js?v=6.39-r54"></script>
 <script src="js/session/pay-gate.js?v=6.39-r54"></script>
@@ -1546,7 +1604,7 @@ window.__sectionsReady = (async function loadSections(){
 <script src="js/session/app-session-payment.js?v=6054"></script>
 <script src="js/auth/app-login-session.js?v=400020"></script>
 <script src="js/session/offline-my-shift.js?v=6.39-r61"></script>
-<script src="js/core/app.js?v=6.39-r61"></script>
+<script src="js/core/app.js?v=6.39-r67-trace1"></script>
 <script defer src="js/notifications/push-shared.js?v=6.39-r54"></script>
 <script defer src="js/notifications/push-client.js?v=6.39-r54"></script>
 <script src="js/team/app-team-print.js?v=6.39-r54"></script>
@@ -1561,7 +1619,7 @@ window.__sectionsReady = (async function loadSections(){
   var heavy = [
     'js/i18n/i18n_ml.js?v=5100',
     'js/i18n/i18n_dict.js?v=5100',
-    'js/schedule/app-schedule.js?v=6.39-r62',
+    'js/schedule/app-schedule.js?v=6.39-r67-trace1',
     'js/schedule/sched-coverage-summary.js?v=6.39-r54',
     'js/schedule/sched-admin-teams.js?v=6.39-r60',
     'js/team/app-team.js?v=6.39-r60',
