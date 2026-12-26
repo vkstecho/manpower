@@ -683,8 +683,8 @@ function _mpTrapModalTab(event){
   const items=_mpModalFocusable(dialog);
   if(!items.length){event.preventDefault();dialog.focus();return;}
   const first=items[0],last=items[items.length-1],active=document.activeElement;
-  if(event.shiftKey && (active===first || !dialog.contains(active))){event.preventDefault();last.focus();}
-  else if(!event.shiftKey && (active===last || !dialog.contains(active))){event.preventDefault();first.focus();}
+  if(event.shiftKey && (active===first || active===dialog || !dialog.contains(active))){event.preventDefault();last.focus();}
+  else if(!event.shiftKey && (active===last || active===dialog || !dialog.contains(active))){event.preventDefault();first.focus();}
 }
 function _mpRestoreModalBackground(){
   if(!_mpModalAccessibility) return;
@@ -701,7 +701,7 @@ function _mpRestoreModalBackground(){
   _mpModalAccessibility=null;
   if(focus?.isConnected && typeof focus.focus==='function') focus.focus({preventScroll:true});
 }
-function _mpPrepareModalAccessibility(overlay){
+function _mpPrepareModalAccessibility(overlay,focusDialog=false){
   if(!_mpModalAccessibility){
     const previousFocus=document.activeElement;
     const background=[...document.body.children].filter(node=>node!==overlay).map(node=>({
@@ -723,13 +723,13 @@ function _mpPrepareModalAccessibility(overlay){
     dialog.setAttribute('aria-labelledby',title.id);
   }else dialog.setAttribute('aria-label','Dialog');
   const first=_mpModalFocusable(dialog)[0];
-  (first||dialog).focus({preventScroll:true});
+  (focusDialog?dialog:(first||dialog)).focus({preventScroll:true});
 }
-function openModal(html){
+function openModal(html,options={}){
   document.getElementById('modalBody').innerHTML=`<div class="modal">${html}</div>`;
   const overlay=document.getElementById('overlay');
   overlay.classList.add('open');
-  _mpPrepareModalAccessibility(overlay);
+  _mpPrepareModalAccessibility(overlay,options?.focusDialog===true);
   try{ if(typeof window._renderTeamMsBar==='function') window._renderTeamMsBar(); }catch(e){}
   try{ history.pushState({ mp:true, tab:_currentTab, kind:'modal' }, ''); }catch(e){}
   // Translate all modal text when English is active

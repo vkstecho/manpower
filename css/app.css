@@ -2544,3 +2544,52 @@ body.wd-draw-expanded{overscroll-behavior:none}
   letter-spacing:0;
   white-space:nowrap;
 }
+
+
+/* Work-time entry: the visual viewport excludes the Android onscreen keyboard. */
+#overlay.open:has(.mp-time-legend-layout) {
+  top:var(--mp-time-vv-top,0px);
+  bottom:auto;
+  height:var(--mp-time-vv-height,100dvh);
+}
+#overlay.open:has(.mp-time-legend-layout) #modalBody {
+  max-height:100%;
+  width:min(540px,100%);
+  overflow:hidden!important;
+}
+#overlay.open #modalBody .modal:has(.mp-time-legend-layout) {
+  width:100%!important;
+  max-height:calc(var(--mp-time-vv-height,100dvh) - 8px)!important;
+  padding:0!important;
+  overflow:hidden!important;
+}
+.mp-time-legend-layout {
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  max-height:calc(var(--mp-time-vv-height,100dvh) - 8px);
+}
+.mp-time-legend-heading {
+  flex:none;
+  padding:10px 16px 4px;
+}
+.mp-time-legend-heading .modal-title {margin:4px 0!important;font-size:19px!important;}
+.mp-time-legend-person {font-size:12px;color:var(--muted2);overflow-wrap:anywhere;}
+.mp-time-legend-scroll {
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:4px 16px 10px;
+  scroll-padding:6px;
+}
+.mp-time-legend-scroll #mpTimeLegendBox {margin-top:4px!important;}
+.mp-time-legend-scroll .mp-time-seg input {min-height:44px;font-size:16px;}
+.mp-time-legend-actions {
+  flex:none;
+  display:grid;grid-template-columns:1fr 1fr;gap:8px;
+  padding:8px 16px max(8px,env(safe-area-inset-bottom,0px));
+  background:var(--bg2);
+  border-top:1px solid var(--border);
+}
+.mp-time-legend-actions :is(.submit-btn,.cancel-btn) {min-height:44px;margin:0!important;width:100%;}

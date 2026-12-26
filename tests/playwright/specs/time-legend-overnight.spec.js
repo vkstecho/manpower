@@ -135,3 +135,65 @@ test('real schedule Excel preserves saved T:19 shift at year boundary',async({pa
   expect(rows[4].slice(11)).toEqual(['2026-12-31','2027-01-01']);
   expect(rows[6].slice(11)).toEqual(['T:19','']);
 });
+
+test('mobile Work time stays above a simulated Android keyboard with Save visible',async({page,baseURL})=>{
+  await openTimeForm(page,baseURL,{width:360});
+  // Android Chrome may shrink only the visual viewport while the layout viewport remains 844px.
+  await expect(page.locator('#modalBody .modal')).toBeFocused();
+  await page.evaluate(()=>{
+    const vp=new EventTarget();
+    Object.assign(vp,{height:844,offsetTop:0,scale:1});
+    Object.defineProperty(window,'visualViewport',{configurable:true,value:vp});
+    // Reopen to bind the new visual viewport, retaining the real application modal.
+    closeModal();
+    _mpOpenTimeLegendStep('fixture','Fictional Operator','2026-12-26','L','L',{});
+  });
+  await page.waitForFunction(()=>typeof document.getElementById('mpTimeLegendSave')?.onclick==='function');
+  const first=page.locator('.mp-time-from').first();
+  await first.focus();
+  await page.evaluate(()=>{visualViewport.height=330;visualViewport.dispatchEvent(new Event('resize'));});
+  const geometry=async()=>page.evaluate(()=>{
+    const rect=id=>document.querySelector(id).getBoundingClientRect();
+    return {dialog:rect('#modalBody .modal').bottom,save:rect('#mpTimeLegendSave').bottom,
+      focus:document.activeElement.getBoundingClientRect().bottom,focusTop:document.activeElement.getBoundingClientRect().top,
+      bodyTop:rect('.mp-time-legend-scroll').top};
+  });
+  await expect.poll(async()=>{const g=await geometry();return g.dialog<=331&&g.save<=331&&g.focus<=331&&g.focusTop>=g.bodyTop-1;}).toBe(true);
+  await range(page,0,'0900','0400');
+  await expect(page.locator('#mpTimeHoursPreview')).toContainText('19 HR');
+  // A second range must remain editable while the keyboard is open.
+  await page.locator('#mpTimeAddSeg').click();
+  await range(page,1,'0500','0600');
+  await expect.poll(async()=>{const g=await geometry();return g.focus<=331&&g.focusTop>=g.bodyTop-1&&g.save<=331;}).toBe(true);
+  await page.locator('#mpTimeLegendSave').click();
+  expect(await page.evaluate(()=>fixtureChanges[0][5].hours)).toBe(20);
+  await expect(page.locator('#overlay')).not.toHaveClass(/open/);
+  await expect.poll(()=>page.evaluate(()=>document.getElementById('overlay').style.getPropertyValue('--mp-time-vv-height'))).toBe('');
+  // Subsequent unrelated modals must be unaffected by the keyboard layout.
+  await page.evaluate(()=>{openModal('<div class="modal-title">Other form</div><input aria-label="Other field">');visualViewport.height=844;visualViewport.dispatchEvent(new Event('resize'));});
+  await expect(page.getByRole('textbox',{name:'Other field'})).toBeFocused();
+  expect(await page.evaluate(()=>document.getElementById('overlay').style.getPropertyValue('--mp-time-vv-height'))).toBe('');
+});
+
+test('320px Hindi time entry retains both fields and action row on resize, dismiss and reopen',async({page,baseURL})=>{
+  await openTimeForm(page,baseURL,{width:320,lang:'hi'});
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.mp-time-from').first()).toBeFocused();
+  await page.setViewportSize({width:320,height:300});
+  await range(page,0,'0900','0400');
+  await expect(page.locator('#mpTimeHoursPreview')).toContainText('19 HR');
+  await expect.poll(()=>page.evaluate(()=>{
+    const save=document.getElementById('mpTimeLegendSave').getBoundingClientRect();
+    const field=document.activeElement.getBoundingClientRect();
+    return save.bottom<=innerHeight&&field.bottom<=innerHeight&&field.top>=0;
+  })).toBe(true);
+  await page.setViewportSize({width:320,height:844});
+  await expect(page.locator('.mp-time-from').first()).toHaveValue('0900');
+  await expect(page.locator('.mp-time-to').first()).toHaveValue('0400');
+  await page.locator('#mpTimeLegendSave').click();
+  expect(await page.evaluate(()=>fixtureChanges[0][5].hours)).toBe(19);
+  await page.evaluate(()=>_mpOpenTimeLegendStep('fixture','Fictional Operator','2026-12-26','A','G',{}));
+  await expect(page.locator('#modalBody .modal')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.locator('#mpTimeLegendSave')).toBeFocused();
+});
