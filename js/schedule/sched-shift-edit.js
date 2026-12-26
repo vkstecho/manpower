@@ -2252,19 +2252,77 @@ function _sbLockLandscape(on){
 
 
 
+// The Android keyboard can shrink only the visual viewport, not 100dvh.
+let _mpTimeLegendViewportCleanup=null;
+function _mpFitTimeLegendViewport(){
+  _mpTimeLegendViewportCleanup?.();
+  const overlay=document.getElementById('overlay');
+  const layout=overlay?.querySelector('.mp-time-legend-layout');
+  const scroll=layout?.querySelector('.mp-time-legend-scroll');
+  if(!layout || !scroll) return;
+  const vp=window.visualViewport;
+  let frame=0;
+  function cleanup(){
+    if(_mpTimeLegendViewportCleanup!==cleanup) return;
+    _mpTimeLegendViewportCleanup=null;
+    if(frame) cancelAnimationFrame(frame);
+    vp?.removeEventListener('resize',update);
+    vp?.removeEventListener('scroll',update);
+    window.removeEventListener('resize',update);
+    layout.removeEventListener('focusin',update);
+    observer.disconnect();
+    overlay.style.removeProperty('--mp-time-vv-height');
+    overlay.style.removeProperty('--mp-time-vv-top');
+  }
+  const observer=new MutationObserver(()=>{
+    if(!layout.isConnected || !overlay.classList.contains('open')) cleanup();
+  });
+  _mpTimeLegendViewportCleanup=cleanup;
+  observer.observe(overlay,{attributes:true,attributeFilter:['class'],childList:true,subtree:true});
+  function update(){
+    if(!layout.isConnected || !overlay.classList.contains('open')){cleanup();return;}
+    if(vp && Math.abs(vp.scale-1)<0.02){
+      overlay.style.setProperty('--mp-time-vv-height',Math.floor(vp.height)+'px');
+      overlay.style.setProperty('--mp-time-vv-top',Math.round(vp.offsetTop)+'px');
+    }else{
+      overlay.style.removeProperty('--mp-time-vv-height');
+      overlay.style.removeProperty('--mp-time-vv-top');
+    }
+    if(frame) cancelAnimationFrame(frame);
+    frame=requestAnimationFrame(()=>{
+      frame=0;
+      const field=document.activeElement;
+      if(!field?.matches('input') || !scroll.contains(field)) return;
+      const r=field.getBoundingClientRect(), box=scroll.getBoundingClientRect();
+      if(r.bottom>box.bottom-6) scroll.scrollTop+=r.bottom-box.bottom+6;
+      else if(r.top<box.top+6) scroll.scrollTop+=r.top-box.top-6;
+    });
+  }
+  vp?.addEventListener('resize',update);
+  vp?.addEventListener('scroll',update);
+  window.addEventListener('resize',update);
+  layout.addEventListener('focusin',update);
+  update();
+}
+
 /** v6.0 — time legend step before committing a work shift */
 function _mpOpenTimeLegendStep(empId, empName, date, currentShift, newShift, coMeta){
   try{
     var meta = (typeof MPWorkHours!=='undefined' && MPWorkHours.getDayMeta) ? MPWorkHours.getDayMeta(empId, date) : null;
     var form = (typeof mpTimeSegmentsFormHtml==='function') ? mpTimeSegmentsFormHtml(meta) : '';
     var Lfn = (typeof L==='function') ? L : function(h,e){return e||h;};
-    var html = '<div class="modal-handle"></div>'+
+    var html = '<div class="mp-time-legend-layout">'+
+      '<div class="mp-time-legend-heading"><div class="modal-handle"></div>'+
       '<div class="modal-title">⏱️ '+Lfn('कार्य समय','Work time')+' · '+String(newShift||'')+'</div>'+
-      '<div style="font-size:12px;color:var(--muted2);margin-bottom:8px">'+escHtml(empName||'')+' · '+String(date||'')+'</div>'+
-      form+
-      '<button class="submit-btn" id="mpTimeLegendSave" style="margin-top:12px">'+Lfn('सेव करें','Save')+'</button>'+
-      '<button class="cancel-btn" onclick="closeModal()">'+Lfn('रद्द करें','Cancel')+'</button>';
-    if(typeof openModal==='function') openModal(html);
+      '<div class="mp-time-legend-person">'+escHtml(empName||'')+' · '+String(date||'')+'</div></div>'+
+      '<div class="mp-time-legend-scroll">'+form+'</div>'+
+      '<div class="mp-time-legend-actions">'+
+      '<button class="cancel-btn" onclick="closeModal()">'+Lfn('रद्द करें','Cancel')+'</button>'+
+      '<button class="submit-btn" id="mpTimeLegendSave">'+Lfn('सेव करें','Save')+'</button></div></div>';
+    if(typeof openModal==='function'){
+      openModal(html,{focusDialog:true});
+      _mpFitTimeLegendViewport();
+    }
     setTimeout(function(){
       try{ if(typeof mpBindTimeSegmentsUi==='function') mpBindTimeSegmentsUi(); }catch(e){}
       var btn = document.getElementById('mpTimeLegendSave');
