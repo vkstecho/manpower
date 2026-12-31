@@ -93,7 +93,8 @@
           const paths = group.map(entry => entry.path);
           const result = await window._fbCall('readRosterData', paths.length === 1 ? {path:paths[0]} : {paths});
           const values = paths.length === 1 ? [result?.value] : result?.values;
-          if (!values || values.length !== paths.length || values.some(value => value === undefined)) {
+          if (!group.every(entry => entry.uid === auth.currentUser?.uid)) throw new Error('Firebase account changed');
+          if (!Array.isArray(values) || values.length !== paths.length || values.some(value => value === undefined)) {
             throw new Error('Incomplete roster response');
           }
           group.forEach((entry,index) => entry.resolve(snapshot(values[index])));
@@ -108,6 +109,10 @@
         }
     }
     function rosterRead(uid,path) {
+      if (!scoped.has(path[0]) || path.length > 6 ||
+          !path.every(key => /^[^.#$\[\]/\x00-\x1f\x7f]{1,128}$/.test(key))) {
+        return Promise.reject(new Error('Invalid canonical roster path'));
+      }
       const key = JSON.stringify([uid,path]);
       const current = reads.get(key);
       if (current) return current;
