@@ -99,6 +99,13 @@
     if (!active || !vp || Math.abs(vp.scale - 1) > 0.02) return;
     document.body.style.setProperty('--wd-visible-height', Math.floor(vp.height) + 'px');
     document.body.style.setProperty('--wd-visible-top', Math.round(vp.offsetTop) + 'px');
+    const narrow = innerWidth <= 900;
+    const editing = document.activeElement?.closest('#tab-diary') &&
+      document.activeElement.matches('input:not([type="checkbox"]), textarea, [contenteditable="true"]');
+    document.body.classList.toggle('wd-short-viewport', narrow && vp.height < 500);
+    document.body.classList.toggle('wd-keyboard-open', narrow && !!editing && innerHeight - vp.height > 120);
+    const dock = el('mainNav');
+    if (dock) document.body.style.setProperty('--wd-dock-height', Math.ceil(dock.getBoundingClientRect().height || 59) + 'px');
     updateNotesLayout();
   }
 
@@ -121,6 +128,8 @@
       window.removeEventListener('resize',viewport);
       document.body.style.removeProperty('--wd-visible-height');
       document.body.style.removeProperty('--wd-visible-top');
+      document.body.style.removeProperty('--wd-dock-height');
+      document.body.classList.remove('wd-short-viewport','wd-keyboard-open');
       dismissTextTools();
       if (owner && owner === uid()) flushDay();
     }

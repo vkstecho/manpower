@@ -130,3 +130,55 @@
   #tab-diary .wd-diary-tools .wd-actions :is(button, summary) { padding-inline: 4px; }
   #tab-todo #todoFilter { padding: 7px; }
 }
+
+/* Diary is an independent workspace: compact phone controls and a usable
+   writing surface even when the visual viewport shrinks for the keyboard. */
+@media screen and (max-width: 900px) {
+  body.mp-premium-manager.wd-active:has(#tab-diary.on) #mainContent {
+    padding: 0 !important;
+    height: calc(var(--wd-height) - var(--wd-dock-height, 59px)) !important;
+  }
+  #tab-diary .wd-heading {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    gap: 4px 7px;
+    padding: max(5px, env(safe-area-inset-top, 0px)) 7px 5px;
+  }
+  #tab-diary .wd-heading h1 { font-size: clamp(16px, 4.2vw, 21px); overflow-wrap: anywhere; }
+  #tab-diary .wd-mode-bar { width: 100%; min-width: 0; padding: 2px; gap: 2px; }
+  #tab-diary .wd-mode-btn { padding-inline: 2px; font-size: 13px; }
+  #tab-diary .wd-diary-tools { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  #tab-diary .wd-diary-tools .wd-date-tools {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px auto; gap: 3px;
+  }
+  #tab-diary .wd-diary-tools #wdDate { inline-size: 100%; max-inline-size: none; padding-inline: 6px; }
+  #tab-diary .wd-diary-tools .wd-actions {
+    display: grid; grid-template-columns: repeat(5,minmax(44px,1fr)) minmax(55px,1.18fr); gap: 3px;
+  }
+  #tab-diary .wd-diary-tools .wd-actions > * { min-width: 0; width: 100%; }
+  #tab-diary .wd-diary-tools .wd-actions > button,
+  #tab-diary .wd-export > summary { min-width: 44px; padding-inline: 2px; text-align: center; justify-content: center; }
+  #tab-diary .wd-export-panel { width: min(100%, 19rem); max-width: 100%; inset-inline: auto 0; }
+  #tab-diary .wd-export:not([open]) .wd-export-panel { display: none; }
+  #tab-diary .wd-export-panel input { width: 100%; min-height: 44px; box-sizing: border-box; }
+  #tab-diary .wd-page-meta { margin-block: 0 4px; padding: 5px 8px; gap: 2px 8px; }
+  #tab-diary .wd-slot-label { margin-bottom: 3px; }
+  #tab-diary .wd-block-head { margin-bottom: 4px; gap: 4px; }
+  #tab-diary .wd-block-head input { width: 100%; padding-inline: 6px; }
+  #tab-diary .wd-scroll { padding-block: 5px; }
+  body.wd-active.wd-short-viewport #tab-diary.on { overflow: auto; overscroll-behavior: contain; scroll-padding-block: 12px; }
+  body.wd-active.wd-short-viewport #tab-diary .wd-scroll { flex: 1 0 auto; overflow: visible; }
+  body.wd-active.wd-short-viewport #wdNotesPanel { height: auto; min-height: 0; }
+  body.wd-active.wd-short-viewport #wnEditor .wd-note-body { flex: 0 0 auto; min-height: 118px; }
+  body.wd-active.wd-short-viewport .wd-block-notes { min-height: 118px; }
+  body.mp-premium-manager.wd-active.wd-keyboard-open:has(#tab-diary.on) #mainContent { height: var(--wd-height) !important; }
+  body.mp-premium-manager.wd-active.wd-keyboard-open #mainHdr #mainNav { visibility: hidden !important; pointer-events: none !important; }
+}
+@media screen and (min-width: 680px) and (max-width: 900px) {
+  #tab-diary .wd-mode-bar { max-width: 19rem; justify-self: end; }
+  #tab-diary .wd-diary-tools { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+}
+@media screen and (max-width: 900px) {
+  #tab-diary .wd-ink-controls :is(button, select) { min-width: 44px; min-height: 44px; }
+  #tab-diary .wd-ink-controls .wd-ink-custom { width: 44px !important; height: 44px !important; min-width: 44px !important; min-height: 44px !important; }
+}
