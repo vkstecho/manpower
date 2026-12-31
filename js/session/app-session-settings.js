@@ -861,73 +861,63 @@ try{ window._rebuildLeaveIndex = _rebuildLeaveIndex; }catch(e){}
 
 /** Ensure schedules/{YYYY_MM} is in _cache — always pull from Firebase + dual-key Emp ID ↔ id */
 async function mpEnsureScheduleMonth(mk){
-  try{
-    if(!mk) return null;
-    _cache.schedules = _cache.schedules || {};
-    var cur = _cache.schedules[mk];
-    if(typeof fbGet==='function'){
-      try{
-        var snap = await fbGet('schedules/'+mk);
-        if(snap && typeof snap==='object' && Object.keys(snap).length){
-          // Prefer server rows when they have shift data
-          var merged = Object.assign({}, cur||{});
-          Object.keys(snap).forEach(function(k){
-            var sr = snap[k], lr = merged[k];
-            var sHas = false;
-            if(Array.isArray(sr)) sHas = sr.some(function(x){ return x!=null && String(x).trim()!==''; });
-            else if(sr && typeof sr==='object') sHas = Object.keys(sr).some(function(i){ return sr[i]!=null && String(sr[i]).trim()!==''; });
-            if(sHas || lr==null) merged[k] = sr;
-          });
-          _cache.schedules[mk] = merged;
-        }
-      }catch(e){ console.warn('[mpEnsureScheduleMonth]', mk, e); }
+  if (!/^\d{4}_(0[1-9]|1[0-2])$/.test(mk)) return null;
+  const rosterCache = _cache;
+  const uid = window._fbAuth?.currentUser?.uid;
+  const sameSession = () => uid && window._fbAuth?.currentUser?.uid === uid && _cache === rosterCache;
+  const hasLocalGuard = () => window._schedLocalGuard?.until > Date.now() &&
+    window._schedLocalGuard.months?.includes(mk);
+  let month;
+  // If a broad refresh or confirmed save overlaps this read, get one fresh
+  // snapshot instead of applying the ambiguous response or marking it complete.
+  for (let attempt = 0; ; attempt++) {
+    if (!sameSession()) throw new Error('Firebase account changed');
+    if (hasLocalGuard()) throw new Error('Schedule month has a pending local guard');
+    const priorSchedules = rosterCache.schedules;
+    const priorMonth = priorSchedules?.[mk];
+    month = await fbGet('schedules/'+mk);
+    if (!sameSession()) throw new Error('Firebase account changed');
+    if (hasLocalGuard()) throw new Error('Schedule month has a pending local guard');
+    if (rosterCache.schedules === priorSchedules && rosterCache.schedules?.[mk] === priorMonth) break;
+    if (attempt === 1) throw new Error('Schedule month changed while refreshing');
+  }
+  if (month != null && (typeof month !== 'object' ||
+      Object.values(month).some(row => row != null && typeof row !== 'object'))) {
+    throw new Error('Invalid canonical schedule month');
+  }
+  _cache.schedules = _cache.schedules || {};
+  // The authorized month is complete, including deletions and history cutoffs.
+  _cache.schedules[mk] = month || {};
+  // Preserve authoritative ID rows, including intentionally blank rows.
+  // Add only unambiguous legacy aliases for employees without an ID row.
+  // Do not overwrite the source month or copy an employee's row onto a code.
+  try {
+    const emps = (typeof getEmps==='function' ? getEmps() : []) || [];
+    const sched = _cache.schedules[mk] || {};
+    const ids = new Set(emps.filter(e=>e?.id).map(e=>String(e.id)));
+    const variants = code => [...new Set([code,code.toUpperCase(),code.replace(/^0+/,'')].filter(Boolean))];
+    const owners = new Map();
+    for (const e of emps) {
+      if (!e?.id) continue;
+      const code = String(e.empId ?? '').trim();
+      for (const key of variants(code)) {
+        if (!owners.has(key)) owners.set(key,new Set());
+        owners.get(key).add(String(e.id));
+      }
     }
-    // Dual-key remap on whatever is in cache
-    try{
-      var emps = (typeof getEmps==='function'?getEmps():[])||[];
-      var sched = _cache.schedules[mk] || {};
-      var byCode = {};
-      emps.forEach(function(e){
-        if(!e||!e.id) return;
-        var code = e.empId!=null?String(e.empId).trim():'';
-        if(code){
-          byCode[code]=e.id;
-          byCode[code.toUpperCase()]=e.id;
-          byCode[code.replace(/^0+/,'')]=e.id;
-        }
-      });
-      Object.keys(sched).forEach(function(k){
-        var row = sched[k];
-        if(row==null) return;
-        var id = byCode[k] || byCode[String(k).toUpperCase()] || byCode[String(k).replace(/^0+/,'')];
-        if(id){
-          sched[id] = row;
-          // also keep original key
-        }
-      });
-      // Forward: id → also under emp code
-      emps.forEach(function(e){
-        if(!e||!e.id) return;
-        var code = e.empId!=null?String(e.empId).trim():'';
-        var row = sched[e.id];
-        if(row==null && code) row = sched[code]||sched[code.toUpperCase()];
-        if(row!=null){
-          sched[e.id]=row;
-          if(code){ sched[code]=row; sched[String(code).toUpperCase()]=row; }
-        }
-      });
-      _cache.schedules[mk] = sched;
-      try{ console.log('[mpEnsureScheduleMonth]', mk, 'keys', Object.keys(sched).slice(0,8), 'sample', (function(){
-        var e0 = emps[0]; if(!e0) return null;
-        var r = sched[e0.id]||sched[e0.empId];
-        if(!r) return 'no-row-for-'+e0.empId;
-        if(Array.isArray(r)) return r.slice(0,5);
-        return r;
-      })()); }catch(x){}
-    }catch(x){}
-    try{ if(typeof _shiftResCache!=='undefined' && _shiftResCache && _shiftResCache.clear) _shiftResCache.clear(); }catch(e){}
-    return _cache.schedules[mk]||null;
-  }catch(e){ return null; }
+    for (const e of emps) {
+      if (!e?.id) continue;
+      const id=String(e.id);
+      if (Object.hasOwn(sched,id)) continue;
+      const code=String(e.empId ?? '').trim();
+      const keys=variants(code);
+      // A collision can make a legacy key ambiguous; leave it unresolved.
+      const key=keys.find(k=>!ids.has(k) && owners.get(k)?.size===1 && Object.hasOwn(sched,k) && sched[k]!=null);
+      if (key) sched[id]=sched[key];
+    }
+  } catch (_) {}
+  try{ if(typeof _shiftResCache!=='undefined' && _shiftResCache && _shiftResCache.clear) _shiftResCache.clear(); }catch(e){}
+  return _cache.schedules[mk]||null;
 }
 try{ window.mpEnsureScheduleMonth = mpEnsureScheduleMonth; }catch(e){}
 

@@ -1561,14 +1561,20 @@ function renderMyShift(){/*v6033 colour lock*/try{if(typeof _forceShiftBadgeColo
     if(typeof mpEnsureScheduleMonth==='function' && !window._wdEnsuringMonth){
       var need = window._msNeedSchedRefresh || window._msEnsuredMk !== _mk;
       if(need){
-        window._wdEnsuringMonth = true;
+        const rosterCache = _cache;
+        const request = {};
+        window._wdEnsuringMonth = request;
         window._msNeedSchedRefresh = false;
-        window._msEnsuredMk = _mk;
+        window._msEnsuredMk = null;
         mpEnsureScheduleMonth(_mk).then(function(){
+          if (_cache !== rosterCache || window._wdEnsuringMonth !== request) return;
           window._wdEnsuringMonth = false;
+          window._msEnsuredMk = _mk;
           try{ if(typeof _shiftResCache!=='undefined'&&_shiftResCache&&_shiftResCache.clear)_shiftResCache.clear(); }catch(e){}
           renderMyShift();
-        }).catch(function(){ window._wdEnsuringMonth = false; });
+        }).catch(function(){
+          if (_cache === rosterCache && window._wdEnsuringMonth === request) window._wdEnsuringMonth = false;
+        });
       }
     }
   }catch(eEns){}
