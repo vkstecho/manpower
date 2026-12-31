@@ -45,7 +45,7 @@ function _homeManpowerCards(departments, workByEmployee, shifts, coverageRows) {
   return html;
 }
 // Use the same saved coverage as Schedule, without making another read.
-function _renderHomeDailyPriorities(emps, coverageRows, loading, scheduleRecorded) {
+function _renderHomeDailyPriorities(emps, coverageRows, loading, scheduleRecorded, coverageUnavailable=false) {
   const anchor=document.getElementById('homeStats');
   if(!anchor) return;
   let host=document.getElementById('mpHomePriorities');
@@ -91,7 +91,8 @@ function _renderHomeDailyPriorities(emps, coverageRows, loading, scheduleRecorde
         .sort((a,b)=>b.gap-a.gap||a.machine.localeCompare(b.machine));
       const review=coverageRows.filter(row=>row.status==='partial'||row.status==='unplanned');
       let line=L('आज की अनुसूची लोड हो रही है।','Loading today’s schedule.');
-      if(!loading){
+      if(coverageUnavailable) line=L('स्टाफ़ कवरेज उपलब्ध नहीं है।','Staffing coverage is unavailable.');
+      else if(!loading){
         if(!emps.length) line=L('अभी कोई टीम सदस्य उपलब्ध नहीं है।','No team members are available yet.');
         else if(!coverageRows.length) line=L('दिख रही मशीनों के लिए न्यूनतम स्टाफ़ तय नहीं है।','No staffing minimums are set for the machines shown.');
         else if(!scheduleRecorded) line=L('आज के लिए अभी कोई शिफ्ट दर्ज नहीं है।','No shifts are recorded for today yet.');
@@ -125,7 +126,19 @@ function _renderHomeDailyPriorities(emps, coverageRows, loading, scheduleRecorde
   }
   const markup=cards.join('');
   if(host.innerHTML!==markup) host.innerHTML=markup;
+  window.MPStartupTrace?.home(!loading && !coverageUnavailable && !!host.querySelector('.mp-home-coverage > div'));
 }
+
+// Repaint only the trace's coverage card after the existing configuration read.
+window._mpRefreshTraceHomeCoverage=function(){
+  if(!window.MPStartupTrace||!document.querySelector('#tab-home.on .mp-home-coverage'))return;
+  const emps=getEmps().filter(e=>e&&!['resigned','left','left_team','removed'].includes(e.status));
+  const state=window.MPStartupTrace.coverageStatus();
+  const loading=_cache.employees===null||_cache.schedules===null||state==='pending';
+  const unavailable=state==='unavailable'||typeof window.MPScheduleCoverage?.getRows!=='function';
+  const rows=!loading&&!unavailable?window.MPScheduleCoverage?.getRows(TODAY_STR)||[]:[];
+  _renderHomeDailyPriorities(emps,rows,loading,emps.some(e=>!!getShift(e,TODAY_STR)),unavailable);
+};
 
 async function renderHome(){
   window.MP_LAUNCH_ONBOARDING?.render();
@@ -149,11 +162,13 @@ async function renderHome(){
   const today=new Map(emps.map(employee=>[employee,getShift(employee,TODAY_STR)]));
   const workByEmployee=new Map([...today].map(([employee,shift])=>[employee,parseShiftWorkCodes(shift,workingCodes)]));
   const getTodayShift=employee=>today.get(employee);
-  const coverageLoading=stillLoading||_cache.schedules===null;
+  const coverageState=window.MPStartupTrace?.coverageStatus()||'ready';
+  const coverageLoading=stillLoading||_cache.schedules===null||coverageState==='pending';
+  const coverageUnavailable=coverageState==='unavailable'||(!!window.MPStartupTrace&&typeof window.MPScheduleCoverage?.getRows!=='function');
   let coverageRows=[];
   try {
-    if(!coverageLoading) coverageRows=window.MPScheduleCoverage?.getRows(TODAY_STR)||[];
-    _renderHomeDailyPriorities(emps,coverageRows,coverageLoading,[...today.values()].some(Boolean));
+    if(!coverageLoading&&!coverageUnavailable) coverageRows=window.MPScheduleCoverage?.getRows(TODAY_STR)||[];
+    _renderHomeDailyPriorities(emps,coverageRows,coverageLoading,[...today.values()].some(Boolean),coverageUnavailable);
   } catch(e){ console.warn('[home priorities]',e); }
   const departments=new Map();
   for (const employee of emps) {
